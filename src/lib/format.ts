@@ -36,14 +36,16 @@ export function fmtQty(q: number): string {
   return String(Number(q.toPrecision(4)));
 }
 
+const p2 = (n: number) => String(n).padStart(2, '0');
+
 export function fmtTime(t: number): string {
   const d = new Date(t);
-  return d.toLocaleTimeString('ko-KR', { hour12: false });
+  return `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
 }
 
 export function fmtDateTime(t: number): string {
   const d = new Date(t);
-  return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit' })}`;
+  return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 }
 
 export const pnlClass = (n: number) => (n > 0 ? 'up' : n < 0 ? 'down' : '');

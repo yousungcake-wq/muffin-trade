@@ -1,6 +1,6 @@
 import { createStore } from '../lib/store';
 import type { PriceMap } from '../engine/types';
-import { WS, fetchMarks, fetchSymbols, fetchTickers, parseTicker, type Candle, type SymbolInfo, type Ticker } from './api';
+import { WS, fetchPremium, fetchSymbols, fetchTickers, parseTicker, type Candle, type Premium, type SymbolInfo, type Ticker } from './api';
 
 export interface MarketState {
   ready: boolean;
@@ -11,6 +11,10 @@ export interface MarketState {
   list: string[];
   tickers: Record<string, Ticker>;
   marks: Record<string, number>;
+  /** 인덱스·펀딩 (표시용, 펀딩비는 게임에서 부과하지 않음) */
+  premium: Record<string, Premium>;
+  /** 마지막 메시지 지연(ms) */
+  latency: number | null;
   /** 가격이 바뀔 때마다 증가 (구독 트리거용) */
   rev: number;
 }
@@ -23,6 +27,8 @@ export const market = createStore<MarketState>({
   list: [],
   tickers: {},
   marks: {},
+  premium: {},
+  latency: null,
   rev: 0,
 });
 
@@ -81,33 +87,41 @@ export async function startMarket() {
   if (started) return;
   started = true;
   try {
-    const [syms, tickers, marks] = await Promise.all([fetchSymbols(), fetchTickers(), fetchMarks()]);
+    const [syms, tickers, premium] = await Promise.all([fetchSymbols(), fetchTickers(), fetchPremium()]);
+    const marks: Record<string, number> = {};
+    for (const k in premium) marks[k] = premium[k].mark;
     const symbols: Record<string, SymbolInfo> = {};
     for (const s of syms) symbols[s.symbol] = s;
     const tmap: Record<string, Ticker> = {};
     for (const t of tickers) if (symbols[t.symbol]) tmap[t.symbol] = t;
     const list = Object.keys(symbols).sort((a, b) => (tmap[b]?.quoteVolume ?? 0) - (tmap[a]?.quoteVolume ?? 0));
-    market.set((m) => ({ ...m, ready: true, symbols, tickers: tmap, marks, list, rev: m.rev + 1 }));
+    market.set((m) => ({ ...m, ready: true, symbols, tickers: tmap, marks, premium, list, rev: m.rev + 1 }));
     priceListeners.forEach((f) => f());
   } catch (e) {
-    market.set((m) => ({ ...m, error: '시장 데이터를 불러오지 못했어요. 새로고침 해 주세요.' }));
+    market.set((m) => ({ ...m, error: '시세 서버에 연결할 수 없습니다. 잠시 후 새로고침하세요.' }));
     started = false;
     return;
   }
 
   let pendingT: Record<string, Ticker> = {};
   let pendingM: Record<string, number> = {};
+  let pendingP: Record<string, Premium> = {};
+  let latency: number | null = null;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
     flushTimer = undefined;
     const t = pendingT;
     const mk = pendingM;
+    const pr = pendingP;
     pendingT = {};
     pendingM = {};
+    pendingP = {};
     market.set((m) => ({
       ...m,
       tickers: { ...m.tickers, ...t },
       marks: { ...m.marks, ...mk },
+      premium: { ...m.premium, ...pr },
+      latency,
       rev: m.rev + 1,
     }));
     priceListeners.forEach((f) => f());
@@ -124,7 +138,11 @@ export async function startMarket() {
       if (msg.stream === '!ticker@arr') {
         for (const x of d) if (market.get().symbols[x.s]) pendingT[x.s] = parseTicker(x);
       } else {
-        for (const x of d) pendingM[x.s] = +x.p;
+        for (const x of d) {
+          pendingM[x.s] = +x.p;
+          pendingP[x.s] = { mark: +x.p, index: +x.i, funding: +x.r, nextFunding: +x.T };
+        }
+        if (d[0]?.E) latency = Math.max(1, Date.now() - d[0].E);
       }
       schedule();
     },

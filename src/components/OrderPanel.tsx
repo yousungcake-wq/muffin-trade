@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../lib/store';
 import { lastTrade } from '../market/feed';
 import { act } from '../engine/store';
-import { liqPrice, maxNotionalFor, placeOrder, setLeverage } from '../engine/game';
-import { LEVERAGE_BRACKETS, MAX_LEVERAGE, MIN_NOTIONAL } from '../engine/config';
+import { canAttend, claimAttendance, liqPrice, maxNotionalFor, placeOrder, setLeverage } from '../engine/game';
+import { DAILY_REWARD, LEVERAGE_BRACKETS, MAX_LEVERAGE, MIN_NOTIONAL } from '../engine/config';
 import type { Side } from '../engine/types';
-import { fmtCompact, fmtPrice, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
-import { go, useAccount, useGame, useMarket, useSymbolLeverage, useUi } from '../ui';
-import { Modal } from './Common';
+import { fmtPrice, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
+import { go, useAccount, useGame, useMarket, useNow, useSymbolLeverage, useUi } from '../ui';
+import { Modal, Seg, Term } from './Common';
+import { I } from './Icons';
 import { usePrec } from './SymbolBar';
 
 export function useLastPrice(symbol: string) {
@@ -25,7 +26,8 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
   const acc = useAccount();
   const pricePick = useUi((u) => u.pricePick);
 
-  const [type, setType] = useState<'market' | 'limit'>('market');
+  const [type, setType] = useState<'market' | 'limit'>('limit');
+  const [side, setSide] = useState<Side>('long');
   const [price, setPrice] = useState('');
   const [size, setSize] = useState('');
   const [pct, setPct] = useState(0);
@@ -48,13 +50,18 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
     setTp('');
     setSl('');
   }, [symbol]);
+  // 지정가 탭으로 오면 최근가 채우기
+  useEffect(() => {
+    if (type === 'limit' && !price && last) setPrice(last.toFixed(prec));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, last === undefined, symbol]);
 
   const px = type === 'limit' && +price > 0 ? +price : last ?? 0;
-  const sameSideNotional = pos ? pos.qty * pos.entry : 0;
   const cap = maxNotionalFor(lev);
-  const maxBuy = Math.max(0, Math.min(acc.available * lev, cap - (pos?.side === 'long' ? sameSideNotional : 0)));
-  const maxSell = Math.max(0, Math.min(acc.available * lev, cap - (pos?.side === 'short' ? sameSideNotional : 0)));
-  const maxAny = Math.max(maxBuy, maxSell);
+  const maxFor = (s: Side) => Math.max(0, Math.min(acc.available * lev, cap - (pos?.side === s ? pos.qty * pos.entry : 0)));
+  const maxL = maxFor('long');
+  const maxS = maxFor('short');
+  const maxAny = Math.max(maxL, maxS);
   const notional = +size || 0;
   const margin = notional / lev;
 
@@ -63,14 +70,14 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
     setSize(p > 0 ? String(Math.floor(((maxAny * p) / 100) * 100) / 100) : '');
   };
 
-  const submit = (side: Side) => {
+  const submit = (s: Side) => {
     if (!last) return;
-    act((s, now) =>
+    const r = act((st, now) =>
       placeOrder(
-        s,
+        st,
         {
           symbol,
-          side,
+          side: s,
           type,
           notional,
           price: type === 'limit' ? +price : undefined,
@@ -82,207 +89,284 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
         last,
         now,
       ),
-    ) && (setSize(''), setPct(0));
+    );
+    if (r) {
+      setSize('');
+      setPct(0);
+    }
   };
 
-  const estLiq = (side: Side) => {
+  const estLiq = (s: Side) => {
     if (!notional || !px) return undefined;
-    if (pos && pos.side === side) {
+    if (pos && pos.side === s) {
       const q = pos.qty + notional / px;
-      return liqPrice({ side, entry: (pos.entry * pos.qty + notional) / q, leverage: pos.leverage });
+      return liqPrice({ side: s, entry: (pos.entry * pos.qty + notional) / q, leverage: pos.leverage });
     }
-    return liqPrice({ side, entry: px, leverage: lev });
+    return liqPrice({ side: s, entry: px, leverage: lev });
   };
+
+  const info = (s: Side) => (
+    <div className={'op-info ' + (s === 'long' ? 'up' : 'down')}>
+      <div>
+        <Term tip="마크 가격이 이 가격을 넘으면 청산됩니다 (유지증거금·수수료 없음)">청산 가격</Term>
+        <span>{estLiq(s) ? fmtPrice(estLiq(s), prec) : '--'}</span>
+      </div>
+      <div>
+        <Term tip="이 주문에 묶이는 격리 증거금">증거금</Term>
+        <span>{fmtUsd(notional ? margin : 0)}</span>
+      </div>
+      <div>
+        <Term tip="현재 레버리지와 구간 한도에서 열 수 있는 최대 크기">최대 오픈</Term>
+        <span>
+          {fmtUsd(s === 'long' ? maxL : maxS)} <em>USDT</em>
+        </span>
+      </div>
+    </div>
+  );
 
   return (
     <div className={'order-panel panel' + (compact ? ' compact' : '')}>
-      <div className="op-top">
-        <span className="badge">격리</span>
-        <button className="badge lev" onClick={() => setLevOpen(true)}>
-          {lev}x ▾
-        </button>
-        <span className="muted op-nofee">수수료 0%</span>
-      </div>
-      <div className="tabs small">
-        <button className={type === 'market' ? 'active' : ''} onClick={() => setType('market')}>
-          시장가
-        </button>
-        <button className={type === 'limit' ? 'active' : ''} onClick={() => setType('limit')}>
-          지정가
-        </button>
-      </div>
-      <div className="op-row muted">
-        <span>사용 가능</span>
-        <span>
-          <b className="fg">{fmtUsd(acc.available)}</b> USDT
-        </span>
-      </div>
-      {type === 'limit' && (
-        <label className="field">
-          <span>가격</span>
-          <input inputMode="decimal" value={price} placeholder={fmtPrice(last, prec)} onChange={(e) => setPrice(e.target.value)} />
-          <button className="field-suffix" onClick={() => last && setPrice(last.toFixed(prec))}>
-            최근가
-          </button>
-        </label>
-      )}
-      <label className="field">
-        <span>수량</span>
-        <input
-          inputMode="decimal"
-          value={size}
-          placeholder={`최소 ${MIN_NOTIONAL}`}
-          onChange={(e) => {
-            setSize(e.target.value);
-            setPct(maxAny ? Math.min(100, Math.round(((+e.target.value || 0) / maxAny) * 100)) : 0);
-          }}
+      {compact && (
+        <Seg
+          className={'seg-side ' + side}
+          value={side}
+          onChange={setSide}
+          items={[
+            { value: 'long', label: '매수' },
+            { value: 'short', label: '매도' },
+          ]}
         />
-        <span className="field-suffix static">USDT</span>
-      </label>
-      <div className="slider">
-        <input type="range" min={0} max={100} step={1} value={pct} onChange={(e) => setByPct(+e.target.value)} />
-        <div className="slider-marks">
-          {[0, 25, 50, 75, 100].map((p) => (
-            <button key={p} onClick={() => setByPct(p)} className={pct >= p ? 'on' : ''}>
-              {p}%
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="op-checks">
-        <label>
-          <input type="checkbox" checked={tpsl} onChange={(e) => setTpsl(e.target.checked)} /> TP/SL
-        </label>
-        <label>
-          <input type="checkbox" checked={reduce} onChange={(e) => setReduce(e.target.checked)} /> Reduce-Only
-        </label>
-      </div>
-      {tpsl && (
-        <div className="tpsl-grid">
-          <label className="field">
-            <span>익절</span>
-            <input inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="TP 가격" />
-          </label>
-          <label className="field">
-            <span>손절</span>
-            <input inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="SL 가격" />
-          </label>
-        </div>
       )}
-      <div className="op-buttons">
-        <div>
-          <button className="btn-long" disabled={!last} onClick={() => submit('long')}>
-            매수 / 롱
-          </button>
-          <div className="op-meta">
-            <span>청산가</span>
-            <span>{fmtPrice(estLiq('long'), prec)}</span>
-          </div>
-          <div className="op-meta">
-            <span>최대</span>
-            <span>{fmtCompact(maxBuy)}</span>
-          </div>
+      <Seg
+        className={compact ? 'seg-inline' : 'seg-top'}
+        value={type}
+        onChange={setType}
+        items={[
+          { value: 'market', label: '시장가' },
+          { value: 'limit', label: '지정가' },
+        ]}
+      />
+      <div className="op-body">
+        <div className="op-avbl">
+          <span className="muted">사용 가능</span>
+          <span>
+            {fmtUsd(acc.available)} USDT
+            <button className="icon-btn xs" onClick={() => go('wallet')} aria-label="보상 받기">
+              <I.Plus size={14} />
+            </button>
+          </span>
         </div>
-        <div>
-          <button className="btn-short" disabled={!last} onClick={() => submit('short')}>
-            매도 / 숏
+        <div className="op-chips">
+          <span className="chip-btn" title="모든 포지션은 격리 증거금입니다">
+            격리
+          </span>
+          <button className="chip-btn" onClick={() => setLevOpen(true)}>
+            {lev}x
           </button>
-          <div className="op-meta">
-            <span>청산가</span>
-            <span>{fmtPrice(estLiq('short'), prec)}</span>
-          </div>
-          <div className="op-meta">
-            <span>최대</span>
-            <span>{fmtCompact(maxSell)}</span>
-          </div>
+          <span className="chip-btn" title="심볼당 한 방향 포지션 (단방향 모드)">
+            단방향
+          </span>
         </div>
+        {type === 'limit' && (
+          <div className="input-box">
+            <label>
+              <span>주문 가격</span>
+              <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+            </label>
+            <span className="ib-unit">USDT</span>
+            <button className="ib-side" onClick={() => last && setPrice(last.toFixed(prec))}>
+              <Term tip="최근 체결가로 채우기">최근</Term>
+            </button>
+          </div>
+        )}
+        <div className="input-box">
+          <label>
+            <span className={size ? '' : 'ph'}>크기</span>
+            <input
+              inputMode="decimal"
+              value={size}
+              onChange={(e) => {
+                setSize(e.target.value);
+                setPct(maxAny ? Math.min(100, Math.round(((+e.target.value || 0) / maxAny) * 100)) : 0);
+              }}
+            />
+          </label>
+          <span className="ib-unit">USDT</span>
+        </div>
+        <div className="dots-slider" style={{ ['--p' as string]: pct + '%' }}>
+          <input type="range" min={0} max={100} step={1} value={pct} onChange={(e) => setByPct(+e.target.value)} aria-label="크기 비율" />
+          <div className="ds-track">
+            <i className="ds-fill" />
+            {[0, 25, 50, 75, 100].map((p) => (
+              <button key={p} className={'ds-dot' + (pct >= p ? ' on' : '')} style={{ left: p + '%' }} onClick={() => setByPct(p)} aria-label={p + '%'} />
+            ))}
+          </div>
+          {pct > 0 && <span className="ds-label">{pct}%</span>}
+        </div>
+        <div className="op-checks">
+          <label>
+            <input type="checkbox" checked={tpsl} onChange={(e) => setTpsl(e.target.checked)} />
+            <Term tip="체결가가 지정 가격에 닿으면 전량 종료">TP/SL</Term>
+          </label>
+          <label>
+            <input type="checkbox" checked={reduce} onChange={(e) => setReduce(e.target.checked)} />
+            <Term tip="기존 포지션을 줄이기만 하는 주문">감소 전용</Term>
+          </label>
+          {!compact && <span className="muted op-tif">최소 {MIN_NOTIONAL} USDT</span>}
+        </div>
+        {tpsl && (
+          <div className="tpsl-grid">
+            <div className="input-box sm">
+              <label>
+                <span className={tp ? '' : 'ph'}>익절가</span>
+                <input inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} />
+              </label>
+            </div>
+            <div className="input-box sm">
+              <label>
+                <span className={sl ? '' : 'ph'}>손절가</span>
+                <input inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} />
+              </label>
+            </div>
+          </div>
+        )}
+        {compact ? (
+          <>
+            <button className={side === 'long' ? 'btn-long' : 'btn-short'} disabled={!last} onClick={() => submit(side)}>
+              {side === 'long' ? '매수 / 롱' : '매도 / 숏'}
+            </button>
+            {info(side)}
+          </>
+        ) : (
+          <>
+            <div className="op-buttons">
+              <button className="btn-long" disabled={!last} onClick={() => submit('long')}>
+                매수 / 롱
+              </button>
+              <button className="btn-short" disabled={!last} onClick={() => submit('short')}>
+                매도 / 숏
+              </button>
+            </div>
+            <div className="op-info-2">
+              {info('long')}
+              {info('short')}
+            </div>
+          </>
+        )}
       </div>
-      <div className="op-row muted">
-        <span>필요 증거금</span>
-        <span>{fmtUsd(margin)} USDT</span>
-      </div>
-      {!compact && <AccountBox />}
       {levOpen && <LeverageModal symbol={symbol} current={lev} onClose={() => setLevOpen(false)} />}
     </div>
   );
 }
 
-export function AccountBox() {
+export function AccountPanel() {
   const acc = useAccount();
+  const now = useNow(5000);
+  const attend = useGame((g) => canAttend(g, now));
   return (
-    <div className="account-box">
-      <div className="ab-title">계정</div>
-      <div className="op-row">
-        <span className="muted">총자산</span>
-        <span>{fmtUsd(acc.equity)}</span>
+    <div className="account-panel panel">
+      <div className="ap-actions">
+        <button className={'pill sm' + (attend ? ' cream' : '')} disabled={!attend} onClick={() => act((s, t) => claimAttendance(s, t))}>
+          출석 +{DAILY_REWARD.toLocaleString()}
+        </button>
+        <button className="pill sm" onClick={() => go('wallet')}>
+          보상
+        </button>
+        <button className="pill sm" onClick={() => go('assets')}>
+          자산
+        </button>
       </div>
-      <div className="op-row">
-        <span className="muted">미실현 손익</span>
+      <div className="ap-title">계정 자산가치</div>
+      <div className="kv">
+        <Term tip="잔고 + 증거금 + 미실현 손익">총 자산가치</Term>
+        <span>{fmtUsd(acc.equity)} USDT</span>
+      </div>
+      <div className="kv">
+        <Term tip="새 주문에 쓸 수 있는 잔고">사용 가능</Term>
+        <span>{fmtUsd(acc.available)}</span>
+      </div>
+      <div className="kv">
+        <Term tip="열린 포지션의 미실현 손익 (마크 가격 기준)">미실현 PnL</Term>
         <span className={pnlClass(acc.upnl)}>{fmtSigned(acc.upnl)}</span>
       </div>
-      <div className="op-row">
-        <span className="muted">포지션 증거금</span>
-        <span>{fmtUsd(acc.posMargin)}</span>
+      <div className="kv">
+        <Term tip="포지션과 대기 주문에 묶인 증거금">마진</Term>
+        <span>{fmtUsd(acc.posMargin + acc.orderMargin)}</span>
       </div>
-      <div className="op-row">
-        <span className="muted">주문 증거금</span>
-        <span>{fmtUsd(acc.orderMargin)}</span>
+      <div className="kv">
+        <Term tip="대출 회수 부족분. 수익 청산 시 15%가 자동 상환됩니다.">부채</Term>
+        <span className={acc.debt > 0 ? 'down' : ''}>{acc.debt > 0 ? fmtUsd(acc.debt) : '--'}</span>
       </div>
-      <div className="op-row">
-        <span className="muted">부채</span>
-        <span className={acc.debt > 0 ? 'down' : ''}>{fmtUsd(acc.debt)}</span>
-      </div>
-      <button className="btn-ghost full" onClick={() => go('wallet')}>
-        지갑 · 보상 받기 →
-      </button>
     </div>
   );
 }
 
-const LEV_MARKS = [1, 5, 10, 20, 25, 50, 75, 100, 125];
+const LEV_MARKS = [1, 25, 50, 75, 100, 125];
 
 function LeverageModal({ symbol, current, onClose }: { symbol: string; current: number; onClose: () => void }) {
   const [v, setV] = useState(current);
   const cap = maxNotionalFor(v);
+  const pct = ((v - 1) / (MAX_LEVERAGE - 1)) * 100;
   return (
-    <Modal title={`${symbol} 레버리지 조정`} onClose={onClose}>
-      <div className="lev-value">
-        <button onClick={() => setV(Math.max(1, v - 1))}>−</button>
-        <b>{v}x</b>
-        <button onClick={() => setV(Math.min(MAX_LEVERAGE, v + 1))}>+</button>
+    <Modal title="레버리지 조정" onClose={onClose}>
+      <div className="muted small">{symbol} 무기한</div>
+      <div className="lev-input">
+        <button onClick={() => setV(Math.max(1, v - 1))} aria-label="감소">
+          −
+        </button>
+        <span>{v}x</span>
+        <button onClick={() => setV(Math.min(MAX_LEVERAGE, v + 1))} aria-label="증가">
+          +
+        </button>
       </div>
-      <input className="lev-range" type="range" min={1} max={MAX_LEVERAGE} value={v} onChange={(e) => setV(+e.target.value)} />
-      <div className="lev-marks">
-        {LEV_MARKS.map((m) => (
-          <button key={m} className={v === m ? 'on' : ''} onClick={() => setV(m)}>
-            {m}x
-          </button>
-        ))}
-      </div>
-      <p className="note">
-        현재 레버리지에서 최대 포지션: <b>{cap === Infinity ? '무제한' : fmtUsd(cap, 0) + ' USDT'}</b>
-      </p>
-      <table className="bracket-table">
-        <thead>
-          <tr>
-            <th>레버리지</th>
-            <th>최대 포지션 (USDT)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {LEVERAGE_BRACKETS.map((b, i) => (
-            <tr key={b.maxLev} className={v <= b.maxLev && (i === 0 || v > LEVERAGE_BRACKETS[i - 1].maxLev) ? 'on' : ''}>
-              <td>
-                {i === 0 ? 1 : LEVERAGE_BRACKETS[i - 1].maxLev + 1}~{b.maxLev}x
-              </td>
-              <td>{b.maxNotional === Infinity ? '무제한' : b.maxNotional.toLocaleString()}</td>
-            </tr>
+      <div className="dots-slider lev" style={{ ['--p' as string]: pct + '%' }}>
+        <input type="range" min={1} max={MAX_LEVERAGE} value={v} onChange={(e) => setV(+e.target.value)} aria-label="레버리지" />
+        <div className="ds-track">
+          <i className="ds-fill" />
+          {LEV_MARKS.map((m) => {
+            const left = ((m - 1) / (MAX_LEVERAGE - 1)) * 100;
+            return <button key={m} className={'ds-dot' + (v >= m ? ' on' : '')} style={{ left: left + '%' }} onClick={() => setV(m)} aria-label={m + 'x'} />;
+          })}
+        </div>
+        <div className="ds-marks">
+          {LEV_MARKS.map((m) => (
+            <span key={m} style={{ left: ((m - 1) / (MAX_LEVERAGE - 1)) * 100 + '%' }}>
+              {m}x
+            </span>
           ))}
-        </tbody>
-      </table>
-      {v > 50 && <p className="warn-text">⚠️ 고배율은 아주 작은 가격 변동에도 청산될 수 있어요.</p>}
+        </div>
+      </div>
+      <div className="kv">
+        <span className="muted">현재 레버리지 최대 포지션</span>
+        <span>{cap === Infinity ? '제한 없음' : fmtUsd(cap, 0) + ' USDT'}</span>
+      </div>
+      <details className="fold">
+        <summary>레버리지 구간</summary>
+        <table className="table compact-table">
+          <thead>
+            <tr>
+              <th>레버리지</th>
+              <th className="right">최대 포지션 (USDT)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {LEVERAGE_BRACKETS.map((b, i) => {
+              const lo = i === 0 ? 1 : LEVERAGE_BRACKETS[i - 1].maxLev + 1;
+              return (
+                <tr key={b.maxLev} className={v >= lo && v <= b.maxLev ? 'on' : ''}>
+                  <td>
+                    {lo} – {b.maxLev}x
+                  </td>
+                  <td className="right">{b.maxNotional === Infinity ? '제한 없음' : b.maxNotional.toLocaleString()}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </details>
+      {v > 50 && <p className="note gold">레버리지가 높을수록 작은 가격 변동에도 청산될 수 있습니다.</p>}
       <button
-        className="btn-primary full"
+        className="btn-cream"
         onClick={() => {
           if (act((s) => (setLeverage(s, symbol, v), true))) onClose();
         }}

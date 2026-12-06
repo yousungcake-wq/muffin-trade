@@ -75,10 +75,18 @@ export async function fetchTickers(): Promise<Ticker[]> {
   return d.map(parseTicker);
 }
 
-export async function fetchMarks(): Promise<Record<string, number>> {
+export interface Premium {
+  mark: number;
+  index: number;
+  funding: number;
+  nextFunding: number;
+}
+
+export async function fetchPremium(): Promise<Record<string, Premium>> {
   const d = await get<any[]>('/fapi/v1/premiumIndex');
-  const out: Record<string, number> = {};
-  for (const x of d) out[x.symbol] = +x.markPrice;
+  const out: Record<string, Premium> = {};
+  for (const x of d)
+    out[x.symbol] = { mark: +x.markPrice, index: +x.indexPrice, funding: +x.lastFundingRate, nextFunding: +x.nextFundingTime };
   return out;
 }
 

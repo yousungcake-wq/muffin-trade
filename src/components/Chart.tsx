@@ -14,7 +14,15 @@ import { liqPrice } from '../engine/game';
 import { ui, useGame, useUi } from '../ui';
 import { usePrec } from './SymbolBar';
 
-const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'];
+const INTERVALS: [string, string][] = [
+  ['1m', '1m'],
+  ['5m', '5m'],
+  ['15m', '15m'],
+  ['1h', '1H'],
+  ['4h', '4H'],
+  ['1d', '1D'],
+  ['1w', '1W'],
+];
 
 export function Chart() {
   const symbol = useUi((u) => u.symbol);
@@ -33,18 +41,22 @@ export function Chart() {
     const el = box.current!;
     const c = createChart(el, {
       autoSize: true,
-      layout: { background: { color: 'transparent' }, textColor: '#848e9c', fontFamily: 'inherit', attributionLogo: true },
-      grid: { vertLines: { color: 'rgba(255,255,255,0.04)' }, horzLines: { color: 'rgba(255,255,255,0.04)' } },
-      crosshair: { mode: CrosshairMode.Normal },
+      layout: { background: { color: 'transparent' }, textColor: '#838384', fontFamily: 'Outfit Variable, Pretendard Variable, sans-serif', fontSize: 11, attributionLogo: true },
+      grid: { vertLines: { color: 'rgba(255,255,255,0.035)' }, horzLines: { color: 'rgba(255,255,255,0.035)' } },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: { color: '#555', labelBackgroundColor: '#29292a' },
+        horzLine: { color: '#555', labelBackgroundColor: '#29292a' },
+      },
       rightPriceScale: { borderColor: 'rgba(255,255,255,0.08)' },
       timeScale: { borderColor: 'rgba(255,255,255,0.08)', timeVisible: true, secondsVisible: false },
     });
     candles.current = c.addCandlestickSeries({
-      upColor: '#2ebd85',
-      downColor: '#f6465d',
+      upColor: '#1fcb87',
+      downColor: '#f56c6a',
       borderVisible: false,
-      wickUpColor: '#2ebd85',
-      wickDownColor: '#f6465d',
+      wickUpColor: '#1fcb87',
+      wickDownColor: '#f56c6a',
     });
     volume.current = c.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' } });
     c.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
@@ -71,7 +83,7 @@ export function Chart() {
           data.map((d) => ({
             time: d.time as UTCTimestamp,
             value: d.volume,
-            color: d.close >= d.open ? 'rgba(46,189,133,0.35)' : 'rgba(246,70,93,0.35)',
+            color: d.close >= d.open ? 'rgba(31,203,135,0.4)' : 'rgba(245,108,106,0.4)',
           })),
         );
         chart.current?.timeScale().scrollToRealTime();
@@ -84,7 +96,7 @@ export function Chart() {
         volume.current?.update({
           time: k.time as UTCTimestamp,
           value: k.volume,
-          color: k.close >= k.open ? 'rgba(46,189,133,0.35)' : 'rgba(246,70,93,0.35)',
+          color: k.close >= k.open ? 'rgba(31,203,135,0.4)' : 'rgba(245,108,106,0.4)',
         });
       } catch {
         /* 초기 데이터 로드 전 */
@@ -105,22 +117,23 @@ export function Chart() {
     const add = (price: number, color: string, title: string, style = LineStyle.Dashed) =>
       lines.current.push(s.createPriceLine({ price, color, title, lineStyle: style, lineWidth: 1, axisLabelVisible: true }));
     if (pos) {
-      add(pos.entry, pos.side === 'long' ? '#2ebd85' : '#f6465d', `${pos.side === 'long' ? 'LONG' : 'SHORT'} ${pos.leverage}x`, LineStyle.Solid);
-      add(liqPrice(pos), '#f0b90b', '청산');
-      if (pos.tp) add(pos.tp, '#2ebd85', 'TP');
-      if (pos.sl) add(pos.sl, '#f6465d', 'SL');
+      add(pos.entry, pos.side === 'long' ? '#1fcb87' : '#f56c6a', `${pos.side === 'long' ? 'LONG' : 'SHORT'} ${pos.leverage}x`, LineStyle.Solid);
+      add(liqPrice(pos), '#e6bc8b', '청산');
+      if (pos.tp) add(pos.tp, '#1fcb87', 'TP');
+      if (pos.sl) add(pos.sl, '#f56c6a', 'SL');
     }
-    for (const o of orders) if (o.symbol === symbol) add(o.price, '#8b93a7', `지정가 ${o.side === 'long' ? '매수' : '매도'}`, LineStyle.Dotted);
+    for (const o of orders) if (o.symbol === symbol) add(o.price, '#cacacb', `지정가 ${o.side === 'long' ? '매수' : '매도'}`, LineStyle.Dotted);
   }, [pos, orders, symbol]);
 
   return (
     <div className="chart-wrap panel">
       <div className="chart-toolbar">
-        {INTERVALS.map((iv) => (
-          <button key={iv} className={iv === interval ? 'active' : ''} onClick={() => ui.set((u) => ({ ...u, interval: iv }))}>
-            {iv}
+        {INTERVALS.map(([iv, label]) => (
+          <button key={iv} className={iv === interval ? 'on' : ''} onClick={() => ui.set((u) => ({ ...u, interval: iv }))}>
+            {label}
           </button>
         ))}
+        <span className="ct-right muted">최종 가격 · {symbol}</span>
       </div>
       <div className="chart" ref={box} />
     </div>

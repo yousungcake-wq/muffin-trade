@@ -5,7 +5,7 @@ import type { Position, TradeAction } from '../engine/types';
 import { autoPrec, fmtDateTime, fmtPrice, fmtQty, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
 import { getPrices } from '../market/feed';
 import { selectSymbol, useGame, useIsMobile, useMarket } from '../ui';
-import { Empty, Modal } from './Common';
+import { Empty, Modal, Tabs } from './Common';
 
 type Tab = 'positions' | 'orders' | 'history';
 
@@ -39,32 +39,33 @@ export function Positions() {
   const list = Object.values(positions);
   return (
     <div className="positions panel">
-      <div className="tabs pos-tabs">
-        <button className={tab === 'positions' ? 'active' : ''} onClick={() => setTab('positions')}>
-          포지션 ({list.length})
-        </button>
-        <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}>
-          대기 주문 ({orders.length})
-        </button>
-        <button className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
-          체결 내역
-        </button>
-        <span className="spacer" />
-        {tab === 'positions' && list.length > 1 && (
-          <button className="link-btn" onClick={() => act((s, now) => closeAll(s, getPrices(), now))}>
-            전체 종료
-          </button>
-        )}
-        {tab === 'orders' && orders.length > 0 && (
-          <button className="link-btn" onClick={() => act((s) => cancelAllOrders(s))}>
-            전체 취소
-          </button>
-        )}
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'positions', label: `포지션 (${list.length})` },
+          { value: 'orders', label: `미체결 (${orders.length})` },
+          { value: 'history', label: '거래 내역' },
+        ]}
+        right={
+          <>
+            {tab === 'positions' && list.length > 1 && (
+              <button className="link-btn" onClick={() => act((s, now) => closeAll(s, getPrices(), now))}>
+                모두 종료
+              </button>
+            )}
+            {tab === 'orders' && orders.length > 0 && (
+              <button className="link-btn" onClick={() => act((s) => cancelAllOrders(s))}>
+                모두 취소
+              </button>
+            )}
+          </>
+        }
+      />
       <div className="pos-body">
-        {tab === 'positions' && (list.length ? (mobile ? <PositionCards list={list} /> : <PositionTable list={list} />) : <Empty>열린 포지션이 없어요</Empty>)}
+        {tab === 'positions' && (list.length ? (mobile ? <PositionCards list={list} /> : <PositionTable list={list} />) : <Empty>포지션 없음</Empty>)}
         {tab === 'orders' && <OrderList />}
-        {tab === 'history' && (trades.length ? <History /> : <Empty>아직 거래 기록이 없어요</Empty>)}
+        {tab === 'history' && (trades.length ? <History /> : <Empty>거래 내역 없음</Empty>)}
       </div>
     </div>
   );
@@ -88,12 +89,12 @@ function PositionTable({ list }: { list: Position[] }) {
         <thead>
           <tr>
             <th>심볼</th>
-            <th>수량</th>
-            <th>진입가</th>
-            <th>마크가격</th>
-            <th>청산가</th>
+            <th>크기</th>
+            <th>진입 가격</th>
+            <th>마크 가격</th>
+            <th>청산 가격</th>
             <th>증거금</th>
-            <th>미실현 손익 (ROE)</th>
+            <th>미실현 PnL (ROE)</th>
             <th>TP / SL</th>
             <th />
           </tr>
@@ -120,15 +121,15 @@ function PositionTable({ list }: { list: Position[] }) {
               </td>
               <td>
                 <button className="link-btn" onClick={() => setModal({ kind: 'tpsl', symbol: pos.symbol })}>
-                  {pos.tp ? fmtPrice(pos.tp, prec) : '--'} / {pos.sl ? fmtPrice(pos.sl, prec) : '--'} ✎
+                  {pos.tp ? fmtPrice(pos.tp, prec) : '--'} / {pos.sl ? fmtPrice(pos.sl, prec) : '--'}
                 </button>
               </td>
               <td className="right nowrap">
-                <button className="btn-ghost sm" onClick={() => setModal({ kind: 'close', symbol: pos.symbol })}>
+                <button className="btn-sm" onClick={() => setModal({ kind: 'close', symbol: pos.symbol })}>
                   부분 종료
                 </button>{' '}
-                <button className="btn-ghost sm" onClick={() => act((s, now) => closePosition(s, pos.symbol, 1, last, now))}>
-                  시장가 종료
+                <button className="btn-sm" onClick={() => act((s, now) => closePosition(s, pos.symbol, 1, last, now))}>
+                  시장가
                 </button>
               </td>
             </tr>
@@ -157,7 +158,7 @@ function PositionCards({ list }: { list: Position[] }) {
           </div>
           <div className="pc-pnl">
             <div>
-              <span className="muted">미실현 손익</span>
+              <span className="muted">미실현 PnL</span>
               <b className={pnlClass(pnl)}>{fmtSigned(pnl)}</b>
             </div>
             <div className="right">
@@ -167,7 +168,7 @@ function PositionCards({ list }: { list: Position[] }) {
           </div>
           <div className="pc-grid">
             <div>
-              <span className="muted">수량</span>
+              <span className="muted">크기</span>
               {fmtQty(pos.qty)}
             </div>
             <div>
@@ -175,15 +176,15 @@ function PositionCards({ list }: { list: Position[] }) {
               {fmtUsd(pos.margin)}
             </div>
             <div>
-              <span className="muted">진입가</span>
+              <span className="muted">진입 가격</span>
               {fmtPrice(pos.entry, prec)}
             </div>
             <div>
-              <span className="muted">마크가격</span>
+              <span className="muted">마크 가격</span>
               {fmtPrice(mark, prec)}
             </div>
             <div>
-              <span className="muted">청산가</span>
+              <span className="muted">청산 가격</span>
               <span className="gold">{fmtPrice(liq, prec)}</span>
             </div>
             <div>
@@ -192,13 +193,13 @@ function PositionCards({ list }: { list: Position[] }) {
             </div>
           </div>
           <div className="pc-actions">
-            <button className="btn-ghost sm" onClick={() => setModal({ kind: 'tpsl', symbol: pos.symbol })}>
+            <button className="btn-sm" onClick={() => setModal({ kind: 'tpsl', symbol: pos.symbol })}>
               TP/SL
             </button>
-            <button className="btn-ghost sm" onClick={() => setModal({ kind: 'close', symbol: pos.symbol })}>
+            <button className="btn-sm" onClick={() => setModal({ kind: 'close', symbol: pos.symbol })}>
               부분 종료
             </button>
-            <button className="btn-ghost sm" onClick={() => act((s, now) => closePosition(s, pos.symbol, 1, last, now))}>
+            <button className="btn-sm" onClick={() => act((s, now) => closePosition(s, pos.symbol, 1, last, now))}>
               전체 종료
             </button>
           </div>
@@ -225,13 +226,13 @@ function TpSlModal({ pos, onClose }: { pos: Position; onClose: () => void }) {
   return (
     <Modal title={`${pos.symbol} TP / SL`} onClose={onClose}>
       <div className="op-row muted">
-        <span>진입가 / 마크가격</span>
+        <span>진입 가격 / 마크 가격</span>
         <span>
           {fmtPrice(pos.entry, prec)} / {fmtPrice(mark, prec)}
         </span>
       </div>
       <div className="op-row muted">
-        <span>청산가</span>
+        <span>청산 가격</span>
         <span className="gold">{fmtPrice(liqPrice(pos), prec)}</span>
       </div>
       <label className="field">
@@ -246,7 +247,7 @@ function TpSlModal({ pos, onClose }: { pos: Position; onClose: () => void }) {
       {est(sl) !== undefined && <p className={'note ' + pnlClass(est(sl)!)}>예상 손익 {fmtSigned(est(sl)!)} USDT</p>}
       <p className="note muted">TP/SL은 최근 체결가 기준으로 발동하며, 지정한 가격에 전량 종료됩니다.</p>
       <button
-        className="btn-primary full"
+        className="btn-cream"
         onClick={() => {
           if (act((s) => (setTpSl(s, pos.symbol, +tp > 0 ? +tp : undefined, +sl > 0 ? +sl : undefined, p.last(pos.symbol) ?? mark), true)))
             onClose();
@@ -285,7 +286,7 @@ function CloseModal({ pos, onClose }: { pos: Position; onClose: () => void }) {
         <span className={pnlClass(pnl)}>{fmtSigned(pnl)} USDT</span>
       </div>
       <button
-        className="btn-primary full"
+        className="btn-cream"
         onClick={() => {
           if (act((s, now) => closePosition(s, pos.symbol, pct / 100, last, now))) onClose();
         }}
@@ -299,7 +300,7 @@ function CloseModal({ pos, onClose }: { pos: Position; onClose: () => void }) {
 function OrderList() {
   const orders = useGame((g) => g.orders);
   const p = usePriceOf();
-  if (!orders.length) return <Empty>대기 중인 주문이 없어요</Empty>;
+  if (!orders.length) return <Empty>미체결 주문 없음</Empty>;
   return (
     <div className="order-list">
       {orders.map((o) => (
@@ -317,10 +318,10 @@ function OrderList() {
             <div>{fmtPrice(o.price, p.prec(o.symbol, o.price))}</div>
           </div>
           <div>
-            <span className="muted small">금액</span>
+            <span className="muted small">크기 (USDT)</span>
             <div>{fmtUsd(o.qty * o.price)}</div>
           </div>
-          <button className="btn-ghost sm" onClick={() => act((s) => cancelOrder(s, o.id))}>
+          <button className="btn-sm" onClick={() => act((s) => cancelOrder(s, o.id))}>
             취소
           </button>
         </div>

@@ -428,7 +428,7 @@ export function processSymbol(s: GameState, symbol: string, t: TickPrice, now: n
   if (liqHit) {
     realize(s, now, symbol, p.qty, lp, 'liquidation');
     s.stats.liquidations++;
-    events.push({ kind: 'danger', text: `💥 ${symbol} ${p.side === 'long' ? '롱' : '숏'} 포지션이 청산됐어요 (${lp.toPrecision(6)})` });
+    events.push({ kind: 'danger', text: `${symbol} ${p.side === 'long' ? '롱' : '숏'} 포지션이 청산됐어요 (${lp.toPrecision(6)})` });
     return;
   }
 
@@ -524,7 +524,7 @@ export function openBox(s: GameState, now: number, r: number): { amount: number;
   s.balance += prize;
   s.stats.boxesOpened++;
   ledger(s, now, 'box', prize, '랜덤박스');
-  return { amount: prize, event: { kind: 'success', text: `🎁 랜덤박스에서 ${prize.toLocaleString()} USDT!` } };
+  return { amount: prize, event: { kind: 'success', text: `랜덤박스 당첨 · ${prize.toLocaleString()} USDT!` } };
 }
 
 // ── 가판대 / 자산 / 담보대출 ───────────────────────────────────────
@@ -586,7 +586,7 @@ export function buyAsset(s: GameState, item: ShopItem, now: number): GameEvent {
     boughtAt: now,
   });
   ledger(s, now, 'asset_buy', -item.price, `${item.name} 구입`);
-  return { kind: 'success', text: `${item.emoji} ${item.name} 구입 완료` };
+  return { kind: 'success', text: `${item.name} 구입 완료` };
 }
 
 /** 현재 숙성 시간 (대출 기간). 4시간 미만이면 대출 불가 */
@@ -613,7 +613,7 @@ export function takeLoan(s: GameState, assetUid: string, now: number): GameEvent
   a.loan = { principal, multiplier, hours, startAt: now, dueAt: now + hours * HOUR };
   s.balance += principal;
   ledger(s, now, 'loan_out', principal, `${a.name} 담보대출 ${multiplier}x · ${hours}h`);
-  return { kind: 'success', text: `💸 ${principal.toLocaleString()} USDT 대출 실행 (${hours}시간 뒤 회수)` };
+  return { kind: 'success', text: `대출 실행 · ${principal.toLocaleString()} USDT · ${hours}시간 후 회수` };
 }
 
 export function repayLoan(s: GameState, assetUid: string, now: number): GameEvent {
