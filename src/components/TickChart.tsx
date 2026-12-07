@@ -196,27 +196,15 @@ export function TickChart({ symbol, prec, binaries, windowMs }: { symbol: string
       const xNow = X(now);
       const yNow = Y(disp);
 
-      // 바이너리 구간 음영 (진입 ~ 만기)
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, pw, ph);
       ctx.clip();
       const status = (b: BinaryPosition) => (disp === b.strike ? 'tie' : (b.direction === 'up' ? disp! > b.strike : disp! < b.strike) ? 'win' : 'lose');
       const colorOf = (s: string) => (s === 'win' ? C.up : s === 'lose' ? C.down : C.muted);
-      for (const b of mine) {
-        const c = colorOf(status(b));
-        const x0 = Math.max(0, X(b.openedAt));
-        const x1 = Math.min(pw, X(b.expiresAt));
-        if (x1 <= x0) continue;
-        const g = ctx.createLinearGradient(x0, 0, x1, 0);
-        g.addColorStop(0, c + '00');
-        g.addColorStop(1, c + '1a');
-        ctx.fillStyle = g;
-        ctx.fillRect(x0, 0, x1 - x0, ph);
-      }
 
-      // 가격선 + 영역
-      ctx.beginPath();
+      // 가격선 + 영역 (선은 바이너리 표시 위에 다시 그림)
+      const line = new Path2D();
       let lx = -Infinity;
       let started = false;
       let firstX = 0;
@@ -225,59 +213,42 @@ export function TickChart({ symbol, prec, binaries, windowMs }: { symbol: string
         if (x > xNow) break;
         const y = Y(ticks[i].p);
         if (!started) {
-          ctx.moveTo(x, y);
+          line.moveTo(x, y);
           firstX = x;
           started = true;
         } else if (x - lx < 0.6) {
           continue;
-        } else ctx.lineTo(x, y);
+        } else line.lineTo(x, y);
         lx = x;
       }
       if (!started) {
         firstX = xNow;
-        ctx.moveTo(xNow, yNow);
+        line.moveTo(xNow, yNow);
       }
-      ctx.lineTo(xNow, yNow);
-      ctx.strokeStyle = C.accent;
-      ctx.lineWidth = 2;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-      ctx.lineTo(xNow, ph);
-      ctx.lineTo(firstX, ph);
-      ctx.closePath();
+      line.lineTo(xNow, yNow);
+      const fill = new Path2D(line);
+      fill.lineTo(xNow, ph);
+      fill.lineTo(firstX, ph);
+      fill.closePath();
       const area = ctx.createLinearGradient(0, 0, 0, ph);
-      area.addColorStop(0, 'rgba(166,228,60,0.22)');
+      area.addColorStop(0, 'rgba(166,228,60,0.2)');
       area.addColorStop(1, 'rgba(166,228,60,0)');
       ctx.fillStyle = area;
-      ctx.fill();
+      ctx.fill(fill);
 
-      // 바이너리: 진입가선 · 만기선 · 라벨
-      const used: { x: number; y: number; w: number }[] = [];
-      const place = (x: number, y: number, wd: number, dir: number) => {
-        for (let n = 0; n < 8; n++) {
-          if (!used.some((u) => Math.abs(u.y - y) < 20 && x < u.x + u.w && u.x < x + wd)) break;
-          y += 20 * dir;
-        }
-        used.push({ x, y, w: wd });
-        return y;
-      };
-      const tops: { x: number; w: number; row: number }[] = [];
-      for (const b of mine) {
-        const st = status(b);
-        const c = colorOf(st);
+      // 바이너리: 진입~만기 구간만 선으로. 만기 지점에 작은 방향 배지, 겹치면 오른쪽으로 쌓음.
+      // 남은 시간은 만기 시각이 같은 것끼리 묶어서 위쪽에 한 번만.
+      const sorted = [...mine].sort((p, q) => p.expiresAt - q.expiresAt || p.openedAt - q.openedAt);
+      const R = 8; // 배지 반지름
+      const badges: { x: number; y: number }[] = [];
+      const clusters: { x: number; t: number; c: string }[] = [];
+      for (const b of sorted) {
+        const c = colorOf(status(b));
         const ys = Math.round(Y(b.strike)) + 0.5;
         const xo = X(b.openedAt);
         const xe = X(b.expiresAt);
-        // 진입가: 진입 시점부터 만기까지 실선, 그 밖은 점선
         ctx.strokeStyle = c;
-        ctx.setLineDash([3, 4]);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, ys);
-        ctx.lineTo(pw, ys);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(Math.max(0, xo), ys);
         ctx.lineTo(Math.min(pw, xe), ys);
@@ -285,43 +256,88 @@ export function TickChart({ symbol, prec, binaries, windowMs }: { symbol: string
         if (xo >= 0) {
           ctx.fillStyle = c;
           ctx.beginPath();
-          ctx.arc(xo, ys, 4, 0, Math.PI * 2);
+          ctx.arc(xo, ys, 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
-        // 만기선
-        if (xe <= pw) {
-          const xr = Math.round(xe) + 0.5;
-          ctx.strokeStyle = c;
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([5, 4]);
+        // 배지 위치: 만기 지점, 다른 배지와 겹치면 오른쪽으로
+        let bx = Math.min(xe, pw - R - 2);
+        for (let n = 0; n < 20; n++) {
+          const u = badges.find((q) => Math.abs(q.y - ys) < R * 2 + 2 && Math.abs(q.x - bx) < R * 2 + 2);
+          if (!u) break;
+          bx = u.x + R * 2 + 3;
+        }
+        if (bx > pw - R - 2) {
+          // 오른쪽 끝에 닿으면 끝에서부터 왼쪽으로
+          bx = pw - R - 2;
+          for (let n = 0; n < 20; n++) {
+            if (!badges.some((q) => Math.abs(q.y - ys) < R * 2 + 2 && Math.abs(q.x - bx) < R * 2 + 2)) break;
+            bx -= R * 2 + 3;
+          }
+        }
+        badges.push({ x: bx, y: ys });
+        if (bx - xe > R) {
+          ctx.strokeStyle = c + '80';
+          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(xr, 0);
-          ctx.lineTo(xr, ph);
+          ctx.moveTo(Math.min(xe, pw), ys);
+          ctx.lineTo(bx, ys);
+          ctx.stroke();
+        }
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(bx, ys, R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0b1218';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#0b1218';
+        ctx.beginPath();
+        const d = b.direction === 'up' ? -1 : 1;
+        ctx.moveTo(bx - 4, ys - 2 * d);
+        ctx.lineTo(bx + 4, ys - 2 * d);
+        ctx.lineTo(bx, ys + 3 * d);
+        ctx.closePath();
+        // ▲는 위로: d=-1이면 꼭짓점이 위
+        ctx.fill();
+        const last = clusters[clusters.length - 1];
+        const cx = Math.min(xe, pw);
+        if (last && Math.abs(last.x - cx) < 4) {
+          if (c !== last.c) last.c = C.muted;
+        } else clusters.push({ x: cx, t: b.expiresAt, c });
+      }
+      // 만기선 + 남은 시간 (시각이 같은 만기는 하나로)
+      ctx.font = BOLD;
+      let lastRight = -Infinity;
+      for (const k of clusters) {
+        if (k.x < pw) {
+          ctx.strokeStyle = k.c + '66';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(Math.round(k.x) + 0.5, 24);
+          ctx.lineTo(Math.round(k.x) + 0.5, ph);
           ctx.stroke();
           ctx.setLineDash([]);
         }
-        // 라벨: 방향 · 금액 · 남은 시간
-        const remain = b.expiresAt - now;
-        const label = `${b.direction === 'up' ? '▲' : '▼'} ${b.amount}  ${st === 'win' ? '적중 중' : st === 'lose' ? '실패 중' : '동가'}`;
-        ctx.font = BOLD;
-        const lw = ctx.measureText(label).width + 10;
-        const lxp = Math.max(6, Math.min(pw - lw - 6, xo + 8));
-        const dir = b.direction === 'up' ? -1 : 1;
-        pill(ctx, lxp, place(lxp, ys + 13 * dir, lw, dir), label, c, '#0b1218');
-        const tl = remain > 0 ? fmtLeft(remain) : '정산 중';
-        const tt = xe <= pw ? '⏱ ' + tl : `만기까지 ${tl} →`;
-        const tw = ctx.measureText(tt).width + 10;
-        const tx = xe <= pw ? Math.min(pw - 4 - tw, Math.max(4, xe - tw / 2)) : pw - 4 - tw;
-        let row = 0;
-        while (row < 6 && tops.some((u) => u.row === row && u.x < tx + tw + 4 && tx < u.x + u.w + 4)) row++;
-        tops.push({ x: tx, w: tw, row });
-        pill(ctx, tx, 14 + 22 * row, tt, c, '#0b1218');
+        const remain = k.t - now;
+        const text = (remain > 0 ? fmtLeft(remain) : '정산') + (k.x >= pw ? ' →' : '');
+        const tw = ctx.measureText(text).width + 10;
+        let tx = Math.max(4, Math.min(pw - tw - 2, k.x - tw / 2));
+        if (tx < lastRight + 3) tx = lastRight + 3;
+        if (tx + tw > pw - 2) continue; // 자리가 없으면 생략 (목록에서 확인)
+        pill(ctx, tx, 12, text, k.c === C.muted ? C.tag : k.c, k.c === C.muted ? '#e6edf3' : '#0b1218');
+        lastRight = tx + tw;
       }
 
+      ctx.strokeStyle = C.accent;
+      ctx.lineWidth = 2.25;
+      ctx.lineJoin = 'round';
+      ctx.stroke(line);
+
       // 현재가 수평선 · 점
-      ctx.strokeStyle = 'rgba(166,228,60,0.5)';
+      ctx.strokeStyle = 'rgba(166,228,60,0.75)';
       ctx.lineWidth = 1;
-      ctx.setLineDash([2, 3]);
+      ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.moveTo(xNow, Math.round(yNow) + 0.5);
       ctx.lineTo(pw, Math.round(yNow) + 0.5);
@@ -339,7 +355,18 @@ export function TickChart({ symbol, prec, binaries, windowMs }: { symbol: string
       ctx.restore();
 
       // 축 태그: 진입가들, 현재가
-      for (const b of mine) pill(ctx, pw + 2, Math.round(Y(b.strike)), b.strike.toFixed(prec), colorOf(status(b)), '#0b1218');
+      // 진입가는 축에 작은 삼각형만 (현재가 태그를 가리지 않게)
+      for (const b of mine) {
+        const y = Y(b.strike);
+        if (y < 0 || y > ph) continue;
+        ctx.fillStyle = colorOf(status(b));
+        ctx.beginPath();
+        ctx.moveTo(pw + 1, y);
+        ctx.lineTo(pw + 7, y - 4);
+        ctx.lineTo(pw + 7, y + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
       pill(ctx, pw + 2, Math.max(9, Math.min(ph - 9, yNow)), disp.toFixed(prec), C.accent, C.ink);
 
       // 십자선
