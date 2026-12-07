@@ -52,26 +52,7 @@
   line-height: 1;
 }
 .fw-usdt {
-  position: relative;
-  padding-bottom: 7px;
   color: var(--fg-2);
-}
-.fw-usdt i {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  background: var(--accent);
-}
-.fw-usdt::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.08);
-  z-index: -1;
 }
 
 /* 정원 한 줄 */
@@ -128,19 +109,29 @@
   height: var(--slot);
   display: grid;
   place-items: center;
-  background: rgba(0, 0, 0, 0.38);
-  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
   touch-action: none;
   cursor: grab;
 }
-.g-slot svg {
-  width: 32px;
-  height: 32px;
+.g-slot::before,
+.si-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.38);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
 }
-.g-slot:hover {
+.g-slot > *,
+.si-icon > * {
+  position: relative;
+}
+.g-slot svg {
+  width: 30px;
+  height: 30px;
+}
+.g-slot:hover::before {
   background: rgba(255, 255, 255, 0.08);
 }
-.g-slot.on {
+.g-slot.on::before {
   background: color-mix(in srgb, var(--t) 35%, transparent);
 }
 .g-slot.lift > * {
@@ -148,11 +139,17 @@
 }
 .g-slot b {
   position: absolute;
-  right: 1px;
-  bottom: 0;
+  right: -3px;
+  bottom: -3px;
+  z-index: 1;
+  min-width: 16px;
+  padding: 1px 3px 0;
   font-weight: 400;
+  line-height: 13px;
+  text-align: center;
   color: #fff;
-  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
+  background: #0b0d10;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--t) 50%, transparent);
 }
 .seed-item {
   position: relative;
@@ -287,26 +284,28 @@
 .si-price {
   display: inline-flex;
   align-items: center;
-  min-width: 52px;
+  gap: 2px;
+  min-width: 56px;
   justify-content: flex-end;
   color: #ffd24a;
+  white-space: nowrap;
 }
 .si-price svg {
-  margin-right: -4px;
+  width: 18px;
+  height: 18px;
 }
 .si-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: var(--slot);
   height: var(--slot);
-  background: rgba(0, 0, 0, 0.38);
-  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
 }
 .si-icon svg {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
 }
-.shop-item:hover .si-icon {
+.shop-item:hover .si-icon::before {
   background: color-mix(in srgb, var(--t) 30%, transparent);
 }
 .shop-item.poor .si-price {

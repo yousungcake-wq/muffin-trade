@@ -22,7 +22,7 @@ function Promos() {
         <b className="promo-title">
           {box ? '보너스 박스' : '데일리 보너스'}
           <br />
-          {box ? `${s.boxes}개 대기 중` : `${DAILY_REWARD.toLocaleString()} USDT`}
+          {box ? `${s.boxes}개 대기 중` : `${DAILY_REWARD.toLocaleString()} USDT · 물뿌리개 3`}
         </b>
         {attend ? (
           <button className="btn-accent sm" onClick={() => act((st, t) => claimAttendance(st, t))}>

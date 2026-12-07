@@ -17,6 +17,7 @@ import {
 import type { BetRecord, GameEvent, GameState, LedgerKind, Order, Position, PriceMap, Side, TradeAction } from './types';
 import { dayKey } from '../lib/time';
 import { pickWeighted, uid } from '../lib/rng';
+import { giftCans } from '../farm/farm';
 
 export class GameError extends Error {}
 
@@ -464,7 +465,8 @@ export function claimAttendance(s: GameState, now: number): GameEvent {
   s.lastAttendDay = dayKey(now);
   s.balance += DAILY_REWARD;
   ledger(s, now, 'attendance', DAILY_REWARD, '출석 보상');
-  return { kind: 'success', text: `출석 보상 +${DAILY_REWARD.toLocaleString()} USDT` };
+  const cans = giftCans(s, now);
+  return { kind: 'success', text: `출석 보상 +${DAILY_REWARD.toLocaleString()} USDT` + (cans ? ` · 농장 물뿌리개 ${cans}개` : ' · 농장 가방이 가득 차서 물뿌리개는 못 받았어요') };
 }
 
 export function openBox(s: GameState, now: number, r: number): { amount: number; event: GameEvent } {

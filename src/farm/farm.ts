@@ -4,7 +4,8 @@
  * 밭은 가로 12칸 × 2줄 정원 여러 개. 각 정원은 자기 가방(3×3)과 자기 씨앗을 가진다.
  * - 개간 안 된 땅 · 잡초 · 돌은 괭이로 일궈야 흙이 된다 (돌은 두 번).
  * - 작물은 단계마다 물이 한 번 필요하다. 물 준 시점부터 단계 시간이 지나면 한 단계 자라고 흙이 마른다.
- * - 다 자라면 눌러서 수확 → 골드 + USDT. USDT는 하루(KST) FARM_DAILY_CAP 까지.
+ * - 다 자라면 눌러서 수확 → 골드 + USDT. 하루 상한은 없고, 밭 수 · 정원 · 비옥도에 상한이 있어
+ *   이론상 최대(항상 접속해 바로 물을 주는 경우)가 하루 약 2,000 USDT.
  * - 골드는 농장 안에서만 쓰인다 (USDT로 살 수 없음). 시간으로만 진행되므로 다시 시작해도 이득이 없다.
  */
 import { HOUR } from '../engine/config';
@@ -18,13 +19,11 @@ export const ROWS = 2;
 export const TILES = COLS * ROWS;
 export const SLOTS = 9;
 export const STACK = 99;
-/** 하루 USDT 상한 */
-export const FARM_DAILY_CAP = 1000;
 /** 빈 흙을 이만큼 놀리면 잡초가 난다 */
 export const WEED_AFTER = 48 * HOUR;
 export const START_GOLD = 20;
-/** 하루 한 번, 골드가 이보다 적으면 여기까지 채워 준다 (막힘 방지) */
-export const AID_GOLD = 10;
+/** 출석 보상으로 받는 물뿌리개 */
+export const ATTEND_CANS = 3;
 
 export type CropId = 'radish' | 'carrot' | 'pumpkin' | 'frostbean' | 'snowleaf' | 'icemelon' | 'starfruit' | 'moonbloom' | 'comet';
 export type ToolId = 'can' | 'bucket' | 'hoe';
@@ -45,15 +44,15 @@ export interface Crop {
 }
 
 export const CROPS: Crop[] = [
-  { id: 'radish', name: '무', garden: 0, seed: 2, stages: 2, hours: 1, gold: 6, usdt: 0.1 },
-  { id: 'carrot', name: '당근', garden: 0, seed: 5, stages: 3, hours: 2, gold: 14, usdt: 0.4 },
-  { id: 'pumpkin', name: '호박', garden: 0, seed: 10, stages: 3, hours: 4, gold: 28, usdt: 1 },
-  { id: 'frostbean', name: '서리콩', garden: 1, seed: 16, stages: 3, hours: 4, gold: 40, usdt: 2 },
-  { id: 'snowleaf', name: '눈꽃배추', garden: 1, seed: 28, stages: 4, hours: 5, gold: 70, usdt: 4 },
-  { id: 'icemelon', name: '얼음수박', garden: 1, seed: 45, stages: 4, hours: 7, gold: 110, usdt: 6.5 },
-  { id: 'starfruit', name: '별열매', garden: 2, seed: 70, stages: 4, hours: 6, gold: 160, usdt: 9 },
-  { id: 'moonbloom', name: '달꽃', garden: 2, seed: 110, stages: 5, hours: 6, gold: 240, usdt: 13 },
-  { id: 'comet', name: '혜성박', garden: 2, seed: 180, stages: 5, hours: 9, gold: 380, usdt: 21 },
+  { id: 'radish', name: '무', garden: 0, seed: 2, stages: 2, hours: 1, gold: 6, usdt: 0.4 },
+  { id: 'carrot', name: '당근', garden: 0, seed: 5, stages: 3, hours: 2, gold: 14, usdt: 1.2 },
+  { id: 'pumpkin', name: '호박', garden: 0, seed: 10, stages: 3, hours: 4, gold: 28, usdt: 2.4 },
+  { id: 'frostbean', name: '서리콩', garden: 1, seed: 16, stages: 3, hours: 4, gold: 40, usdt: 5.5 },
+  { id: 'snowleaf', name: '눈꽃배추', garden: 1, seed: 28, stages: 4, hours: 5, gold: 70, usdt: 10 },
+  { id: 'icemelon', name: '얼음수박', garden: 1, seed: 45, stages: 4, hours: 7, gold: 110, usdt: 14.5 },
+  { id: 'starfruit', name: '별열매', garden: 2, seed: 70, stages: 4, hours: 6, gold: 160, usdt: 23 },
+  { id: 'moonbloom', name: '달꽃', garden: 2, seed: 110, stages: 5, hours: 6, gold: 240, usdt: 30 },
+  { id: 'comet', name: '혜성박', garden: 2, seed: 180, stages: 5, hours: 9, gold: 380, usdt: 47 },
 ];
 export const CROP = Object.fromEntries(CROPS.map((c) => [c.id, c])) as Record<CropId, Crop>;
 
@@ -183,7 +182,6 @@ function settle(f: FarmState, now: number) {
   if (f.day !== d) {
     f.day = d;
     f.todayUsdt = 0;
-    if (f.gold < AID_GOLD) f.gold = AID_GOLD;
   }
 }
 
@@ -345,26 +343,20 @@ export interface HarvestResult {
   count: number;
   gold: number;
   usdt: number;
-  /** 한도 때문에 못 받은 USDT */
-  missed: number;
 }
 
 export function harvest(s: GameState, g: number, indices: number[], now: number): HarvestResult {
   const f = farmOf(s);
   settle(f, now);
   const garden = f.gardens[g];
-  const r: HarvestResult = { count: 0, gold: 0, usdt: 0, missed: 0 };
+  const r: HarvestResult = { count: 0, gold: 0, usdt: 0 };
   for (const i of indices) {
     const t = garden?.tiles[i];
     if (!t || !isRipe(t)) continue;
     const c = CROP[t.crop!];
     r.count++;
     r.gold += c.gold;
-    const room = Math.max(0, FARM_DAILY_CAP - f.todayUsdt - r.usdt);
-    const full = c.usdt * fertMult(garden.fert);
-    const pay = Math.min(room, full);
-    r.usdt += pay;
-    r.missed += full - pay;
+    r.usdt += c.usdt * fertMult(garden.fert);
     garden.tiles[i] = { k: 'soil', idleAt: now };
   }
   if (!r.count) throw new GameError('수확할 작물이 없어요.');
@@ -386,6 +378,14 @@ export function harvest(s: GameState, g: number, indices: number[], now: number)
     }
   }
   return r;
+}
+
+/** 출석 보상: 물뿌리개를 자리가 있는 첫 정원 가방에 넣는다. 넣은 개수 반환 */
+export function giftCans(s: GameState, now: number): number {
+  const f = farmOf(s);
+  settle(f, now);
+  for (const g of f.gardens) if (addItem(g.inv, 'can', ATTEND_CANS)) return ATTEND_CANS;
+  return 0;
 }
 
 export function todayUsdt(f: FarmState, now: number) {

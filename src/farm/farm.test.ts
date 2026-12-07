@@ -39,21 +39,24 @@ describe('farm', () => {
     expect(F.isRipe(F.viewTile(s.farm!.gardens[0].tiles[SOIL], T0 + 4 * HOUR))).toBe(true);
   });
 
-  it('harvest pays gold and USDT, capped per day', () => {
+  it('harvest pays gold and USDT with no daily cap', () => {
     const s = game();
     const f = s.farm!;
     f.gardens[0].tiles[SOIL] = { k: 'soil', crop: 'pumpkin', stage: 3, wetAt: null };
     const r = F.harvest(s, 0, [SOIL], T0);
     expect(r.gold).toBe(28);
-    expect(r.usdt).toBe(1);
-    expect(s.balance).toBe(1);
+    expect(r.usdt).toBe(2.4);
+    expect(s.balance).toBe(2.4);
     expect(s.ledger[0].kind).toBe('farm');
-    f.todayUsdt = F.FARM_DAILY_CAP - 0.5;
+    f.todayUsdt = 5000;
     f.gardens[0].tiles[SOIL] = { k: 'soil', crop: 'pumpkin', stage: 3, wetAt: null };
-    const r2 = F.harvest(s, 0, [SOIL], T0 + HOUR);
-    expect(r2.usdt).toBe(0.5);
-    expect(r2.missed).toBe(0.5);
-    expect(r2.gold).toBe(28);
+    expect(F.harvest(s, 0, [SOIL], T0 + HOUR).usdt).toBe(2.4);
+  });
+
+  it('theoretical max is about 2,000 USDT a day', () => {
+    const max = [0, 1, 2].reduce((a, g) => a + Math.max(...F.CROPS.filter((c) => c.garden === g).map((c) => c.usdt / (c.stages * c.hours))) * 24 * F.TILES * F.fertMult(4), 0);
+    expect(max).toBeGreaterThan(1900);
+    expect(max).toBeLessThan(2100);
   });
 
   it('hoe clears wild, weeds and stones (stones take two)', () => {
@@ -105,13 +108,14 @@ describe('farm', () => {
     expect(() => F.buy(s, 0, 'frostbean', 1, T0)).toThrow(/팔지 않/);
     F.upgradeFert(s, 1, T0);
     f.gardens[1].tiles[5] = { k: 'soil', crop: 'frostbean', stage: 3, wetAt: null };
-    expect(F.harvest(s, 1, [5], T0).usdt).toBe(2.5);
+    expect(F.harvest(s, 1, [5], T0).usdt).toBeCloseTo(5.5 * 1.25);
   });
 
-  it('tops up gold once a day so nobody gets stuck', () => {
+  it('attendance gives 3 watering cans', () => {
     const s = game();
-    s.farm!.gold = 0;
-    F.buy(s, 0, 'can', 1, T0 + 24 * HOUR);
-    expect(s.farm!.gold).toBe(F.AID_GOLD - 1);
+    s.lastAttendDay = null;
+    const before = s.farm!.gardens[0].inv[slotOf(s, 0, 'can')]!.n;
+    G.claimAttendance(s, T0);
+    expect(s.farm!.gardens[0].inv[slotOf(s, 0, 'can')]!.n).toBe(before + F.ATTEND_CANS);
   });
 });

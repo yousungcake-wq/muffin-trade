@@ -6,7 +6,6 @@ import { ItemSprite, Sprite, THEME, TileSprite } from '../farm/art';
 import {
   COLS,
   CROP,
-  FARM_DAILY_CAP,
   GARDENS,
   TOOLS,
   WEED_AFTER,
@@ -107,7 +106,6 @@ export function FarmPage() {
     if (isRipe(t)) {
       const r = act((s, n) => harvest(s, g, [i], n), !first);
       if (r) float(g, i, `+${r.gold}G${r.usdt > 0 ? ` +${fmtU(r.usdt)}$` : ''}`);
-      if (r && r.missed > 0 && first) setInfo(`오늘 받을 수 있는 USDT ${FARM_DAILY_CAP.toLocaleString()}을 모두 받았어요. 골드는 계속 얻어요.`);
       return r ? 'used' : 'none';
     }
     if (item && item.g === g) {
@@ -205,8 +203,7 @@ export function FarmPage() {
             {Math.floor(f.gold).toLocaleString()}
           </span>
           <span className="fw-usdt" title="오늘 농장에서 받은 USDT">
-            오늘 {fmtUsd(today)} / {FARM_DAILY_CAP.toLocaleString()} USDT
-            <i style={{ width: Math.min(100, (today / FARM_DAILY_CAP) * 100) + '%' }} />
+            오늘 +{fmtUsd(today)} USDT
           </span>
         </div>
       </div>
