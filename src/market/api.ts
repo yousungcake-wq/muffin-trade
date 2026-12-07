@@ -126,3 +126,9 @@ export async function fetchPriceAt(symbol: string, t: number): Promise<number | 
   const k = await get<any[][]>(`/fapi/v1/klines?symbol=${symbol}&interval=1m&endTime=${t}&limit=1`);
   return k.length ? +k[k.length - 1][4] : null;
 }
+
+/** 구간 체결 (바이너리 틱 차트 초기값) */
+export async function fetchAggTrades(symbol: string, start: number, end: number): Promise<{ t: number; p: number }[]> {
+  const d = await get<{ p: string; T: number }[]>(`/fapi/v1/aggTrades?symbol=${symbol}&startTime=${start}&endTime=${end}&limit=1000`);
+  return d.map((x) => ({ t: x.T, p: +x.p }));
+}

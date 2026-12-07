@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Chart } from '../components/Chart';
+import { BinaryChart } from '../components/BinaryChart';
+import { ChartResizer } from '../components/ChartResizer';
+import { useChartSize } from '../components/chartLayout';
+import { binaryStatus } from '../components/binaryStatus';
 import { I } from '../components/Icons';
 import { Empty } from '../components/Common';
 import { BetTable } from '../components/Bets';
@@ -11,18 +14,22 @@ import { BINARY_DURATIONS, BINARY_PAYOUT } from '../engine/config';
 import { fmtPrice, fmtUsd } from '../lib/format';
 import { fmtDuration } from '../lib/time';
 import { selectSymbol, useGame, useIsMobile, useMarket, useNow, useUi } from '../ui';
-import { watchSymbol } from '../market/feed';
+import { fast, getFast, watchSymbol } from '../market/feed';
+import { useStore } from '../lib/store';
 import type { BinaryPosition } from '../engine/types';
 
+/** 바이너리 현재가: 최우선 호가 중간값(초당 10회 안팎), 없으면 최종 체결가 */
 function usePrice(symbol: string) {
-  return useMarket((m) => m.tickers[symbol]?.last);
+  const f = useStore(fast, (x) => x[symbol]);
+  const last = useMarket((m) => m.tickers[symbol]?.last);
+  return f && Date.now() - f.t < 5000 ? f : last !== undefined ? { p: last, up: true, t: 0 } : undefined;
 }
 
 function OpenRow({ b, prec }: { b: BinaryPosition; prec: number }) {
   const now = useNow(250);
-  const price = usePrice(b.symbol);
+  const q = usePrice(b.symbol);
   const left = Math.max(0, b.expiresAt - now);
-  const winning = price === undefined ? null : price === b.strike ? 'tie' : (b.direction === 'up' ? price > b.strike : price < b.strike) ? 'win' : 'lose';
+  const winning = binaryStatus(b, q?.p);
   const pct = 100 - (left / (b.expiresAt - b.openedAt)) * 100;
   return (
     <div className={'bin-row ' + (winning ?? '')}>
@@ -31,7 +38,7 @@ function OpenRow({ b, prec }: { b: BinaryPosition; prec: number }) {
         <div>
           <b>{b.symbol.replace('USDT', '')}</b>
           <span className="muted small">
-            진입 {fmtPrice(b.strike, prec)} · {fmtUsd(b.amount)} USDT
+            진입 {fmtPrice(b.strike, prec)} → 현재 {q ? fmtPrice(q.p, prec) : '--'} · {fmtUsd(b.amount)} USDT
           </span>
         </div>
       </div>
@@ -54,6 +61,9 @@ export function BinaryPage() {
   useEffect(() => watchSymbol(symbol, interval), [symbol, interval]);
   const list = useMarket((m) => m.list);
   const ticker = useMarket((m) => m.tickers[symbol]);
+  const quote = usePrice(symbol);
+  const size = useChartSize('binary');
+  const [fit, setFit] = useState<{ ms: number } | undefined>();
   const prec = useMarket((m) => m.symbols[symbol]?.pricePrecision ?? 2);
   const [amount, amountText, setAmount] = useBetAmount('binary');
   const [dur, setDur] = useState(() => localStorage.getItem('muffin-trade:binary:dur') || '1m');
@@ -66,8 +76,10 @@ export function BinaryPage() {
   const mobile = useIsMobile();
   const place = (direction: 'up' | 'down') => {
     localStorage.setItem('muffin-trade:binary:dur', dur);
-    const strike = ticker?.last ?? 0;
+    const strike = getFast(symbol) ?? ticker?.last ?? 0;
+    if (!strike) return;
     const b = act((s, now) => openBinary(s, { symbol, direction, amount, durationMs: d.ms }, strike, now));
+    if (b) setFit({ ms: d.ms });
     if (b) act(() => ({ kind: 'info' as const, text: `${symbol.replace('USDT', '')} ${direction === 'up' ? '상승' : '하락'} ${fmtUsd(amount)} USDT · ${d.label} 후 정산` }));
   };
 
@@ -85,7 +97,9 @@ export function BinaryPage() {
           <div className="bet-panel">
             <div className="bin-price">
               <span className="muted">{symbol.replace('USDT', '/USDT')} 현재가</span>
-              <b>{ticker ? fmtPrice(ticker.last, prec) : '--'}</b>
+              <b key={quote?.p} className={'bin-live ' + (quote?.up ? 'tick-up' : 'tick-down')}>
+                {quote ? fmtPrice(quote.p, prec) : '--'}
+              </b>
               {ticker && (
                 <span className={ticker.changePct >= 0 ? 'up' : 'down'}>
                   {ticker.changePct >= 0 ? '+' : ''}
@@ -120,11 +134,14 @@ export function BinaryPage() {
                 <I.ArrowDown size={18} /> 하락
               </button>
             </div>
-            <p className="muted small">만기 시점 체결가가 진입가보다 높으면 상승, 낮으면 하락 적중. 같으면 원금 환불. 앱을 닫아도 만기 체결 기록으로 정산돼요.</p>
+            <p className="muted small">만기 시점 시세(최우선 매수·매도 호가의 중간값)가 진입가보다 높으면 상승, 낮으면 하락 적중. 같으면 원금 환불. 앱이 닫혀 있었다면 만기 직전 체결가로 정산돼요.</p>
           </div>
         </div>
-        <div className="bin-chart card">
-          <Chart />
+        <div className="bin-chart-col">
+          <div className="bin-chart card" style={size.collapsed ? undefined : { height: mobile ? size.mh : size.h }}>
+            <BinaryChart symbol={symbol} prec={prec} binaries={open} fit={fit} />
+          </div>
+          <ChartResizer scope="binary" mobile={mobile} />
         </div>
       </div>
       {mobile &&

@@ -6,7 +6,20 @@ import { LobbyPage } from './pages/Lobby';
 import { CasinoPage } from './pages/Casino';
 import { BinaryPage } from './pages/Binary';
 import { FairnessPage } from './pages/Fairness';
-import { useMarket, useUi } from './ui';
+import { useEffect } from 'react';
+import { useGame, useMarket, useUi } from './ui';
+import { watchFast } from './market/feed';
+
+/** 바이너리 화면이거나 진행 중인 바이너리가 있으면 빠른 시세(최우선 호가) 구독 */
+function useFastFeed(page: string) {
+  const symbol = useUi((u) => u.symbol);
+  const ready = useMarket((m) => m.ready);
+  const open = useGame((g) => g.binary.map((b) => b.symbol).sort().join(','));
+  useEffect(() => {
+    if (!ready) return;
+    watchFast([...(open ? open.split(',') : []), page === 'binary' ? symbol : '']);
+  }, [ready, open, page, symbol]);
+}
 
 function Skeleton() {
   return (
@@ -26,6 +39,7 @@ export function App() {
   const error = useMarket((m) => m.error);
   const ready = useMarket((m) => m.ready);
   const needsMarket = page === 'futures' || page === 'binary';
+  useFastFeed(page);
   return (
     <Shell>
       {error && needsMarket && <div className="banner">{error}</div>}

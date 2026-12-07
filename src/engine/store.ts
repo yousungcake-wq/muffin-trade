@@ -2,7 +2,7 @@ import { createStore } from '../lib/store';
 import { GameError, newGame, processPrices, processSymbol, processTime } from './game';
 import type { FairState, GameEvent, GameState } from './types';
 import { migrate } from './migrate';
-import { getPrices, market, onPrices } from '../market/feed';
+import { getPrices, market, onPrices, priceAtFromTicks } from '../market/feed';
 import { fetchPriceAt, fetchRange } from '../market/api';
 import { randomHex, sha256 } from '../casino/fair';
 import { resolveCrash, settleBinary } from '../casino/engine';
@@ -107,9 +107,10 @@ function tickCasino(draft: GameState, now: number, events: GameEvent[]) {
   const prices = getPrices();
   for (const b of [...draft.binary]) {
     if (now < b.expiresAt) continue;
-    const last = prices[b.symbol]?.last;
-    if (last && now - b.expiresAt <= 3000) {
-      const rec = settleBinary(draft, b.id, last, now);
+    // 만기 직전 최우선 호가 중간값 → 없으면 (만기 3초 이내라면) 최종 체결가 → 그래도 없으면 체결 기록 조회
+    const px = priceAtFromTicks(b.symbol, b.expiresAt) ?? (now - b.expiresAt <= 3000 ? prices[b.symbol]?.last : undefined);
+    if (px) {
+      const rec = settleBinary(draft, b.id, px, now);
       events.push(binaryEvent(rec.payout, rec.amount, rec.detail));
     } else if (!pendingBinary.has(b.id)) settleLate(b.id, b.symbol, b.expiresAt);
   }

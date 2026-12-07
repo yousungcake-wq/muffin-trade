@@ -845,7 +845,12 @@
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
   gap: 12px;
-  min-height: 520px;
+  align-items: start;
+}
+.bin-chart-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .bin-panel {
   border-radius: var(--r-panel);
@@ -853,7 +858,6 @@
 .bin-chart {
   padding: 0;
   overflow: hidden;
-  min-height: 460px;
   font-size: 12px;
 }
 .bin-chart > * {
@@ -1142,8 +1146,7 @@
   .binary-lists {
     grid-template-columns: minmax(0, 1fr);
   }
-  .bin-chart {
-    min-height: 340px;
+  .bin-chart-col {
     order: -1;
   }
   .wallet-top {
@@ -1375,4 +1378,93 @@ select {
   font-size: 11px;
   color: var(--dim);
   margin-top: -4px;
+}
+
+/* ── 바이너리 차트 ─────────────── */
+.bin-chart-wrap .chart {
+  display: flex;
+}
+.bin-chart-wrap .chart > * {
+  flex: 1;
+  min-width: 0;
+}
+.tick-chart {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.bin-toolbar {
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.bin-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.bin-toolbar > * {
+  flex: none;
+}
+.ct-mode {
+  display: inline-flex;
+}
+.ct-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ct-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--line);
+}
+.ct-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  padding-left: 8px;
+}
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 rgba(166, 228, 60, 0.6);
+  animation: live-pulse 1.4s infinite;
+}
+@keyframes live-pulse {
+  70% {
+    box-shadow: 0 0 0 6px rgba(166, 228, 60, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(166, 228, 60, 0);
+  }
+}
+.bin-live {
+  font-variant-numeric: tabular-nums;
+}
+.bin-live.tick-up {
+  animation: tick-up 0.5s;
+}
+.bin-live.tick-down {
+  animation: tick-down 0.5s;
+}
+@keyframes tick-up {
+  from {
+    color: var(--up);
+  }
+}
+@keyframes tick-down {
+  from {
+    color: var(--down);
+  }
+}
+@media (max-width: 1023px) {
+  .ct-live {
+    display: none;
+  }
 }

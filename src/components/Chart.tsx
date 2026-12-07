@@ -15,6 +15,8 @@ import { ui, useGame, useUi } from '../ui';
 import { usePrec } from './SymbolBar';
 import { toggleChart, useChartLayout } from './chartLayout';
 import { I } from './Icons';
+import type { BinaryPosition } from '../engine/types';
+import { binaryStatus, fmtLeft } from './binaryStatus';
 
 const INTERVALS: [string, string][] = [
   ['1m', '1m'],
@@ -26,7 +28,17 @@ const INTERVALS: [string, string][] = [
   ['1w', '1W'],
 ];
 
-export function Chart({ collapsible = false }: { collapsible?: boolean }) {
+interface ChartProps {
+  collapsible?: boolean;
+  /** false면 툴바 없이 차트만 (바이너리처럼 바깥에서 툴바를 그릴 때) */
+  toolbar?: boolean;
+  /** 주어지면 선물 포지션 대신 바이너리 진입가·남은 시간을 가격선으로 */
+  binaries?: BinaryPosition[];
+}
+
+export { INTERVALS };
+
+export function Chart({ collapsible = false, toolbar = true, binaries }: ChartProps) {
   const collapsed = useChartLayout((c) => c.collapsed) && collapsible;
   const symbol = useUi((u) => u.symbol);
   const interval = useUi((u) => u.interval);
@@ -67,6 +79,7 @@ export function Chart({ collapsible = false }: { collapsible?: boolean }) {
     return () => {
       c.remove();
       chart.current = null;
+      candles.current = null;
     };
   }, []);
 
@@ -111,10 +124,44 @@ export function Chart({ collapsible = false }: { collapsible?: boolean }) {
     };
   }, [symbol, interval, prec]);
 
+  // 바이너리 진입가선 (남은 시간·승패 1초마다 갱신)
+  useEffect(() => {
+    const s = candles.current;
+    if (!s || !binaries) return;
+    let mine: IPriceLine[] = [];
+    const draw = () => {
+      mine.forEach((l) => s.removePriceLine(l));
+      mine = [];
+      const now = Date.now();
+      for (const b of binaries) {
+        if (b.symbol !== symbol) continue;
+        const st = binaryStatus(b);
+        const color = st === 'win' ? '#2fd27a' : st === 'lose' ? '#ff5c6c' : '#8193a3';
+        mine.push(
+          s.createPriceLine({
+            price: b.strike,
+            color,
+            title: `${b.direction === 'up' ? '▲' : '▼'} ${b.amount} · ${fmtLeft(b.expiresAt - now)}`,
+            lineStyle: LineStyle.Solid,
+            lineWidth: 2,
+            axisLabelVisible: true,
+          }),
+        );
+      }
+    };
+    draw();
+    const t = setInterval(draw, 1000);
+    return () => {
+      clearInterval(t);
+      // 차트가 먼저 해제됐을 수 있음
+      if (candles.current === s) mine.forEach((l) => s.removePriceLine(l));
+    };
+  }, [binaries, symbol]);
+
   // 포지션/주문 가격선
   useEffect(() => {
     const s = candles.current;
-    if (!s) return;
+    if (!s || binaries) return;
     lines.current.forEach((l) => s.removePriceLine(l));
     lines.current = [];
     const add = (price: number, color: string, title: string, style = LineStyle.Dashed) =>
@@ -126,10 +173,11 @@ export function Chart({ collapsible = false }: { collapsible?: boolean }) {
       if (pos.sl) add(pos.sl, '#ff5c6c', 'SL');
     }
     for (const o of orders) if (o.symbol === symbol) add(o.price, '#cacacb', `지정가 ${o.side === 'long' ? '매수' : '매도'}`, LineStyle.Dotted);
-  }, [pos, orders, symbol]);
+  }, [pos, orders, symbol, binaries]);
 
   return (
     <div className={'chart-wrap panel' + (collapsed ? ' collapsed' : '')}>
+      {toolbar && (
       <div className="chart-toolbar">
         {INTERVALS.map(([iv, label]) => (
           <button key={iv} className={iv === interval ? 'on' : ''} onClick={() => ui.set((u) => ({ ...u, interval: iv }))}>
@@ -138,12 +186,13 @@ export function Chart({ collapsible = false }: { collapsible?: boolean }) {
         ))}
         <span className="ct-right muted">최종 가격 · {symbol}</span>
         {collapsible && (
-          <button className={'ct-fold' + (collapsed ? '' : ' open')} onClick={toggleChart} aria-label={collapsed ? '차트 펼치기' : '차트 접기'} title={collapsed ? '차트 펼치기' : '차트 접기'}>
+          <button className={'ct-fold' + (collapsed ? '' : ' open')} onClick={() => toggleChart()} aria-label={collapsed ? '차트 펼치기' : '차트 접기'} title={collapsed ? '차트 펼치기' : '차트 접기'}>
             <span className="ct-fold-label">{collapsed ? '차트 펼치기' : ''}</span>
             <I.Chevron size={16} />
           </button>
         )}
       </div>
+      )}
       <div className="chart" ref={box} />
     </div>
   );

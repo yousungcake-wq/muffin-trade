@@ -1,6 +1,6 @@
 import { createStore } from '../lib/store';
 import type { PriceMap } from '../engine/types';
-import { WS, fetchPremium, fetchSymbols, fetchTickers, parseTicker, type Candle, type Premium, type SymbolInfo, type Ticker } from './api';
+import { WS, fetchAggTrades, fetchKlines, fetchPremium, fetchSymbols, fetchTickers, parseTicker, type Candle, type Premium, type SymbolInfo, type Ticker } from './api';
 
 export interface MarketState {
   ready: boolean;
@@ -219,4 +219,129 @@ export function watchSymbol(symbol: string, interval: string) {
       }
     },
   );
+}
+
+// ── 빠른 시세 (바이너리) ────────────────────────────────────────────
+// 전체 티커·체결 스트림은 BTC도 몇 초에 한 번꼴이라 바이너리 차트가 멈춘 듯 보인다.
+// 같은 거래소(Aster)의 최우선 호가 스트림(bookTicker)은 초당 10회 안팎으로 들어오므로
+// 매수·매도 최우선 호가의 중간값을 바이너리 현재가·진입가·만기가로 쓴다.
+
+export interface Tick {
+  t: number;
+  p: number;
+}
+export interface FastQuote {
+  p: number;
+  t: number;
+  up: boolean;
+}
+
+/** 심볼별 최근 중간가 (React 구독용, 100ms로 묶어서 갱신) */
+export const fast = createStore<Record<string, FastQuote>>({});
+
+const TICK_GAP = 200; // 버퍼에 남기는 최소 간격(ms)
+const TICK_KEEP = 75 * 60_000; // 1시간 창 + 여유
+const buffers = new Map<string, Tick[]>();
+
+export function getTicks(symbol: string): Tick[] {
+  return buffers.get(symbol) ?? [];
+}
+
+function pushTick(symbol: string, t: number, p: number) {
+  let buf = buffers.get(symbol);
+  if (!buf) buffers.set(symbol, (buf = []));
+  const last = buf[buf.length - 1];
+  if (last && t < last.t) return;
+  if (last && t - last.t < TICK_GAP) last.p = p;
+  else buf.push({ t, p });
+  if (buf.length > 2000 && buf[0].t < t - TICK_KEEP) {
+    const i = buf.findIndex((x) => x.t >= t - TICK_KEEP);
+    buf.splice(0, i);
+  }
+}
+
+/** 신선한(5초 이내) 빠른 시세. 없으면 undefined */
+export function getFast(symbol: string, now = Date.now()): number | undefined {
+  const q = fast.get()[symbol];
+  return q && now - q.t < 5000 ? q.p : undefined;
+}
+
+/** t 시각 직전 시세 (maxAge 이내에 기록이 있을 때만) */
+export function priceAtFromTicks(symbol: string, t: number, maxAge = 3000): number | undefined {
+  const buf = buffers.get(symbol);
+  if (!buf) return undefined;
+  for (let i = buf.length - 1; i >= 0; i--) {
+    if (buf[i].t <= t) return t - buf[i].t <= maxAge ? buf[i].p : undefined;
+  }
+  return undefined;
+}
+
+const seeded = new Set<string>();
+/** 처음 보는 심볼은 최근 1분봉 종가 + 5분 체결로 선을 미리 채운다 */
+async function seed(symbol: string) {
+  if (seeded.has(symbol)) return;
+  seeded.add(symbol);
+  try {
+    const now = Date.now();
+    const [kl, trades] = await Promise.all([
+      fetchKlines(symbol, '1m', 80),
+      fetchAggTrades(symbol, now - 5 * 60_000, now),
+    ]);
+    const old: Tick[] = [];
+    const firstTrade = trades[0]?.t ?? now;
+    for (const k of kl) {
+      const t = k.time * 1000 + 59_999;
+      if (t < firstTrade && t < now) old.push({ t, p: k.close });
+    }
+    for (const x of trades) {
+      const last = old[old.length - 1];
+      if (last && x.t - last.t < TICK_GAP) last.p = x.p;
+      else old.push({ t: x.t, p: x.p });
+    }
+    const live = buffers.get(symbol) ?? [];
+    const start = live[0]?.t ?? Infinity;
+    buffers.set(symbol, [...old.filter((x) => x.t < start), ...live]);
+  } catch {
+    seeded.delete(symbol);
+  }
+}
+
+let stopFast: (() => void) | null = null;
+let fastKey = '';
+
+/** 빠른 시세를 받을 심볼 목록 지정 (선택 심볼 + 진행 중 바이너리 심볼) */
+export function watchFast(symbols: string[]) {
+  const list = [...new Set(symbols.filter(Boolean))].sort();
+  const key = list.join(',');
+  if (key === fastKey) return;
+  fastKey = key;
+  stopFast?.();
+  stopFast = null;
+  if (!list.length) return;
+  list.forEach(seed);
+  let pending: Record<string, FastQuote> = {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    timer = undefined;
+    const p = pending;
+    pending = {};
+    fast.set((f) => ({ ...f, ...p }));
+  };
+  stopFast = connect(`${WS}/stream?streams=${list.map((s) => s.toLowerCase() + '@bookTicker').join('/')}`, (msg) => {
+    const d = msg.data;
+    if (!d || !d.s || !d.b) return;
+    const bid = +d.b;
+    const ask = +d.a;
+    if (!(bid > 0 && ask > 0)) return;
+    const p = (bid + ask) / 2;
+    const t = Date.now();
+    const prev = pending[d.s] ?? fast.get()[d.s];
+    if (prev && prev.p === p) {
+      pushTick(d.s, t, p);
+      return;
+    }
+    pushTick(d.s, t, p);
+    pending[d.s] = { p, t, up: prev ? p >= prev.p : true };
+    if (!timer) timer = setTimeout(flush, 100);
+  });
 }
