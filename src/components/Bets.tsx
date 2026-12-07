@@ -14,6 +14,9 @@ export const GAME_NAME: Record<GameId, string> = {
   plinko: 'Plinko',
   keno: 'Keno',
   crash: 'Crash',
+  chicken: 'Chicken',
+  moles: 'Moles',
+  flip: 'Flip',
   binary: '바이너리',
 };
 

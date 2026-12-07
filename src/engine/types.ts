@@ -55,7 +55,7 @@ export interface LedgerEntry {
 
 // ── 카지노 ──────────────────────────────────────────────────
 
-export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'binary';
+export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'binary';
 
 export interface BetRecord {
   id: string;
@@ -125,10 +125,35 @@ export interface CrashRound {
   serverSeedHash: string;
 }
 
+export interface ChickenRound {
+  amount: number;
+  level: 'easy' | 'medium' | 'hard' | 'expert';
+  /** 치이는 차선 (UI에는 끝날 때까지 노출하지 않음) */
+  death: number;
+  crossed: number;
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
+export interface FlipRound {
+  amount: number;
+  /** 미리 정해진 동전 결과 (0 앞면 / 1 뒷면). UI에는 지난 결과만 노출 */
+  coins: number[];
+  picks: number[];
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
 export interface ActiveGames {
   mines?: MinesRound;
   hilo?: HiloRound;
   crash?: CrashRound;
+  chicken?: ChickenRound;
+  flip?: FlipRound;
 }
 
 // ── 바이너리 ─────────────────────────────────────────────────

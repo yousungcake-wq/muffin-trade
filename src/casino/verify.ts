@@ -1,7 +1,7 @@
 import { floats, sha256 } from './fair';
 import * as R from './games';
 
-export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo';
+export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip';
 
 export interface VerifyOpts {
   mines: number;
@@ -44,6 +44,26 @@ export async function verify(game: VerifyGame, serverSeed: string, clientSeed: s
           const c = R.hiloCard(f);
           return R.RANK_LABEL[c.rank] + '♠♥♦♣'[c.suit];
         })
+        .join(' ')}`;
+      break;
+    case 'chicken':
+      result =
+        '사고 차선 ' +
+        R.CHICKEN_LEVELS.map((l) => {
+          const d = R.chickenDeath(fs, l);
+          return `${R.CHICKEN[l].label} ${d >= R.CHICKEN[l].lanes ? '없음' : d + 1 + '번째'}`;
+        }).join(' · ');
+      break;
+    case 'moles':
+      result = `두더지 위치 (1~9, 왼쪽 위부터) ${R.molesLayout(fs, Math.min(8, Math.max(1, o.mines)))
+        .map((x) => x + 1)
+        .sort((a, b) => a - b)
+        .join(', ')}`;
+      break;
+    case 'flip':
+      result = `동전 순서 ${fs
+        .slice(0, R.FLIP_MAX)
+        .map((f) => (R.flipCoin(f) ? '뒤' : '앞'))
         .join(' ')}`;
       break;
   }

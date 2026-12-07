@@ -151,3 +151,69 @@ describe('casino state', () => {
     expect(s.balance).toBe(995);
   });
 });
+
+describe('chicken · moles · flip', () => {
+  it('chicken cashout EV is 99% at every step', () => {
+    for (const l of R.CHICKEN_LEVELS) {
+      const { cars, lanes } = R.CHICKEN[l];
+      for (let k = 1; k <= lanes; k++) {
+        const ev = ((25 - cars) / 25) ** k * R.chickenMultiplier(l, k);
+        expect(ev).toBeLessThanOrEqual(0.99 + 1e-9);
+        expect(ev).toBeGreaterThan(0.98);
+      }
+    }
+  });
+  it('chicken death lane follows floats', () => {
+    expect(R.chickenDeath([0.5, 0.01, 0.9], 'easy')).toBe(1);
+    expect(R.chickenDeath(Array(24).fill(0.99), 'easy')).toBe(24);
+    expect(R.chickenDeath([0.39], 'expert')).toBe(0);
+  });
+  it('chicken engine: step, cashout, crash', () => {
+    const s = rich();
+    E.startChicken(s, { amount: 10, level: 'medium' }, [0.9, 0.9, 0.01, ...Array(21).fill(0.9)], META, T0);
+    expect(s.balance).toBe(990);
+    expect(E.stepChicken(s, T0).dead).toBe(false);
+    expect(E.stepChicken(s, T0).dead).toBe(false);
+    const r = E.stepChicken(s, T0);
+    expect(r.dead).toBe(true);
+    expect(r.rec!.payout).toBe(0);
+    E.startChicken(s, { amount: 10, level: 'medium' }, Array(24).fill(0.9), META, T0);
+    E.stepChicken(s, T0);
+    const c = E.cashoutChicken(s, T0);
+    expect(c.multiplier).toBe(R.chickenMultiplier('medium', 1));
+    expect(s.active.chicken).toBeUndefined();
+  });
+  it('moles EV is 99% for every combination', () => {
+    const C = (n: number, k: number) => {
+      let r = 1;
+      for (let i = 0; i < k; i++) r = (r * (n - i)) / (i + 1);
+      return r;
+    };
+    for (let m = 1; m <= 8; m++)
+      for (let n = 1; n <= m; n++) {
+        const ev = (C(m, n) / C(9, n)) * R.molesMultiplier(m, n);
+        expect(ev).toBeLessThanOrEqual(0.99 + 1e-9);
+        expect(ev).toBeGreaterThan(0.985);
+      }
+    expect(R.molesMultiplier(3, 4)).toBe(0);
+  });
+  it('moles engine wins only when every pick has a mole', () => {
+    const s = rich();
+    const fs = [0, 0, 0, 0, 0, 0, 0, 0]; // 두더지 0,1,2
+    expect(E.betMoles(s, { amount: 10, moles: 3, picks: [0, 2] }, fs, META, T0).win).toBe(true);
+    expect(E.betMoles(s, { amount: 10, moles: 3, picks: [0, 5] }, fs, META, T0).win).toBe(false);
+    expect(() => E.betMoles(s, { amount: 10, moles: 2, picks: [0, 1, 2] }, fs, META, T0)).toThrow();
+  });
+  it('flip doubles and loses on a wrong call', () => {
+    expect(R.flipMultiplier(1)).toBe(1.98);
+    for (let k = 1; k <= R.FLIP_MAX; k++) expect(0.5 ** k * R.flipMultiplier(k)).toBeLessThanOrEqual(0.99 + 1e-9);
+    const s = rich();
+    E.startFlip(s, 10, [0.1, 0.9, 0.2, ...Array(17).fill(0.5)], META, T0);
+    expect(E.pickFlip(s, 0, T0).correct).toBe(true);
+    expect(E.pickFlip(s, 1, T0).correct).toBe(true);
+    const rec = E.cashoutFlip(s, T0);
+    expect(rec.multiplier).toBe(3.96);
+    E.startFlip(s, 10, Array(20).fill(0.1), META, T0);
+    expect(E.pickFlip(s, 1, T0).rec!.payout).toBe(0);
+  });
+});

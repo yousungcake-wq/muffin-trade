@@ -234,3 +234,55 @@ export function kenoDraw(fs: number[]): number[] {
   for (let i = 0; i < KENO_DRAWS; i++) out.push(pool.splice(Math.floor(fs[i] * pool.length), 1)[0]);
   return out;
 }
+
+// ── Chicken (차선 건너기) ─────────────────────────────────────
+// 차선마다 25칸 중 c칸에 차가 온다고 보고, 건널 때마다 (25-c)/25 확률로 살아남는다.
+
+export type ChickenLevel = 'easy' | 'medium' | 'hard' | 'expert';
+export const CHICKEN: Record<ChickenLevel, { cars: number; lanes: number; label: string }> = {
+  easy: { cars: 1, lanes: 24, label: '쉬움' },
+  medium: { cars: 3, lanes: 20, label: '보통' },
+  hard: { cars: 5, lanes: 16, label: '어려움' },
+  expert: { cars: 10, lanes: 10, label: '극한' },
+};
+export const CHICKEN_LEVELS = Object.keys(CHICKEN) as ChickenLevel[];
+
+/** 첫 번째로 차에 치이는 차선 (0부터). 끝까지 안전하면 lanes */
+export function chickenDeath(fs: number[], level: ChickenLevel): number {
+  const { cars, lanes } = CHICKEN[level];
+  for (let i = 0; i < lanes; i++) if (fs[i] < cars / 25) return i;
+  return lanes;
+}
+
+export function chickenMultiplier(level: ChickenLevel, crossed: number): number {
+  if (crossed <= 0) return 1;
+  const { cars } = CHICKEN[level];
+  return floorTo(RTP * (25 / (25 - cars)) ** crossed, 2);
+}
+
+// ── Moles (두더지) ───────────────────────────────────────────
+// 9개 구멍 중 m곳에서 두더지가 나온다. 고른 구멍에 전부 두더지가 있으면 승리.
+
+export const MOLES_HOLES = 9;
+
+export function molesLayout(fs: number[], moles: number): number[] {
+  const pool = Array.from({ length: MOLES_HOLES }, (_, i) => i);
+  const out: number[] = [];
+  for (let i = 0; i < moles; i++) out.push(pool.splice(Math.floor(fs[i] * pool.length), 1)[0]);
+  return out;
+}
+
+/** 두더지 m마리, 구멍 n개 선택 시 배당 (n > m 이면 0) */
+export function molesMultiplier(moles: number, picks: number): number {
+  if (picks < 1 || picks > moles) return 0;
+  return floorTo((RTP * choose(MOLES_HOLES, picks)) / choose(moles, picks), 2);
+}
+
+// ── Flip (동전) ─────────────────────────────────────────────
+
+export const FLIP_MAX = 20;
+/** 0 = 앞면, 1 = 뒷면 */
+export const flipCoin = (f: number) => (f < 0.5 ? 0 : 1);
+export function flipMultiplier(wins: number): number {
+  return wins <= 0 ? 1 : floorTo(RTP * 2 ** wins, 2);
+}

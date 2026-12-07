@@ -1,0 +1,261 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BetPanel, ProfitField, SelectField, useBetAmount } from './BetPanel';
+import { GameLayout, RecentStrip } from './Layout';
+import { startChicken } from '../play';
+import { cashoutChicken, stepChicken } from '../engine';
+import { CHICKEN, CHICKEN_LEVELS, chickenMultiplier, type ChickenLevel } from '../games';
+import { hold } from '../reveal';
+import { act, game } from '../../engine/store';
+import { useGame } from '../../ui';
+import { fmtUsd } from '../../lib/format';
+
+const HOP = 260;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const fmtX = (m: number) => (m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2)) + '×';
+
+interface Ended {
+  level: ChickenLevel;
+  crossed: number;
+  death: number;
+  dead: boolean;
+  payout: number;
+  mult: number;
+}
+
+export function ChickenGame() {
+  const [amount, amountText, setAmount] = useBetAmount('chicken');
+  const [level, setLevelRaw] = useState<ChickenLevel>(() => (localStorage.getItem('muffin-trade:chicken:lv') as ChickenLevel) || 'medium');
+  const active = useGame((g) => g.active.chicken);
+  const [ended, setEnded] = useState<Ended | null>(null);
+  const [pending, setPending] = useState(false);
+  const [hopping, setHopping] = useState(false);
+  const [target, setTarget] = useState(() => Number(localStorage.getItem('muffin-trade:chicken:t')) || 3);
+  const road = useRef<HTMLDivElement>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
+
+  const lv = active?.level ?? ended?.level ?? level;
+  const cfg = CHICKEN[lv];
+  const crossed = active?.crossed ?? ended?.crossed ?? 0;
+  const setLevel = (l: ChickenLevel) => {
+    setLevelRaw(l);
+    setEnded(null);
+    localStorage.setItem('muffin-trade:chicken:lv', l);
+  };
+
+  // 닭이 화면 안에 있도록 가로 스크롤
+  useLayoutEffect(() => {
+    const el = road.current;
+    if (!el) return;
+    const lane = el.querySelector<HTMLElement>(`[data-lane="${crossed}"]`);
+    if (!lane) return;
+    const x = lane.offsetLeft - el.clientWidth / 2 + lane.offsetWidth / 2;
+    el.scrollTo({ left: Math.max(0, x), behavior: 'smooth' });
+  }, [crossed, active, ended]);
+
+  const start = async (amt: number) => {
+    setEnded(null);
+    setPending(true);
+    const g = await startChicken({ amount: amt, level });
+    setPending(false);
+    return !!g;
+  };
+
+  const step = async () => {
+    const g = game.get().active.chicken;
+    if (!g || hopping) return;
+    const snap = { ...g };
+    const r = act((s, now) => stepChicken(s, now));
+    if (!r) return;
+    const release = hold(r.rec?.payout ?? 0);
+    setHopping(true);
+    await sleep(HOP);
+    release();
+    if (!alive.current) return r;
+    setHopping(false);
+    if (r.rec)
+      setEnded({ level: snap.level, crossed: r.dead ? snap.crossed : snap.crossed + 1, death: snap.death, dead: r.dead, payout: r.rec.payout, mult: r.rec.multiplier });
+    return r;
+  };
+
+  const cashout = () => {
+    const g = game.get().active.chicken;
+    if (!g) return;
+    const rec = act((s, now) => cashoutChicken(s, now));
+    if (rec) setEnded({ level: g.level, crossed: g.crossed, death: g.death, dead: false, payout: rec.payout, mult: rec.multiplier });
+    return rec;
+  };
+
+  const onAutoBet = async (amt: number) => {
+    localStorage.setItem('muffin-trade:chicken:t', String(target));
+    if (!(await start(amt))) return undefined;
+    for (let i = 0; i < target; i++) {
+      await sleep(60);
+      const r = await step();
+      if (!r) return undefined;
+      if (r.rec) return r.rec;
+    }
+    return cashout();
+  };
+
+  const curMult = chickenMultiplier(lv, crossed);
+  const nextMult = chickenMultiplier(lv, crossed + 1);
+  const canCash = !!active && active.crossed > 0 && !hopping;
+  const targets = Array.from({ length: CHICKEN[level].lanes }, (_, i) => ({ value: i + 1, label: `${i + 1}칸 (${fmtX(chickenMultiplier(level, i + 1))})` }));
+
+  const levelSeg = (
+    <div className="field">
+      <span className="field-label">난이도</span>
+      <div className="mini-seg full">
+        {CHICKEN_LEVELS.map((l) => (
+          <button key={l} className={l === level ? 'on' : ''} disabled={!!active} onClick={() => setLevel(l)}>
+            {CHICKEN[l].label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const action = active ? (
+    <>
+      <ProfitField amount={active.amount} multiplier={curMult} />
+      <button className="btn-ghost tall chicken-go" disabled={hopping} onClick={step}>
+        한 칸 건너기 <span className="muted">{fmtX(nextMult)}</span>
+      </button>
+      <button className="btn-bet" disabled={!canCash} onClick={cashout}>
+        {canCash ? `캐시아웃 ${fmtUsd(active.amount * curMult)}` : '한 칸 이상 건너세요'}
+      </button>
+    </>
+  ) : (
+    <button className="btn-bet" disabled={pending} onClick={() => start(amount)}>
+      베팅
+    </button>
+  );
+
+  const bar = active ? (
+    <div className="mb-row">
+      <button className="btn-ghost mb-side chicken-go" disabled={hopping} onClick={step}>
+        건너기
+        <small>{fmtX(nextMult)}</small>
+      </button>
+      <div className="mb-main">
+        <button className="btn-bet" disabled={!canCash} onClick={cashout}>
+          {canCash ? `캐시아웃 ${fmtUsd(active.amount * curMult)}` : '건너기를 누르세요'}
+          <small>{fmtX(curMult)}</small>
+        </button>
+      </div>
+    </div>
+  ) : undefined;
+
+  // 닭 위치: 0 = 출발 인도, k = k번째 차선을 건넌 상태
+  const pos = hopping && active ? crossed + 1 : crossed;
+  const deadLane = ended?.dead ? ended.death : null;
+
+  return (
+    <GameLayout
+      game="chicken"
+      panel={
+        <BetPanel game="chicken" amount={amount} amountText={amountText} setAmount={setAmount} locked={!!active} action={action} bar={bar} onBet={onAutoBet} autoGap={500}>
+          {levelSeg}
+          {!active && <SelectField label="자동 베팅 목표" value={Math.min(target, CHICKEN[level].lanes)} options={targets} onChange={setTarget} />}
+        </BetPanel>
+      }
+      stage={
+        <div className="stage chicken-stage">
+          <RecentStrip game="chicken" />
+          <div className="chicken-road" ref={road}>
+            <div className="cr-side start" data-lane={0}>
+              {pos === 0 && !deadLane && <ChickenArt />}
+            </div>
+            {Array.from({ length: cfg.lanes }, (_, i) => {
+              const n = i + 1; // 이 차선을 건너면 n칸
+              const passed = n <= crossed;
+              const here = pos === n;
+              const crash = deadLane === i;
+              const wouldDie = ended && !ended.dead && ended.death === i;
+              const ahead = !passed && !crash;
+              return (
+                <div key={i} data-lane={n} className={'cr-lane' + (passed ? ' passed' : '') + (crash ? ' crash' : '') + (wouldDie ? ' would' : '') + (active && n === crossed + 1 ? ' next' : '')}>
+                  {ahead && !ended && <Car lane={i} />}
+                  {(passed || here) && !crash && <div className="cr-barrier" />}
+                  <div className={'cr-mult' + (passed ? ' got' : '')}>{fmtX(chickenMultiplier(lv, n))}</div>
+                  {here && deadLane === null && <ChickenArt hop={hopping} />}
+                  {crash && (
+                    <>
+                      <Car lane={i} hit />
+                      <ChickenArt dead />
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            <div className="cr-side finish" data-lane={cfg.lanes + 1}>
+              <span>FINISH</span>
+            </div>
+          </div>
+          {ended && (
+            <div className={'result-pop ' + (ended.payout > 0 ? 'win' : 'lose')} onClick={() => setEnded(null)}>
+              <b>{ended.payout > 0 ? ended.mult.toFixed(2) + '×' : '쾅!'}</b>
+              <span>
+                {ended.payout > 0 ? '+' + fmtUsd(ended.payout) + ' USDT' : `${ended.crossed}칸 건넜어요`}
+                {!ended.dead && ended.death < CHICKEN[ended.level].lanes ? ` · ${ended.death + 1}번째 차선에서 사고였어요` : ''}
+              </span>
+            </div>
+          )}
+          <div className="stage-note muted">
+            {active ? `${crossed}/${cfg.lanes}칸 · 다음 ${fmtX(nextMult)} · 차선마다 ${Math.round((cfg.cars / 25) * 100)}% 확률로 사고` : `${cfg.label} · ${cfg.lanes}차선 · 끝까지 ${fmtX(chickenMultiplier(lv, cfg.lanes))}`}
+          </div>
+        </div>
+      }
+      info={
+        <p className="muted">
+          차선을 하나 건널 때마다 배당이 올라가요. 어느 차선에서 사고가 나는지는 베팅할 때 시드로 정해져요. 배당 = 0.99 ÷ (그 칸까지 무사할 확률). 쉬움 4% · 보통 12% ·
+          어려움 20% · 극한 40%.
+        </p>
+      }
+    />
+  );
+}
+
+function ChickenArt({ hop, dead }: { hop?: boolean; dead?: boolean }) {
+  return (
+    <svg viewBox="-30 -34 60 64" className={'chicken-art' + (hop ? ' hop' : '') + (dead ? ' dead' : '')}>
+      <ellipse cx="0" cy="26" rx="16" ry="4" fill="rgba(0,0,0,.35)" />
+      <path d="M-6 16v8M6 16v8" stroke="#ff9b2f" strokeWidth="3" strokeLinecap="round" />
+      <ellipse cx="-2" cy="4" rx="17" ry="15" fill="#fff" />
+      <circle cx="7" cy="-11" r="10.5" fill="#fff" />
+      <path d="M2-24c1.5-5 7.5-5 7.5 0 2.5-4 7.5-1.5 6 2.5" fill="#ff5c6c" />
+      <path d="M17-12l7.5 2.5-7.5 3z" fill="#ffb02e" />
+      {dead ? (
+        <path d="M7-15l5 5M12-15l-5 5" stroke="#1b2a3a" strokeWidth="2" strokeLinecap="round" />
+      ) : (
+        <circle cx="10" cy="-12" r="2.2" fill="#1b2a3a" />
+      )}
+      <path d="M-15 3c5 5 11 5 14 0" stroke="#e3dccd" strokeWidth="3" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const CAR_COLORS = ['#ff5c6c', '#5b8cff', '#ffcf3f', '#b04dff', '#16b5c9', '#ff9b4a'];
+
+function Car({ lane, hit }: { lane: number; hit?: boolean }) {
+  const c = CAR_COLORS[lane % CAR_COLORS.length];
+  // 차선마다 속도·시작 시점이 다르게 (결정적으로)
+  const dur = 1.6 + ((lane * 37) % 13) / 10;
+  const delay = -(((lane * 53) % 17) / 10);
+  return (
+    <div className={'cr-car' + (hit ? ' hit' : '')} style={hit ? undefined : { animationDuration: dur + 's', animationDelay: delay + 's' }}>
+      <svg viewBox="0 0 30 50" width="30" height="50">
+        <rect x="1" y="2" width="28" height="46" rx="8" fill="rgba(0,0,0,.3)" transform="translate(1 2)" />
+        <rect x="1" y="2" width="28" height="46" rx="8" fill={c} />
+        <rect x="5" y="30" width="20" height="10" rx="3" fill="#cfe6ff" opacity=".85" />
+        <rect x="5" y="9" width="20" height="7" rx="3" fill="#cfe6ff" opacity=".6" />
+        <rect x="4" y="44" width="6" height="3" rx="1.5" fill="#fff4b0" />
+        <rect x="20" y="44" width="6" height="3" rx="1.5" fill="#fff4b0" />
+      </svg>
+    </div>
+  );
+}

@@ -80,7 +80,7 @@ export function betKeno(s: GameState, inp: { amount: number; picks: number[]; ri
 
 // ── Mines ────────────────────────────────────────────────────
 
-function busy(s: GameState, game: 'mines' | 'hilo' | 'crash') {
+function busy(s: GameState, game: keyof GameState['active']) {
   if (s.active[game]) throw new GameError('진행 중인 게임을 먼저 끝내 주세요.');
 }
 
@@ -280,5 +280,109 @@ export function settleBinary(s: GameState, id: string, price: number, now: numbe
     amount: b.amount,
     multiplier: mult,
     detail: `${coin} ${b.direction === 'up' ? '상승' : '하락'} · ${b.strike} → ${price}${mult === 1 ? ' (무승부 환불)' : ''}`,
+  });
+}
+
+// ── Moles ────────────────────────────────────────────────────
+
+export function betMoles(s: GameState, inp: { amount: number; moles: number; picks: number[] }, fs: number[], meta: Meta, now: number) {
+  const picks = [...new Set(inp.picks)];
+  if (!(Number.isInteger(inp.moles) && inp.moles >= 1 && inp.moles < R.MOLES_HOLES)) throw new GameError('두더지 수는 1~8마리예요.');
+  if (picks.length < 1 || picks.length > inp.moles) throw new GameError(`구멍을 1~${inp.moles}개 골라 주세요.`);
+  if (picks.some((n) => !(n >= 0 && n < R.MOLES_HOLES))) throw new GameError('구멍을 다시 골라 주세요.');
+  const layout = R.molesLayout(fs, inp.moles);
+  const hits = picks.filter((p) => layout.includes(p)).length;
+  const win = hits === picks.length;
+  const mult = win ? R.molesMultiplier(inp.moles, picks.length) : 0;
+  const rec = instant(s, 'moles', inp.amount, mult, `두더지 ${inp.moles} · ${hits}/${picks.length} 명중`, meta, now);
+  return { rec, layout, hits, win };
+}
+
+// ── Chicken ──────────────────────────────────────────────────
+
+export function startChicken(s: GameState, inp: { amount: number; level: R.ChickenLevel }, fs: number[], meta: Meta, now: number) {
+  busy(s, 'chicken');
+  checkAmount(inp.amount);
+  if (!R.CHICKEN[inp.level]) throw new GameError('난이도를 골라 주세요.');
+  debit(s, inp.amount);
+  s.active.chicken = { amount: inp.amount, level: inp.level, death: R.chickenDeath(fs, inp.level), crossed: 0, ...meta, startedAt: now };
+  return s.active.chicken;
+}
+
+/** 다음 차선으로 한 칸. 치이면 rec(0배), 마지막 차선까지 건너면 자동 정산 */
+export function stepChicken(s: GameState, now: number): { dead: boolean; rec?: BetRecord } {
+  const g = s.active.chicken;
+  if (!g) throw new GameError('진행 중인 치킨 게임이 없어요.');
+  if (g.death === g.crossed) return { dead: true, rec: finishChicken(s, 0, now) };
+  g.crossed++;
+  if (g.crossed >= R.CHICKEN[g.level].lanes) return { dead: false, rec: finishChicken(s, R.chickenMultiplier(g.level, g.crossed), now) };
+  return { dead: false };
+}
+
+export function cashoutChicken(s: GameState, now: number): BetRecord {
+  const g = s.active.chicken;
+  if (!g) throw new GameError('진행 중인 치킨 게임이 없어요.');
+  if (!g.crossed) throw new GameError('한 칸 이상 건너야 캐시아웃할 수 있어요.');
+  return finishChicken(s, R.chickenMultiplier(g.level, g.crossed), now);
+}
+
+function finishChicken(s: GameState, mult: number, now: number): BetRecord {
+  const g = s.active.chicken!;
+  delete s.active.chicken;
+  return settleBet(s, {
+    time: now,
+    game: 'chicken',
+    amount: g.amount,
+    multiplier: mult,
+    detail: `${R.CHICKEN[g.level].label} · ${g.crossed}칸 · ${mult ? fmtM(mult) : '사고'}`,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
+}
+
+// ── Flip ─────────────────────────────────────────────────────
+
+export function startFlip(s: GameState, amount: number, fs: number[], meta: Meta, now: number) {
+  busy(s, 'flip');
+  checkAmount(amount);
+  debit(s, amount);
+  s.active.flip = { amount, coins: fs.slice(0, R.FLIP_MAX).map(R.flipCoin), picks: [], ...meta, startedAt: now };
+  return s.active.flip;
+}
+
+/** side: 0 앞면 / 1 뒷면 */
+export function pickFlip(s: GameState, side: number, now: number): { coin: number; correct: boolean; rec?: BetRecord } {
+  const g = s.active.flip;
+  if (!g) throw new GameError('진행 중인 플립 게임이 없어요.');
+  if (side !== 0 && side !== 1) throw new GameError('앞면 또는 뒷면을 골라 주세요.');
+  const coin = g.coins[g.picks.length];
+  g.picks.push(side);
+  if (coin !== side) return { coin, correct: false, rec: finishFlip(s, 0, now) };
+  if (g.picks.length >= R.FLIP_MAX) return { coin, correct: true, rec: finishFlip(s, R.flipMultiplier(g.picks.length), now) };
+  return { coin, correct: true };
+}
+
+export function cashoutFlip(s: GameState, now: number): BetRecord {
+  const g = s.active.flip;
+  if (!g) throw new GameError('진행 중인 플립 게임이 없어요.');
+  if (!g.picks.length) throw new GameError('한 번 이상 맞혀야 캐시아웃할 수 있어요.');
+  return finishFlip(s, R.flipMultiplier(g.picks.length), now);
+}
+
+function finishFlip(s: GameState, mult: number, now: number): BetRecord {
+  const g = s.active.flip!;
+  delete s.active.flip;
+  const wins = mult ? g.picks.length : g.picks.length - 1;
+  return settleBet(s, {
+    time: now,
+    game: 'flip',
+    amount: g.amount,
+    multiplier: mult,
+    detail: `${wins}연속 · ${mult ? fmtM(mult) : '실패'}`,
+    result: mult || undefined,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
   });
 }

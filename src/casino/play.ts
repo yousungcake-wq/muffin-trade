@@ -36,6 +36,9 @@ export const playPlinko = (inp: Parameters<typeof E.betPlinko>[1]) => withFloats
 export const playKeno = (inp: Parameters<typeof E.betKeno>[1]) => withFloats(10, (s, fs, m, now) => E.betKeno(s, inp, fs, m, now));
 export const startMines = (inp: { amount: number; mines: number }) => withFloats(24, (s, fs, m, now) => E.startMines(s, inp, fs, m, now));
 export const startHilo = (amount: number) => withFloats(1, (s, fs, m, now) => E.startHilo(s, amount, fs, m, now));
+export const playMoles = (inp: { amount: number; moles: number; picks: number[] }) => withFloats(8, (s, fs, m, now) => E.betMoles(s, inp, fs, m, now));
+export const startChicken = (inp: { amount: number; level: import('./games').ChickenLevel }) => withFloats(24, (s, fs, m, now) => E.startChicken(s, inp, fs, m, now));
+export const startFlip = (amount: number) => withFloats(20, (s, fs, m, now) => E.startFlip(s, amount, fs, m, now));
 export const startCrash = (inp: { amount: number; autoCashout?: number }) => withFloats(1, (s, fs, m, now) => E.startCrash(s, inp, fs, m, now));
 
 /** 하이로 다음 카드: 같은 nonce 의 다음 float. 진행 중 게임은 자기 시드로 계산 */
@@ -67,7 +70,7 @@ function seedFor(f: FairState, hash: string) {
 export async function rotateSeed(clientSeed?: string) {
   await ensureFair();
   const s = game.get();
-  if (s.active.mines || s.active.hilo || s.active.crash) {
+  if (Object.values(s.active).some(Boolean)) {
     toast({ kind: 'danger', text: '진행 중인 게임을 끝낸 뒤 시드를 바꿀 수 있어요.' });
     return;
   }

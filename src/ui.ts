@@ -7,8 +7,8 @@ import { getPrices } from './market/feed';
 import { DEFAULT_LEVERAGE } from './engine/config';
 
 export type Page = 'lobby' | 'casino' | 'futures' | 'binary' | 'wallet' | 'fairness';
-export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash';
-export const CASINO_GAMES: CasinoGame[] = ['dice', 'mines', 'limbo', 'hilo', 'plinko', 'keno', 'crash'];
+export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip';
+export const CASINO_GAMES: CasinoGame[] = ['dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno'];
 
 interface UiState {
   page: Page;

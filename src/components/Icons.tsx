@@ -82,6 +82,28 @@ export const I = {
       <path d="M14 10h.01" />
     </svg>
   ),
+  Chicken: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M8 20h8M10 17v3M14 17v3" />
+      <path d="M6 11a6 6 0 0 1 12 0c0 3.5-2.7 6-6 6s-6-2.5-6-6Z" />
+      <path d="M10 5.5c0-1.4 1-2.5 2-2.5s2 1.1 2 2.5M18 10l2.5 1-2.5 1" />
+      <path d="M14.5 9h.01" />
+    </svg>
+  ),
+  Mole: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M3 20h18" />
+      <path d="M6 20v-6a6 6 0 0 1 12 0v6" />
+      <path d="M10 12h.01M14 12h.01M11 15.5h2" />
+    </svg>
+  ),
+  Coin: (p: P) => (
+    <svg {...base(p)}>
+      <ellipse cx="12" cy="12" rx="8.5" ry="8.5" />
+      <ellipse cx="12" cy="12" rx="5" ry="5" />
+      <path d="M12 9.5v5" />
+    </svg>
+  ),
   Binary: (p: P) => (
     <svg {...base(p)}>
       <path d="M3 17 9 11l4 4 8-8" />
@@ -294,14 +316,25 @@ export const I = {
 };
 
 /** MuffinX 로고 마크 — 연두 타일 위 머핀 실루엣, 컵 주름 자리에 X */
+/** 머핀 실루엣: 구름처럼 둥근 윗부분 셋 + 컵 (32×32 기준) */
+export function MuffinShape({ fill }: { fill: string }) {
+  return (
+    <g fill={fill}>
+      <circle cx="10" cy="14" r="4.4" />
+      <circle cx="16" cy="11" r="5.4" />
+      <circle cx="22" cy="14" r="4.4" />
+      <rect x="5.6" y="13.4" width="20.8" height="4.8" rx="2.4" />
+      <path d="M8.4 19.6h15.2l-1.8 6.8a2 2 0 0 1-1.9 1.5h-7.8a2 2 0 0 1-1.9-1.5z" />
+    </g>
+  );
+}
+
 export function LogoMark({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
       <rect width="32" height="32" rx="8" fill="#a6e43c" />
-      <path d="M6.5 15.2c0-5.3 4.2-9.2 9.5-9.2s9.5 3.9 9.5 9.2c0 .7-.5 1.2-1.2 1.2H7.7c-.7 0-1.2-.5-1.2-1.2Z" fill="#13200a" />
-      <path d="M8.2 18.4h15.6l-2.1 8.1a1.2 1.2 0 0 1-1.2.9h-9a1.2 1.2 0 0 1-1.2-.9z" fill="#13200a" />
-      <path d="m12.6 20.4 6.8 5.2M19.4 20.4l-6.8 5.2" stroke="#a6e43c" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="16" cy="4.4" r="1.7" fill="#13200a" />
+      <MuffinShape fill="#13200a" />
+      <path d="m13.2 21.6 5.6 4.2M18.8 21.6l-5.6 4.2" stroke="#a6e43c" strokeWidth="1.9" strokeLinecap="round" />
     </svg>
   );
 }

@@ -6,6 +6,9 @@ import { HiloGame } from '../casino/ui/Hilo';
 import { PlinkoGame } from '../casino/ui/Plinko';
 import { KenoGame } from '../casino/ui/Keno';
 import { CrashGame } from '../casino/ui/Crash';
+import { ChickenGame } from '../casino/ui/Chicken';
+import { MolesGame } from '../casino/ui/Moles';
+import { FlipGame } from '../casino/ui/Flip';
 import { MyBets } from '../components/Bets';
 
 const GAMES: Record<CasinoGame, () => JSX.Element> = {
@@ -16,6 +19,9 @@ const GAMES: Record<CasinoGame, () => JSX.Element> = {
   plinko: PlinkoGame,
   keno: KenoGame,
   crash: CrashGame,
+  chicken: ChickenGame,
+  moles: MolesGame,
+  flip: FlipGame,
 };
 
 export function CasinoPage() {

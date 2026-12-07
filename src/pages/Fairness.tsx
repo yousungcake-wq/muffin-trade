@@ -14,6 +14,9 @@ const GAMES: { value: VerifyGame; label: string }[] = [
   { value: 'plinko', label: 'Plinko' },
   { value: 'keno', label: 'Keno' },
   { value: 'hilo', label: 'HiLo' },
+  { value: 'chicken', label: 'Chicken' },
+  { value: 'moles', label: 'Moles' },
+  { value: 'flip', label: 'Flip' },
 ];
 
 function Copy({ text }: { text: string }) {
@@ -26,7 +29,7 @@ function Copy({ text }: { text: string }) {
 
 export function FairnessPage() {
   const fair = useGame((g) => g.fair);
-  const active = useGame((g) => !!(g.active.mines || g.active.hilo || g.active.crash));
+  const active = useGame((g) => Object.values(g.active).some(Boolean));
   const [client, setClient] = useState('');
   const [v, setV] = useState({ game: 'dice' as VerifyGame, server: '', client: '', nonce: '0', mines: 3, rows: 16, risk: 'medium' as PlinkoRisk });
   const [out, setOut] = useState<{ hash: string; result: string; floats: number[] } | null>(null);
@@ -115,6 +118,9 @@ export function FairnessPage() {
         </label>
         {v.game === 'mines' && (
           <SelectField label="지뢰 수" value={v.mines} options={Array.from({ length: 24 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} onChange={(m) => up({ mines: m })} />
+        )}
+        {v.game === 'moles' && (
+          <SelectField label="두더지 수" value={Math.min(8, v.mines)} options={Array.from({ length: 8 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} onChange={(m) => up({ mines: m })} />
         )}
         {v.game === 'plinko' && (
           <div className="verify-grid">

@@ -126,6 +126,66 @@ const ART: Record<CasinoGame, JSX.Element> = {
       })}
     </g>
   ),
+  chicken: (
+    <g>
+      {[-30, 0, 30].map((x) => (
+        <path key={x} d={`M${x} -54v108`} stroke="rgba(255,255,255,.35)" strokeWidth="3" strokeDasharray="10 9" />
+      ))}
+      <g transform="translate(36 -26)">
+        <rect x="-11" y="-18" width="22" height="36" rx="7" fill={S} transform="translate(2 3)" />
+        <rect x="-11" y="-18" width="22" height="36" rx="7" fill="#ff5c6c" />
+        <rect x="-8" y="-10" width="16" height="8" rx="2" fill="#ffd2d7" />
+      </g>
+      <g transform="translate(-12 14)">
+        <ellipse cx="2" cy="26" rx="20" ry="5" fill={S} />
+        <path d="M-6 22v6M6 22v6" stroke="#ff9b2f" strokeWidth="3" strokeLinecap="round" />
+        <ellipse cx="0" cy="6" rx="22" ry="20" fill={W} />
+        <circle cx="12" cy="-12" r="13" fill={W} />
+        <path d="M6-28c2-6 9-6 9 0 3-5 9-2 7 3" fill="#ff5c6c" />
+        <path d="M24-13l9 3-9 4z" fill="#ffb02e" />
+        <circle cx="15" cy="-14" r="2.6" fill="#1b2a3a" />
+        <path d="M-14 4c6 6 14 6 18 0" stroke="#e8e0d0" strokeWidth="3" fill="none" strokeLinecap="round" />
+      </g>
+    </g>
+  ),
+  moles: (
+    <g>
+      {[-38, 0, 38].map((x, i) => (
+        <ellipse key={x} cx={x} cy={i === 1 ? 42 : 30} rx="17" ry="6" fill="rgba(0,0,0,.32)" />
+      ))}
+      <g transform="translate(0 42)">
+        <path d="M-17 0v-30a17 17 0 0 1 34 0V0z" fill="#8a5a3c" />
+        <ellipse cx="0" cy="-18" rx="11" ry="9" fill="#c99a76" />
+        <circle cx="-6" cy="-32" r="2.6" fill="#1b2a3a" />
+        <circle cx="6" cy="-32" r="2.6" fill="#1b2a3a" />
+        <ellipse cx="0" cy="-23" rx="4.5" ry="3.4" fill="#ff8fa0" />
+        <ellipse cx="0" cy="0" rx="18" ry="6" fill="#4a2f1f" opacity=".55" />
+      </g>
+      <g transform="translate(14 -40) rotate(28)">
+        <rect x="-5" y="-4" width="10" height="44" rx="4" fill="#ffd9a8" />
+        <rect x="-20" y="-20" width="40" height="20" rx="7" fill={S} transform="translate(2 3)" />
+        <rect x="-20" y="-20" width="40" height="20" rx="7" fill="#c3f27a" />
+      </g>
+      <path d="M-30-18l-8-6M-34-4h-10M30-6l9-4" stroke={W} strokeWidth="3" strokeLinecap="round" />
+    </g>
+  ),
+  flip: (
+    <g>
+      <ellipse cx="4" cy="44" rx="30" ry="6" fill={S} />
+      <g transform="translate(-14 -4)">
+        <circle r="36" fill="#c98a12" />
+        <circle r="33" fill="#ffd257" />
+        <circle r="24" fill="none" stroke="#e0a524" strokeWidth="3" />
+        <text y="11" textAnchor="middle" className="thumb-big" fill="#9a5b0d">
+          ×2
+        </text>
+      </g>
+      <g transform="translate(36 -38) rotate(20)">
+        <ellipse rx="18" ry="7" fill="#c98a12" />
+        <ellipse rx="18" ry="5" fill="#ffd257" cy="-1.5" />
+      </g>
+    </g>
+  ),
   crash: (
     <g>
       <path d="M-55 45h110M-55 45v-95" stroke="rgba(255,255,255,.3)" strokeWidth="2" />
