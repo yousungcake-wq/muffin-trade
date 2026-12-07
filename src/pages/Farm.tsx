@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 
 import { act, game } from '../engine/store';
 import { fmtUsd } from '../lib/format';
 import { useGame, useNow } from '../ui';
-import { ItemSprite, Sprite, THEME, TileSprite } from '../farm/art';
+import { CropSprite, ItemSprite, Sprite, THEME, TileSprite } from '../farm/art';
+import { I } from '../components/Icons';
 import {
   COLS,
   CROP,
@@ -28,6 +29,7 @@ import {
   upgradeFert,
   useItem as applyItem,
   viewTile,
+  visualProgress,
   type Crop,
   type CropId,
   type FarmState,
@@ -74,7 +76,8 @@ function describeItem(item: ItemId, g: number, f: FarmState): string {
 }
 
 type Sel = { g: number; slot: number } | null;
-type Floater = { id: number; g: number; i: number; text: string };
+type Floater = { id: number; g: number; i: number; crop: CropId; gold: number; usdt: number };
+type Fx = { id: number; g: number; i: number; kind: 'water' | 'till' | 'plant' };
 let fid = 0;
 
 function tileAt(x: number, y: number): { g: number; i: number } | null {
@@ -95,28 +98,50 @@ export function FarmPage() {
   const [hover, setHover] = useState<{ g: number; i: number } | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [floaters, setFloaters] = useState<Floater[]>([]);
+  const [fx, setFx] = useState<Fx[]>([]);
+  const [showThirst, setShowThirst] = useState(() => localStorage.getItem('muffin-trade:farm:thirst') === '1');
+  const [settings, setSettings] = useState(false);
+  const toggleThirst = () => {
+    localStorage.setItem('muffin-trade:farm:thirst', showThirst ? '0' : '1');
+    setShowThirst(!showThirst);
+  };
   const [drag, setDrag] = useState<{ g: number; slot: number; x: number; y: number; moving: boolean } | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
 
-  const float = (g: number, i: number, text: string) => {
+  const float = (fl: Omit<Floater, 'id'>) => {
     const id = ++fid;
-    setFloaters((x) => [...x, { id, g, i, text }]);
-    setTimeout(() => setFloaters((x) => x.filter((y) => y.id !== id)), 1400);
+    setFloaters((x) => [...x, { ...fl, id }]);
+    setTimeout(() => setFloaters((x) => x.filter((y) => y.id !== id)), 1600);
+  };
+  const effect = (g: number, cells: number[], kind: Fx['kind']) => {
+    const add = cells.map((i) => ({ id: ++fid, g, i, kind }));
+    setFx((x) => [...x, ...add]);
+    setTimeout(() => setFx((x) => x.filter((y) => !add.includes(y))), 700);
   };
 
-  /** 한 칸에 손대기: 다 자랐으면 수확, 아니면 고른 아이템 사용 */
-  const touch = (g: number, i: number, item: Sel, first: boolean): 'used' | 'none' => {
+  /** 한 칸에 손대기: 다 자랐으면 수확, 아니면 고른 아이템 사용. 물통은 끌어다 놓을 때(drop)만 */
+  const touch = (g: number, i: number, item: Sel, first: boolean, drop = false): 'used' | 'none' => {
     const fs = game.get().farm;
     if (!fs || fs.v !== 2) return 'none';
     const t = viewTile(fs.gardens[g].tiles[i], Date.now());
     if (isRipe(t)) {
+      const crop = t.crop!;
       const r = act((s, n) => harvest(s, g, [i], n), !first);
-      if (r) float(g, i, `+${r.gold}G${r.usdt > 0 ? ` +${fmtU(r.usdt)}$` : ''}`);
+      if (r) float({ g, i, crop, gold: r.gold, usdt: r.usdt });
       return r ? 'used' : 'none';
     }
     if (item && item.g === g) {
+      const it = fs.gardens[g].inv[item.slot]?.item;
+      if (it === 'bucket' && !drop) {
+        if (first) setInfo('물통은 밭으로 끌어다 놓아야 써요.');
+        return 'none';
+      }
       const r = act((s, n) => applyItem(s, g, item.slot, i, n), !first);
+      if (r) {
+        const cells = it === 'bucket' ? bucketArea(i) : [i];
+        effect(g, cells, r.kind === 'till' ? 'till' : r.kind === 'plant' ? 'plant' : 'water');
+      }
       if (!game.get().farm?.gardens[g].inv[item.slot]) setSel(null);
       return r ? 'used' : 'none';
     }
@@ -179,7 +204,7 @@ export function FarmPage() {
         return;
       }
       const hit = tileAt(e.clientX, e.clientY);
-      if (hit && hit.g === d.g) touch(d.g, hit.i, { g: d.g, slot: d.slot }, true);
+      if (hit && hit.g === d.g) touch(d.g, hit.i, { g: d.g, slot: d.slot }, true, true);
       setHover(null);
     };
     window.addEventListener('pointermove', move);
@@ -196,7 +221,7 @@ export function FarmPage() {
   const today = todayUsdt(f, now);
   const heldItem = drag?.moving ? f.gardens[drag.g].inv[drag.slot]?.item : sel ? f.gardens[sel.g]?.inv[sel.slot]?.item : undefined;
   const heldG = drag?.moving ? drag.g : sel?.g;
-  const area = heldItem === 'bucket' && hover && hover.g === heldG ? new Set(bucketArea(hover.i)) : null;
+  const area = heldItem === 'bucket' && hover && hover.g === heldG ? { g: hover.g, cells: new Set(bucketArea(hover.i)) } : null;
   const hoverText = hover ? describeTile(viewTile(f.gardens[hover.g].tiles[hover.i], now), hover.g, f, now) : null;
   const next = GARDENS[f.gardens.length];
 
@@ -215,6 +240,19 @@ export function FarmPage() {
           <span className="fw-usdt" title="오늘 농장에서 받은 USDT">
             오늘 +{fmtUsd(today)} USDT
           </span>
+          <span className="farm-set">
+            <button className={'fs-btn' + (settings ? ' on' : '')} onClick={() => setSettings(!settings)} aria-label="농장 설정" title="설정">
+              <I.Settings size={18} />
+            </button>
+            {settings && (
+              <span className="fs-menu">
+                <label>
+                  <input type="checkbox" checked={showThirst} onChange={toggleThirst} />
+                  물이 필요한 작물에 물방울 표시
+                </label>
+              </span>
+            )}
+          </span>
         </div>
       </div>
 
@@ -229,6 +267,8 @@ export function FarmPage() {
           area={area}
           hover={hover}
           floaters={floaters.filter((x) => x.g === g)}
+          fx={fx.filter((x) => x.g === g)}
+          showThirst={showThirst}
           onSlotDown={onSlotDown}
           onFieldDown={onFieldDown(g)}
           onFieldMove={onFieldMove(g)}
@@ -274,7 +314,9 @@ function GardenStrip(props: {
   now: number;
   sel: Sel;
   setSel: (s: Sel) => void;
-  area: Set<number> | null;
+  area: { g: number; cells: Set<number> } | null;
+  fx: Fx[];
+  showThirst: boolean;
   hover: { g: number; i: number } | null;
   floaters: Floater[];
   onSlotDown: (g: number, slot: number) => (e: RPointerEvent<HTMLButtonElement>) => void;
@@ -328,12 +370,14 @@ function GardenStrip(props: {
                 t.k +
                 (t.k === 'soil' && t.wetAt != null ? ' wet' : '') +
                 (ripe ? ' ripe' : '') +
-                (area?.has(i) ? ' aim' : '') +
+                (area && area.g === g && area.cells.has(i) ? ' aim' : '') +
                 (hover?.g === g && hover.i === i ? ' hov' : '');
               return (
                 <div key={i} className={cls} data-g={g} data-i={i} style={{ gridColumn: (i % COLS) + 1, gridRow: Math.floor(i / COLS) + 1 }}>
-                  <TileSprite t={t} garden={g} />
-                  {needsWater(t) && (
+                  <span className="ft-art" key={t.k + (t.crop ?? '') + Math.round(visualProgress(t, now) * 10) + (t.hits ?? '')}>
+                    <TileSprite t={t} garden={g} progress={visualProgress(t, now)} />
+                  </span>
+                  {props.showThirst && needsWater(t) && (
                     <span className="t-drop">
                       <Sprite name="drop" />
                     </span>
@@ -341,9 +385,21 @@ function GardenStrip(props: {
                 </div>
               );
             })}
+            {props.fx.map((e) => (
+              <span key={e.id} className={'t-fx ' + e.kind} style={{ gridColumn: (e.i % COLS) + 1, gridRow: Math.floor(e.i / COLS) + 1 }}>
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            ))}
             {props.floaters.map((fl) => (
               <span key={fl.id} className="t-float" style={{ gridColumn: (fl.i % COLS) + 1, gridRow: Math.floor(fl.i / COLS) + 1 }}>
-                {fl.text}
+                <CropSprite crop={fl.crop} size={30} />
+                <b>+{fl.gold}G</b>
+                {fl.usdt > 0 && <em>+{fmtU(fl.usdt)} USDT</em>}
               </span>
             ))}
           </div>

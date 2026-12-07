@@ -77,15 +77,17 @@ export const GARDENS: GardenDef[] = [
 
 export const TOOLS: Record<ToolId, { name: string; desc: string }> = {
   can: { name: '물뿌리개', desc: '한 칸에 물을 줘요' },
-  bucket: { name: '물통', desc: '가로 5칸 × 2줄에 물을 줘요' },
+  bucket: { name: '물통', desc: '가로 3칸 × 2줄에 물을 줘요 · 밭으로 끌어다 놓아야 써요' },
   hoe: { name: '괭이', desc: '땅을 일구고 잡초 · 돌을 치워요 (돌은 두 번)' },
 };
 /** 비옥도 단계당 USDT 보너스 */
 export const FERT_STEP = 0.25;
 export const fertMult = (lv: number) => 1 + FERT_STEP * lv;
+/** 첫 정원 기준 값. 정원이 하나 올라갈 때마다 두 배 (물뿌리개 1 · 2 · 4, 물통 4 · 8 · 16) */
 export const CAN_PRICE = 1;
-export const BUCKET_PRICE = 8;
-export const BUCKET_REACH = 2;
+export const BUCKET_PRICE = 4;
+/** 물통: 가운데 칸 좌우 1칸 × 2줄 = 3×2 */
+export const BUCKET_REACH = 1;
 
 export type TileKind = 'wild' | 'stone' | 'weed' | 'soil';
 export interface Tile {
@@ -151,7 +153,7 @@ export function farmOf(s: GameState): FarmState {
  * 테스트용: 값이 있으면 모든 단계가 이 시간(ms)으로 자란다. 실제 운영 때는 null.
  * (밸런스 수치와 화면의 '실제 시간' 표시는 CROP.hours 그대로)
  */
-export const TEST_STAGE_MS: number | null = 10_000;
+export const TEST_STAGE_MS: number | null = null;
 export const stageMs = (c: CropId) => TEST_STAGE_MS ?? CROP[c].hours * HOUR;
 
 /** now 시점의 실제 상태 (저장값을 바꾸지 않음) */
@@ -179,6 +181,18 @@ export function progress(t: Tile, now: number): number {
   const part = t.wetAt != null ? Math.min(1, (now - t.wetAt) / stageMs(t.crop)) : 0;
   return Math.min(1, ((t.stage ?? 0) + part) / c.stages);
 }
+/**
+ * 그림용 진행도 0~1. 물 준 단계가 절반 지나면 반 단계 앞선 모양을 보여 준다.
+ */
+export function visualProgress(t: Tile, now: number): number {
+  if (!t.crop) return 0;
+  const c = CROP[t.crop];
+  const st = t.stage ?? 0;
+  if (st >= c.stages) return 1;
+  const half = t.wetAt != null && now - t.wetAt >= stageMs(t.crop) / 2 ? 0.5 : 0;
+  return (st + half) / c.stages;
+}
+
 /** 물이 필요한 작물인가 */
 export const needsWater = (t: Tile) => t.k === 'soil' && !!t.crop && !isRipe(t) && t.wetAt == null;
 
@@ -200,8 +214,8 @@ export function itemName(id: ItemId) {
 const hoeAt = (g: number, k: number) => GARDENS[g].hoe + Math.floor(k / 2) * Math.ceil(GARDENS[g].hoe / 3);
 
 export function priceOf(f: FarmState, g: number, item: ItemId): number {
-  if (item === 'can') return CAN_PRICE;
-  if (item === 'bucket') return BUCKET_PRICE;
+  if (item === 'can') return CAN_PRICE * 2 ** g;
+  if (item === 'bucket') return BUCKET_PRICE * 2 ** g;
   if (item === 'hoe') return hoeAt(g, f.gardens[g]?.hoesBought ?? 0);
   return CROP[item].seed;
 }

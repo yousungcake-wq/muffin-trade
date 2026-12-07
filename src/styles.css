@@ -2089,3 +2089,10 @@ body.resizing * {
     margin-left: auto;
   }
 }
+
+/* 모바일: 알림은 최근 3개까지만 */
+@media (max-width: 1023px) {
+  .toasts .toast:nth-last-child(n + 4) {
+    display: none;
+  }
+}

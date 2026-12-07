@@ -50,6 +50,10 @@ const BASE: Pal = {
   D: '#7a4a2a',
   N: '#b59a5a',
   j: '#1f4f60',
+  // 흙 둔덕
+  l: '#6e4c36',
+  L: '#3a281c',
+  K: '#93704f',
 };
 
 /** 정원별 잎 색 (같은 새싹 도트를 정원마다 다르게) */
@@ -744,10 +748,175 @@ const MID: Record<CropId, string[]> = {
   ],
 };
 
-function Pixels({ rows, pal, size, className }: { rows: string[]; pal?: Pal; size?: number | string; className?: string }) {
+/** 다 자란 모습 (밭에 심긴 채로) */
+const MATURE: Record<CropId, string[]> = {
+  radish: [
+    '..g.....g...',
+    '.gGg...gGg..',
+    '..gGg.gGg...',
+    '.g.gGgGg.g..',
+    '.gG.gGg.Gg..',
+    '..gG.g.Gg...',
+    '....ggg.....',
+    '.....g......',
+    '....pppp....',
+    '...pWWWWp...',
+    '..LlWWVWlL..',
+    '.LLllllllLL.',
+  ],
+  carrot: [
+    '...g.g.g....',
+    '..g.g.g.g...',
+    '...g.g.g....',
+    '..g.ggg.g...',
+    '...g.g.g....',
+    '....ggg.....',
+    '...g.g.g....',
+    '....ggg.....',
+    '.....g......',
+    '....oooo....',
+    '..LloOoolL..',
+    '.LLllllllLL.',
+  ],
+  pumpkin: [
+    '............',
+    '..GG........',
+    '.GggG..GG...',
+    '.GgggGGggG..',
+    '..GggsGggG..',
+    '....s..GG...',
+    '...soOoooOo.',
+    '..sooOooOooo',
+    '...ooOooOooo',
+    '...ooOooOooo',
+    '..LoOoooOoL.',
+    '.LLllllllLL.',
+  ],
+  frostbean: [
+    '.....b......',
+    '....gbg.....',
+    '...gGbGg....',
+    '..i.gbg.i...',
+    '..I.gbg.I...',
+    '..iIgbgIi...',
+    '..I.gbg.I...',
+    '...gGbGg....',
+    '....gbg.....',
+    '.....b......',
+    '..LllbllL...',
+    '.LLllllllLL.',
+  ],
+  snowleaf: [
+    '............',
+    '............',
+    '............',
+    '..g......g..',
+    '.gGffffffGg.',
+    '.gFFfFFfFFg.',
+    '.gFfFFFFfFg.',
+    '.gFFFfFFFFg.',
+    '..gFFFFFFg..',
+    '.gggffffggg.',
+    '..LlggggllL.',
+    '.LLllllllLL.',
+  ],
+  icemelon: [
+    '............',
+    '.gg.........',
+    'gGgg...gg...',
+    '.ggs..gGgg..',
+    '...s...gg...',
+    '....ss.s....',
+    '...uUuUuUu..',
+    '..uUuUuUuUu.',
+    '..uUuhuUuUu.',
+    '..uUuUuUuUu.',
+    '.LluUuUuUulL',
+    '.LLllllllLL.',
+  ],
+  starfruit: [
+    '..z.....z...',
+    '.zkz...zkz..',
+    '..z.....z...',
+    '...g.g.g....',
+    '..gGgGgGg...',
+    '.z.gGgGg.z..',
+    'zkz.gGg.zkz.',
+    '.z..ggg..z..',
+    '.....g......',
+    '.....g......',
+    '..LllgllL...',
+    '.LLllllllLL.',
+  ],
+  moonbloom: [
+    '...vvvv.....',
+    '..vxxxxv....',
+    '.vxv..vxv.k.',
+    '.vx....xv...',
+    '.vxv..vxv...',
+    '..vxxxxv....',
+    '...vvgv.....',
+    '.....g......',
+    '...g.g.g....',
+    '...gGgGg....',
+    '..LlgGglL...',
+    '.LLllllllLL.',
+  ],
+  comet: [
+    'h...........',
+    '.h..........',
+    '..h..g......',
+    '...rgGg.....',
+    '..rrrrr.....',
+    '.rRrrrrr....',
+    '.rRrrrhr..g.',
+    '.rRrrrrr.gG.',
+    '..rRrrr.gg..',
+    '...rrrsgg...',
+    '..LllllllL..',
+    '.LLllllllLL.',
+  ],
+};
+
+/** 덜 익었을 때: 열매 색을 풋빛으로 */
+const UNRIPE: Record<CropId, Pal> = {
+  radish: { p: '#9bd06a', W: '#d8efc0', V: '#b8d89a' },
+  carrot: { o: '#d9c27a', O: '#b59a5a' },
+  pumpkin: { o: '#8fbf4a', O: '#5f8f2e' },
+  frostbean: { i: '#a8d88a', I: '#7fb85e' },
+  snowleaf: { f: '#cfeec0', F: '#9fd08a' },
+  icemelon: { u: '#7fbf6a', U: '#4f8f3a', h: '#a8d890' },
+  starfruit: { z: '#c8d870', k: '#e8f0a0' },
+  moonbloom: { v: '#b8c8a0', x: '#8aa078', k: '#d0d8c0' },
+  comet: { r: '#c8a8c0', R: '#a07898', h: '#d8d0d8' },
+};
+
+/** 심은 둔덕에서 살짝 보이는 씨앗 색 */
+const SEED_INK: Record<CropId, string> = {
+  radish: 'D',
+  carrot: 'N',
+  pumpkin: 'W',
+  frostbean: 'I',
+  snowleaf: 'F',
+  icemelon: 'j',
+  starfruit: 'Z',
+  moonbloom: 'x',
+  comet: 'r',
+};
+
+const E = '............';
+/** 흙을 파고 씨앗을 묻은 둔덕 (X = 씨앗) */
+const PLANTED = [E, E, E, E, E, E, E, E, '............', '....KKKK....', '...KlXXlL...', '..lllllLLL..'];
+/** 싹이 흙을 뚫고 나옴 */
+const TIP = [E, E, E, E, E, E, E, '.....g......', '.....gG.....', '....KgKK....', '...KlglLL...', '..lllllLLL..'];
+/** 새싹 · 어린 모습 아래 깔리는 둔덕 */
+const MOUND = [E, E, E, E, E, E, E, E, E, E, '....KKKK....', '..lllllLLL..'];
+
+function Pixels({ rows, under, pal, size, className }: { rows: string[]; under?: string[]; pal?: Pal; size?: number | string; className?: string }) {
   const p = pal ? { ...BASE, ...pal } : BASE;
   const rects: JSX.Element[] = [];
-  rows.forEach((row, y) => {
+  (under ? [...under.map((r, y) => [r, y] as const), ...rows.map((r, y) => [r, y + 100] as const)] : rows.map((r, y) => [r, y] as const)).forEach(([row, yy]) => {
+    const y = yy % 100;
     let x = 0;
     while (x < row.length) {
       const ch = row[x];
@@ -757,7 +926,7 @@ function Pixels({ rows, pal, size, className }: { rows: string[]; pal?: Pal; siz
       }
       let w = 1;
       while (row[x + w] === ch) w++;
-      rects.push(<rect key={x + '-' + y} x={x} y={y} width={w} height={1} fill={p[ch] ?? '#f0f'} />);
+      rects.push(<rect key={x + '-' + yy} x={x} y={y} width={w} height={1} fill={p[ch] ?? '#f0f'} />);
       x += w;
     }
   });
@@ -785,15 +954,25 @@ export function SeedSprite({ crop, size, className }: { crop: CropId; size?: num
   return <Pixels rows={SEED[crop]} size={size} className={className} />;
 }
 
+/**
+ * 자라는 단계 그림. progress 0~1 (반 단계 포함):
+ * 둔덕 → 싹 → 새싹 → 어린 모습 → 덜 익은 다 자란 모습 → (1) 다 자란 모습
+ */
+export function GrowSprite({ crop, progress, garden, size }: { crop: CropId; progress: number; garden: number; size?: number | string }) {
+  const leaf = LEAF[garden];
+  if (progress >= 1) return <Pixels rows={MATURE[crop]} pal={leaf} size={size} />;
+  const f = Math.min(4, Math.floor(progress * 5 + 0.5));
+  if (f === 0) return <Pixels rows={PLANTED.map((r) => r.replace(/X/g, SEED_INK[crop]))} pal={leaf} size={size} />;
+  if (f === 1) return <Pixels rows={TIP} pal={leaf} size={size} />;
+  if (f === 2) return <Pixels rows={SPROUT[crop]} under={MOUND} pal={leaf} size={size} />;
+  if (f === 3) return <Pixels rows={MID[crop]} under={MOUND} pal={leaf} size={size} />;
+  return <Pixels rows={MATURE[crop]} pal={{ ...leaf, ...UNRIPE[crop] }} size={size} className="unripe" />;
+}
+
 /** 밭 위에 올라가는 그림 */
-export function TileSprite({ t, garden }: { t: Tile; garden: number }) {
+export function TileSprite({ t, garden, progress }: { t: Tile; garden: number; progress: number }) {
   if (t.k === 'stone') return <Sprite name={(t.hits ?? 2) > 1 ? 'stone' : 'cracked'} />;
   if (t.k === 'weed') return <Sprite name="weed" />;
   if (t.k !== 'soil' || !t.crop) return null;
-  const c = CROP[t.crop];
-  const st = t.stage ?? 0;
-  if (st >= c.stages) return <CropSprite crop={t.crop} />;
-  const pal = LEAF[garden];
-  if (st === 0) return <SeedSprite crop={t.crop} className="planted" />;
-  return <Pixels rows={st <= (c.stages - 1) / 2 ? SPROUT[t.crop] : MID[t.crop]} pal={pal} />;
+  return <GrowSprite crop={t.crop} progress={progress} garden={garden} />;
 }

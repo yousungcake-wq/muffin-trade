@@ -86,16 +86,18 @@ describe('farm', () => {
     expect(() => F.buy(s, 0, 'carrot', 99, T0)).toThrow(/자리/);
   });
 
-  it('bucket waters a 5×2 area', () => {
+  it('bucket waters a 3×2 area; tool prices double per garden', () => {
     const s = game();
     const f = s.farm!;
     for (let i = 0; i < F.TILES; i++) f.gardens[0].tiles[i] = { k: 'soil', idleAt: T0 };
     f.gold = 50;
     F.buy(s, 0, 'bucket', 1, T0);
     const r = F.useItem(s, 0, slotOf(s, 0, 'bucket'), 6, T0);
-    expect(r.count).toBe(10);
-    expect(f.gardens[0].tiles[F.COLS + 8].wetAt).toBe(T0);
-    expect(f.gardens[0].tiles[9].wetAt).toBeUndefined();
+    expect(r.count).toBe(6);
+    expect(f.gardens[0].tiles[F.COLS + 7].wetAt).toBe(T0);
+    expect(f.gardens[0].tiles[8].wetAt).toBeUndefined();
+    expect([0, 1, 2].map((g) => F.priceOf(f, g, 'can'))).toEqual([1, 2, 4]);
+    expect([0, 1, 2].map((g) => F.priceOf(f, g, 'bucket'))).toEqual([4, 8, 16]);
   });
 
   it('idle soil grows weeds, gardens unlock, fertility boosts USDT', () => {

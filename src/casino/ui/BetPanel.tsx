@@ -190,6 +190,9 @@ function RuleField({
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** 수동 베팅 후 최소 잠금 시간 */
+const MIN_LOCK = 400;
+const CONCURRENT_GAP = 300;
 
 export function BetPanel({
   game,
@@ -207,7 +210,10 @@ export function BetPanel({
   disabledReason,
   onTabChange,
   bar,
+  concurrent = false,
 }: {
+  /** 결과를 기다리지 않고 짧은 간격만 두는 게임 (Plinko: 공 여러 개) */
+  concurrent?: boolean;
   onTabChange?: (t: 'manual' | 'auto') => void;
   /** 모바일 하단 고정 바에 넣을 상황별 버튼 (진행형 게임 진행 중) */
   bar?: ReactNode;
@@ -282,8 +288,28 @@ export function BetPanel({
   const mobile = useIsMobile();
   const manual = tab === 'manual' || !autoable;
 
+  // 수동 베팅 연타 방지: 결과 애니메이션이 끝날 때까지(최소 MIN_LOCK) 버튼을 잠근다
+  const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
+  const manualBet = async () => {
+    if (!onBet || pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
+    const t0 = Date.now();
+    try {
+      if (concurrent) {
+        void onBet(amount);
+        await sleep(CONCURRENT_GAP);
+      } else await onBet(amount);
+    } finally {
+      await sleep(Math.max(0, MIN_LOCK - (Date.now() - t0)));
+      pendingRef.current = false;
+      setPending(false);
+    }
+  };
+
   const betBtn = (
-    <button className="btn-bet" disabled={busy || !!disabledReason} onClick={() => onBet?.(amount)}>
+    <button className="btn-bet" disabled={busy || pending || !!disabledReason} onClick={manualBet}>
       {disabledReason ?? betLabel}
     </button>
   );
@@ -304,7 +330,7 @@ export function BetPanel({
 
   // 데스크톱: 스페이스바로 베팅 (입력칸·버튼에 포커스가 없을 때)
   const spaceRef = useRef<() => void>();
-  spaceRef.current = manual && !action && onBet && !busy && !disabledReason ? () => onBet(amount) : undefined;
+  spaceRef.current = manual && !action && onBet && !busy && !disabledReason ? manualBet : undefined;
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat) return;
