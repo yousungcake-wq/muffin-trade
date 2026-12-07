@@ -1,0 +1,14 @@
+import type { CasinoGame } from '../ui';
+import { I } from '../components/Icons';
+
+type Icon = (p: { size?: number }) => JSX.Element;
+
+export const GAME_META: Record<CasinoGame, { name: string; desc: string; icon: Icon; hue: [string, string] }> = {
+  dice: { name: 'Dice', desc: '숫자 하나로 승부. 확률을 직접 정해요.', icon: I.Dice, hue: ['#2f6bff', '#1b3a8f'] },
+  mines: { name: 'Mines', desc: '지뢰를 피해 보석을 찾고 원할 때 멈춰요.', icon: I.Gem, hue: ['#1fbf75', '#0e6b43'] },
+  limbo: { name: 'Limbo', desc: '목표 배당보다 높게 나오면 승리.', icon: I.Target, hue: ['#ff8a3d', '#a3431a'] },
+  hilo: { name: 'HiLo', desc: '다음 카드가 높을까, 낮을까.', icon: I.Cards, hue: ['#e2475f', '#8c1e33'] },
+  plinko: { name: 'Plinko', desc: '공을 떨어뜨려 바닥 배당을 받아요.', icon: I.Plinko, hue: ['#b04dff', '#5b1f99'] },
+  keno: { name: 'Keno', desc: '40개 중 최대 10개를 골라 추첨.', icon: I.Keno, hue: ['#16b5c9', '#0b5e6c'] },
+  crash: { name: 'Crash', desc: '올라가는 배당, 터지기 전에 내려요.', icon: I.Rocket, hue: ['#f2b544', '#9a5b0d'] },
+};

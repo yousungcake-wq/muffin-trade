@@ -1,26 +1,65 @@
-import { useState, type ReactNode } from 'react';
-import { act, resetGame } from '../engine/store';
-import { adjustDebt, canAdjustDebt, canAttend, claimAttendance, debtAdjustAmount, isBankrupt, openBox } from '../engine/game';
-import { BANKRUPT_THRESHOLD, BOX_SLOTS, BOX_TABLE, DAILY_REWARD, DEBT_ADJUST_MIN, DEBT_PROFIT_CUT } from '../engine/config';
-import type { LedgerKind } from '../engine/types';
+import { useMemo, useState } from 'react';
+import { act, exportSave, resetGame } from '../engine/store';
+import { canAttend, claimAttendance, isBankrupt, openBox } from '../engine/game';
+import { BANKRUPT_THRESHOLD, BOX_SLOTS, BOX_TABLE, DAILY_REWARD } from '../engine/config';
+import type { LedgerKind, TradeRecord } from '../engine/types';
 import { fmtDuration, nextDayStart } from '../lib/time';
 import { fmtDateTime, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
 import { secureRandom } from '../lib/rng';
 import { go, useAccount, useGame, useNow } from '../ui';
-import { Empty, Modal, Tabs, Term } from '../components/Common';
+import { Empty, Modal, Tabs } from '../components/Common';
+import { BetTable } from '../components/Bets';
 import { I } from '../components/Icons';
 
 const LEDGER_LABEL: Record<LedgerKind, string> = {
   attendance: '출석 보상',
   box: '랜덤박스',
-  asset_buy: '자산 구입',
-  loan_out: '대출 실행',
-  loan_repay: '대출 상환',
-  loan_collect: '대출 회수',
-  debt_add: '부채 발생',
-  debt_adjust: '부채조정',
-  debt_profit: '수익 상환',
+  migration: '개편 정산',
 };
+
+const ACTION: Record<string, string> = { open: '진입', add: '추가 진입', close: '종료', liquidation: '강제 청산', tp: '익절', sl: '손절' };
+
+function Stat({ label, value, cls }: { label: string; value: string; cls?: string }) {
+  return (
+    <div className="stat">
+      <span className="muted">{label}</span>
+      <b className={cls}>{value}</b>
+    </div>
+  );
+}
+
+function TradeTable({ trades }: { trades: TradeRecord[] }) {
+  if (!trades.length) return <Empty>선물 거래 기록이 없어요</Empty>;
+  return (
+    <div className="scroll">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>시간</th>
+            <th>심볼</th>
+            <th>유형</th>
+            <th className="right">가격</th>
+            <th className="right">손익</th>
+          </tr>
+        </thead>
+        <tbody>
+          {trades.slice(0, 100).map((t) => (
+            <tr key={t.id}>
+              <td className="muted nowrap">{fmtDateTime(t.time)}</td>
+              <td className="nowrap">
+                {t.symbol.replace('USDT', '')} <span className={t.side === 'long' ? 'up' : 'down'}>{t.side === 'long' ? '롱' : '숏'}</span>{' '}
+                <span className="muted">{t.leverage}×</span>
+              </td>
+              <td className="nowrap">{ACTION[t.action] ?? t.action}</td>
+              <td className="right nowrap">{t.price}</td>
+              <td className={'right nowrap ' + pnlClass(t.pnl)}>{t.action === 'open' || t.action === 'add' ? '--' : fmtSigned(t.pnl)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export function WalletPage() {
   const now = useNow(1000);
@@ -28,156 +67,139 @@ export function WalletPage() {
   const s = useGame((g) => g);
   const attend = canAttend(s, now);
   const bankrupt = isBankrupt(s);
-  const debtOk = canAdjustDebt(s, now);
   const [prize, setPrize] = useState<number | null>(null);
-  const [tab, setTab] = useState<'overview' | 'rules'>('overview');
-  const toMidnight = fmtDuration(nextDayStart(now) - now);
-  const loans = s.assets.filter((a) => a.loan);
+  const [tab, setTab] = useState<'bets' | 'trades' | 'rewards'>('bets');
+  const bets = useMemo(() => s.bets.slice(0, 100), [s.bets]);
 
   const doOpenBox = () => {
     const r = act((st, t) => openBox(st, t, secureRandom()));
     if (r) setPrize(r.amount);
   };
 
+  const backup = () => {
+    navigator.clipboard?.writeText(exportSave());
+    act(() => ({ kind: 'info' as const, text: '백업 문자열을 클립보드에 복사했어요.' }));
+  };
+
   return (
-    <div className="page">
-      <div className="page-title">
-        <h1>포트폴리오</h1>
+    <div className="page-wide wallet">
+      <div className="wallet-top">
+        <section className="card wallet-balance">
+          <span className="muted">총 자산가치</span>
+          <div className="wb-total">
+            {fmtUsd(acc.equity)} <span className="muted">USDT</span>
+          </div>
+          <div className="wb-split">
+            <Stat label="사용 가능" value={fmtUsd(acc.available)} />
+            <Stat label="선물 증거금" value={fmtUsd(acc.posMargin + acc.orderMargin)} />
+            <Stat label="미실현 PnL" value={fmtSigned(acc.upnl)} cls={pnlClass(acc.upnl)} />
+            <Stat label="게임 진행 중" value={fmtUsd(acc.inPlay)} />
+          </div>
+        </section>
+        <section className="card reward-card">
+          <div className="rc-icon">
+            <I.Calendar size={22} />
+          </div>
+          <div className="rc-body">
+            <b>출석 보상</b>
+            <span className="muted">매일 00:00 KST · {DAILY_REWARD.toLocaleString()} USDT</span>
+          </div>
+          <button className="btn-accent" disabled={!attend} onClick={() => act((st, t) => claimAttendance(st, t))}>
+            {attend ? '받기' : fmtDuration(nextDayStart(now) - now)}
+          </button>
+        </section>
+        <section className="card reward-card">
+          <div className="rc-icon">
+            <I.Gift size={22} />
+          </div>
+          <div className="rc-body">
+            <b>파산 랜덤박스</b>
+            <span className="muted box-line">
+              <span className="mini-slots">
+                {Array.from({ length: BOX_SLOTS }, (_, i) => (
+                  <i key={i} className={i < s.boxes ? 'on' : ''} />
+                ))}
+              </span>
+              {s.nextBoxAt ? `충전 ${fmtDuration(s.nextBoxAt - now)}` : '가득 참'}
+            </span>
+          </div>
+          <button className="btn-accent" disabled={!bankrupt || s.boxes <= 0} onClick={doOpenBox}>
+            {bankrupt ? (s.boxes > 0 ? '열기' : '없음') : '파산 시'}
+          </button>
+        </section>
       </div>
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: 'overview', label: '개요' },
-          { value: 'rules', label: '보상 규칙' },
-        ]}
-        right={
-          <div className="pill-row">
-            <button className={'pill' + (attend ? ' cream' : '')} disabled={!attend} onClick={() => act((st, t) => claimAttendance(st, t))}>
-              {attend ? `출석 +${DAILY_REWARD.toLocaleString()}` : `출석 ${toMidnight}`}
-            </button>
-            <button className="pill" disabled={!debtOk} onClick={() => act((st, t) => adjustDebt(st, t))}>
-              부채조정
-            </button>
-            <button className="pill" disabled={!bankrupt || s.boxes <= 0} onClick={doOpenBox}>
-              랜덤박스 ({s.boxes})
-            </button>
-          </div>
-        }
-      />
 
-      {tab === 'overview' ? (
-        <>
-          <div className="pf-grid">
-            <section className="panel pf-summary">
-              <div className="pf-total">
-                <Term tip="잔고 + 증거금 + 미실현 손익">총 자산가치</Term>
-                <b>{fmtUsd(acc.equity)}</b>
-                <span className="muted">
-                  미실현 PnL <span className={pnlClass(acc.upnl)}>{fmtSigned(acc.upnl)}</span>
-                </span>
-              </div>
-              <div className="pf-rows">
-                <Kv tip="새 주문에 쓸 수 있는 잔고" label="사용 가능" value={fmtUsd(acc.available)} />
-                <Kv tip="열린 포지션에 묶인 격리 증거금" label="포지션 증거금" value={fmtUsd(acc.posMargin)} />
-                <Kv tip="미체결 지정가 주문에 묶인 증거금" label="주문 증거금" value={fmtUsd(acc.orderMargin)} />
-              </div>
-              <div className="pf-rows">
-                <Kv tip="닫은 거래의 손익 합계" label="누적 실현 PnL" value={fmtSigned(s.stats.realized)} cls={pnlClass(s.stats.realized)} />
-                <Kv tip="한 번의 종료로 얻은 최대 수익" label="최고 수익 거래" value={s.stats.bestTrade > 0 ? fmtSigned(s.stats.bestTrade) : '--'} />
-                <Kv tip="강제 청산된 횟수" label="청산 횟수" value={s.stats.liquidations || '--'} />
-              </div>
-              <div className="pf-rows">
-                <Kv tip="대출 회수 부족분" label="부채" value={s.debt > 0 ? fmtUsd(s.debt) : '--'} cls={s.debt > 0 ? 'down' : ''} />
-                <Kv tip="보유 중인 실물자산" label="보유 자산" value={s.assets.length || '--'} />
-                <Kv
-                  tip="실행 중인 담보대출 원금 합계"
-                  label="대출 중"
-                  value={loans.length ? fmtUsd(loans.reduce((a, x) => a + x.loan!.principal, 0)) : '--'}
-                />
-              </div>
-            </section>
-            <section className="panel pf-ledger">
-              <div className="panel-head">
-                <span>입출 내역</span>
-              </div>
-              {s.ledger.length === 0 ? (
-                <Empty>내역 없음</Empty>
-              ) : (
-                <div className="scroll">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>시간</th>
-                        <th>유형</th>
-                        <th className="hide-sm">내용</th>
-                        <th className="right">금액 (USDT)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {s.ledger.slice(0, 100).map((l) => {
-                        const isDebt = l.kind.startsWith('debt');
-                        return (
-                          <tr key={l.id}>
-                            <td className="muted nowrap">{fmtDateTime(l.time)}</td>
-                            <td className="nowrap">{LEDGER_LABEL[l.kind]}</td>
-                            <td className="muted hide-sm">{l.note}</td>
-                            <td className={'right nowrap ' + (isDebt ? (l.amount > 0 ? 'down' : 'up') : pnlClass(l.amount))}>
-                              {isDebt && <span className="muted">부채 </span>}
-                              {fmtSigned(l.amount)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </div>
+      <section className="card">
+        <div className="card-head">
+          <h2>통계</h2>
+        </div>
+        <div className="stat-grid">
+          <Stat label="총 베팅액" value={fmtUsd(s.stats.wagered)} />
+          <Stat label="베팅 횟수" value={s.stats.betCount.toLocaleString()} />
+          <Stat label="카지노 손익" value={fmtSigned(s.stats.betProfit)} cls={pnlClass(s.stats.betProfit)} />
+          <Stat label="최고 배당" value={s.stats.bestMultiplier ? s.stats.bestMultiplier.toFixed(2) + '×' : '--'} />
+          <Stat label="선물 실현 손익" value={fmtSigned(s.stats.realized)} cls={pnlClass(s.stats.realized)} />
+          <Stat label="최고 수익 거래" value={s.stats.bestTrade > 0 ? fmtSigned(s.stats.bestTrade) : '--'} />
+          <Stat label="청산 횟수" value={String(s.stats.liquidations || '--')} />
+          <Stat label="연 랜덤박스" value={String(s.stats.boxesOpened || '--')} />
+        </div>
+      </section>
 
-          <div className="product-row">
-            <ProductCard
-              icon={<I.Calendar size={22} />}
-              title="출석 보상"
-              action={attend ? '받기' : `${toMidnight} 후`}
-              onAction={attend ? () => act((st, t) => claimAttendance(st, t)) : undefined}
-              desc={`매일 00:00 KST, ${DAILY_REWARD.toLocaleString()} USDT`}
-            />
-            <ProductCard
-              icon={<I.Gift size={22} />}
-              title="랜덤박스"
-              action={bankrupt && s.boxes > 0 ? '열기' : undefined}
-              onAction={bankrupt && s.boxes > 0 ? doOpenBox : undefined}
-              desc={
-                <span className="box-line">
-                  <span className="mini-slots">
-                    {Array.from({ length: BOX_SLOTS }, (_, i) => (
-                      <i key={i} className={i < s.boxes ? 'on' : ''} />
-                    ))}
-                  </span>
-                  {s.nextBoxAt ? `다음 충전 ${fmtDuration(s.nextBoxAt - now)}` : '가득 참'} · 파산 시 사용
-                </span>
-              }
-            />
-            <ProductCard
-              icon={<I.Receipt size={22} />}
-              title="부채조정"
-              action={debtOk ? `−${fmtUsd(debtAdjustAmount(s.debt))}` : undefined}
-              onAction={debtOk ? () => act((st, t) => adjustDebt(st, t)) : undefined}
-              desc={s.debt > 0 ? `부채 ${fmtUsd(s.debt)} · 하루 1회 10%` : '부채 없음'}
-            />
+      <section className="card">
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'bets', label: '베팅' },
+            { value: 'trades', label: '선물 거래' },
+            { value: 'rewards', label: '보상' },
+          ]}
+        />
+        {tab === 'bets' && <BetTable bets={bets} />}
+        {tab === 'trades' && <TradeTable trades={s.trades} />}
+        {tab === 'rewards' &&
+          (s.ledger.length ? (
+            <div className="scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>시간</th>
+                    <th>유형</th>
+                    <th className="hide-sm">내용</th>
+                    <th className="right">금액</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.ledger.slice(0, 100).map((l) => (
+                    <tr key={l.id}>
+                      <td className="muted nowrap">{fmtDateTime(l.time)}</td>
+                      <td className="nowrap">{LEDGER_LABEL[l.kind] ?? l.kind}</td>
+                      <td className="muted hide-sm">{l.note}</td>
+                      <td className={'right nowrap ' + pnlClass(l.amount)}>{fmtSigned(l.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty>보상 기록이 없어요</Empty>
+          ))}
+      </section>
+
+      <section className="card rules">
+        <div className="card-head">
+          <h2>규칙</h2>
+        </div>
+        <div className="rules-grid">
+          <div>
+            <h3>출석 보상</h3>
+            <p className="muted">매일 한국 시간 00:00에 초기화되며 {DAILY_REWARD.toLocaleString()} USDT를 받아요.</p>
+            <h3>랜덤박스</h3>
+            <p className="muted">
+              선물 포지션·진행 중 게임·바이너리가 없고 잔고가 {BANKRUPT_THRESHOLD} USDT 이하일 때 열 수 있어요. 슬롯 {BOX_SLOTS}개, 빈 슬롯은 8시간마다 1개씩
+              충전돼요.
+            </p>
           </div>
-        </>
-      ) : (
-        <section className="panel rules-panel">
-          <h2>출석 보상</h2>
-          <p className="muted">매일 한국 시간 00:00에 초기화되며 {DAILY_REWARD.toLocaleString()} USDT를 받습니다.</p>
-          <h2>랜덤박스</h2>
-          <p className="muted">
-            열린 포지션이 없고 잔고가 {BANKRUPT_THRESHOLD} USDT 이하일 때 열 수 있습니다. 슬롯은 {BOX_SLOTS}개이며, 빈 슬롯이 있으면 8시간마다 1개씩
-            충전됩니다.
-          </p>
           <table className="table compact-table narrow">
             <thead>
               <tr>
@@ -194,20 +216,21 @@ export function WalletPage() {
               ))}
             </tbody>
           </table>
-          <h2>부채</h2>
-          <p className="muted">
-            담보대출 회수 시 부족한 금액이 부채가 됩니다. 부채조정은 하루 1회 부채의 10%(최소 {DEBT_ADJUST_MIN} USDT)를 감축하며, 부채가 있는 동안 수익으로
-            포지션을 종료하면 수익의 {DEBT_PROFIT_CUT * 100}%가 자동 상환됩니다.
-          </p>
-          <h2>데이터</h2>
-          <p className="muted">진행 상황은 이 브라우저에만 저장됩니다.</p>
-          <div>
-            <button className="pill danger" onClick={() => confirm('모든 진행 상황을 초기화합니다. 되돌릴 수 없습니다.') && (resetGame(), go('trade'))}>
-              데이터 초기화
-            </button>
-          </div>
-        </section>
-      )}
+        </div>
+        <h3>데이터</h3>
+        <p className="muted">진행 상황은 이 브라우저에만 저장돼요. 서버가 없어요.</p>
+        <div className="row-gap">
+          <button className="btn-ghost" onClick={backup}>
+            백업 복사
+          </button>
+          <button
+            className="btn-ghost danger"
+            onClick={() => confirm('모든 진행 상황을 초기화합니다. 되돌릴 수 없어요.') && resetGame().then(() => go('lobby'))}
+          >
+            데이터 초기화
+          </button>
+        </div>
+      </section>
 
       {prize !== null && (
         <Modal title="랜덤박스" onClose={() => setPrize(null)}>
@@ -216,62 +239,13 @@ export function WalletPage() {
               <I.Gift size={40} />
             </div>
             <div className={'prize-amount' + (prize >= 5000 ? ' jackpot' : '')}>+{prize.toLocaleString()} USDT</div>
-            <p className="muted small">사용 가능 잔고에 추가되었습니다.</p>
-            <button
-              className="btn-cream"
-              onClick={() => {
-                setPrize(null);
-                go('trade');
-              }}
-            >
-              거래하기
+            <p className="muted small">사용 가능 잔고에 추가됐어요.</p>
+            <button className="btn-accent" onClick={() => (setPrize(null), go('lobby'))}>
+              플레이하러 가기
             </button>
           </div>
         </Modal>
       )}
-    </div>
-  );
-}
-
-function Kv({ label, tip, value, cls }: { label: string; tip: string; value: ReactNode; cls?: string }) {
-  return (
-    <div className="kv">
-      <Term tip={tip}>{label}</Term>
-      <span className={cls}>{value}</span>
-    </div>
-  );
-}
-
-function ProductCard({
-  icon,
-  title,
-  action,
-  onAction,
-  desc,
-}: {
-  icon: ReactNode;
-  title: string;
-  action?: string;
-  onAction?: () => void;
-  desc: ReactNode;
-}) {
-  return (
-    <div className="product-card panel">
-      <div className="pc-icon">{icon}</div>
-      <div className="pc-text">
-        <div className="pc-title">
-          <span>{title}</span>
-          {action &&
-            (onAction ? (
-              <button className="link-btn" onClick={onAction}>
-                {action} <I.ArrowRight size={12} />
-              </button>
-            ) : (
-              <span className="muted small">{action}</span>
-            ))}
-        </div>
-        <div className="muted small">{desc}</div>
-      </div>
     </div>
   );
 }

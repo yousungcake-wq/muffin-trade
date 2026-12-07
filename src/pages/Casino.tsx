@@ -1,0 +1,30 @@
+import { useUi, type CasinoGame } from '../ui';
+import { DiceGame } from '../casino/ui/Dice';
+import { LimboGame } from '../casino/ui/Limbo';
+import { MinesGame } from '../casino/ui/Mines';
+import { HiloGame } from '../casino/ui/Hilo';
+import { PlinkoGame } from '../casino/ui/Plinko';
+import { KenoGame } from '../casino/ui/Keno';
+import { CrashGame } from '../casino/ui/Crash';
+import { MyBets } from '../components/Bets';
+
+const GAMES: Record<CasinoGame, () => JSX.Element> = {
+  dice: DiceGame,
+  limbo: LimboGame,
+  mines: MinesGame,
+  hilo: HiloGame,
+  plinko: PlinkoGame,
+  keno: KenoGame,
+  crash: CrashGame,
+};
+
+export function CasinoPage() {
+  const game = useUi((u) => u.game) ?? 'dice';
+  const Game = GAMES[game];
+  return (
+    <div className="page-wide">
+      <Game key={game} />
+      <MyBets game={game} />
+    </div>
+  );
+}

@@ -41,22 +41,22 @@ export function Chart() {
     const el = box.current!;
     const c = createChart(el, {
       autoSize: true,
-      layout: { background: { color: 'transparent' }, textColor: '#838384', fontFamily: 'Outfit Variable, Pretendard Variable, sans-serif', fontSize: 11, attributionLogo: true },
+      layout: { background: { color: 'transparent' }, textColor: '#8193a3', fontFamily: 'Outfit Variable, Pretendard Variable, sans-serif', fontSize: 11, attributionLogo: true },
       grid: { vertLines: { color: 'rgba(255,255,255,0.035)' }, horzLines: { color: 'rgba(255,255,255,0.035)' } },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: '#555', labelBackgroundColor: '#29292a' },
-        horzLine: { color: '#555', labelBackgroundColor: '#29292a' },
+        vertLine: { color: '#555', labelBackgroundColor: '#2a3c4b' },
+        horzLine: { color: '#555', labelBackgroundColor: '#2a3c4b' },
       },
       rightPriceScale: { borderColor: 'rgba(255,255,255,0.08)' },
       timeScale: { borderColor: 'rgba(255,255,255,0.08)', timeVisible: true, secondsVisible: false },
     });
     candles.current = c.addCandlestickSeries({
-      upColor: '#1fcb87',
-      downColor: '#f56c6a',
+      upColor: '#3ddc84',
+      downColor: '#ff5c6c',
       borderVisible: false,
-      wickUpColor: '#1fcb87',
-      wickDownColor: '#f56c6a',
+      wickUpColor: '#3ddc84',
+      wickDownColor: '#ff5c6c',
     });
     volume.current = c.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' } });
     c.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
@@ -117,10 +117,10 @@ export function Chart() {
     const add = (price: number, color: string, title: string, style = LineStyle.Dashed) =>
       lines.current.push(s.createPriceLine({ price, color, title, lineStyle: style, lineWidth: 1, axisLabelVisible: true }));
     if (pos) {
-      add(pos.entry, pos.side === 'long' ? '#1fcb87' : '#f56c6a', `${pos.side === 'long' ? 'LONG' : 'SHORT'} ${pos.leverage}x`, LineStyle.Solid);
+      add(pos.entry, pos.side === 'long' ? '#3ddc84' : '#ff5c6c', `${pos.side === 'long' ? 'LONG' : 'SHORT'} ${pos.leverage}x`, LineStyle.Solid);
       add(liqPrice(pos), '#e6bc8b', '청산');
-      if (pos.tp) add(pos.tp, '#1fcb87', 'TP');
-      if (pos.sl) add(pos.sl, '#f56c6a', 'SL');
+      if (pos.tp) add(pos.tp, '#3ddc84', 'TP');
+      if (pos.sl) add(pos.sl, '#ff5c6c', 'SL');
     }
     for (const o of orders) if (o.symbol === symbol) add(o.price, '#cacacb', `지정가 ${o.side === 'long' ? '매수' : '매도'}`, LineStyle.Dotted);
   }, [pos, orders, symbol]);

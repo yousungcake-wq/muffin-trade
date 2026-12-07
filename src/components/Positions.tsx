@@ -16,7 +16,6 @@ const ACTION_LABEL: Record<TradeAction, string> = {
   liquidation: '강제 청산',
   tp: '익절',
   sl: '손절',
-  settle: '대출 회수 정리',
 };
 
 function usePriceOf() {
@@ -235,12 +234,12 @@ function TpSlModal({ pos, onClose }: { pos: Position; onClose: () => void }) {
         <span>청산 가격</span>
         <span className="gold">{fmtPrice(liqPrice(pos), prec)}</span>
       </div>
-      <label className="field">
+      <label className="lfield">
         <span>익절가</span>
         <input inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="비우면 해제" />
       </label>
       {est(tp) !== undefined && <p className={'note ' + pnlClass(est(tp)!)}>예상 손익 {fmtSigned(est(tp)!)} USDT</p>}
-      <label className="field">
+      <label className="lfield">
         <span>손절가</span>
         <input inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="비우면 해제" />
       </label>
@@ -351,7 +350,7 @@ function History() {
             </div>
             {t.action !== 'open' && t.action !== 'add' && (
               <div className={pnlClass(t.pnl)}>
-                {fmtSigned(t.pnl)} USDT{t.debtPaid > 0 && <span className="muted small"> (부채 상환 {fmtUsd(t.debtPaid)})</span>}
+                {fmtSigned(t.pnl)} USDT
               </div>
             )}
           </div>

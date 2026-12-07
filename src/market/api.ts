@@ -118,3 +118,11 @@ export async function fetchRange(symbol: string, startMs: number, mark: boolean)
   }
   return out;
 }
+
+/** 특정 시각 직전 마지막 체결가 (바이너리 오프라인 정산용) */
+export async function fetchPriceAt(symbol: string, t: number): Promise<number | null> {
+  const d = await get<{ p: string; T: number }[]>(`/fapi/v1/aggTrades?symbol=${symbol}&startTime=${t - 60_000}&endTime=${t}&limit=1000`);
+  if (d.length) return +d[d.length - 1].p;
+  const k = await get<any[][]>(`/fapi/v1/klines?symbol=${symbol}&interval=1m&endTime=${t}&limit=1`);
+  return k.length ? +k[k.length - 1][4] : null;
+}

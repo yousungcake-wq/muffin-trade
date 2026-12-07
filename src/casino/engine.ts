@@ -1,0 +1,284 @@
+/**
+ * 카지노 · 바이너리 상태 전이 (순수 함수). float 은 호출자가 공정성 시드로 미리 계산해 넘긴다.
+ * 모든 함수는 GameState 복제본(draft)을 변경하며 규칙 위반 시 GameError 를 던진다.
+ */
+import { BINARY_MIN, BINARY_PAYOUT, MAX_BET } from '../engine/config';
+import { GameError, debit, settleBet } from '../engine/game';
+import type { BetRecord, BinaryPosition, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
+import { uid } from '../lib/rng';
+import * as R from './games';
+
+export interface Meta {
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+}
+
+const fmtM = (m: number) => m.toFixed(2) + 'x';
+
+function checkAmount(amount: number, min = 0) {
+  if (!isFinite(amount) || amount < min) throw new GameError(min > 0 ? `최소 베팅은 ${min} USDT 예요.` : '베팅 금액을 확인해 주세요.');
+  if (amount > MAX_BET) throw new GameError(`최대 베팅은 ${MAX_BET.toLocaleString()} USDT 예요.`);
+}
+
+function instant(s: GameState, game: GameId, amount: number, multiplier: number, detail: string, meta: Meta, now: number, result?: number): BetRecord {
+  checkAmount(amount);
+  debit(s, amount);
+  return settleBet(s, { time: now, game, amount, multiplier, detail, result, ...meta });
+}
+
+// ── Dice ─────────────────────────────────────────────────────
+
+export interface DiceInput {
+  amount: number;
+  target: number;
+  over: boolean;
+}
+
+export function betDice(s: GameState, inp: DiceInput, fs: number[], meta: Meta, now: number) {
+  const chance = R.diceChance(inp.target, inp.over);
+  if (!(chance >= R.DICE_MIN_CHANCE && chance <= R.DICE_MAX_CHANCE)) throw new GameError('승리 확률은 0.01% ~ 98% 사이여야 해요.');
+  const roll = R.diceRoll(fs[0]);
+  const win = R.diceWin(roll, inp.target, inp.over);
+  const mult = R.diceMultiplier(chance);
+  const rec = instant(s, 'dice', inp.amount, win ? mult : 0, `${roll.toFixed(2)} ${inp.over ? '>' : '<'} ${inp.target.toFixed(2)}`, meta, now, roll);
+  return { rec, roll, win };
+}
+
+// ── Limbo ────────────────────────────────────────────────────
+
+export function betLimbo(s: GameState, inp: { amount: number; target: number }, fs: number[], meta: Meta, now: number) {
+  if (!(inp.target >= 1.01 && inp.target <= R.LIMBO_MAX)) throw new GameError('목표 배당은 1.01x 이상이어야 해요.');
+  const result = R.limboResult(fs[0]);
+  const win = result >= inp.target;
+  const rec = instant(s, 'limbo', inp.amount, win ? inp.target : 0, `${fmtM(result)} / 목표 ${fmtM(inp.target)}`, meta, now, result);
+  return { rec, result, win };
+}
+
+// ── Plinko ───────────────────────────────────────────────────
+
+export function betPlinko(s: GameState, inp: { amount: number; rows: number; risk: R.PlinkoRisk }, fs: number[], meta: Meta, now: number) {
+  if (!R.PLINKO_ROWS.includes(inp.rows)) throw new GameError('줄 수는 8~16 이어야 해요.');
+  const { path, bucket } = R.plinkoPath(fs, inp.rows);
+  const mult = R.plinkoTable(inp.rows, inp.risk)[bucket];
+  const rec = instant(s, 'plinko', inp.amount, mult, `${inp.rows}줄 · ${inp.risk} · ${fmtM(mult)}`, meta, now);
+  return { rec, path, bucket };
+}
+
+// ── Keno ─────────────────────────────────────────────────────
+
+export function betKeno(s: GameState, inp: { amount: number; picks: number[]; risk: R.KenoRisk }, fs: number[], meta: Meta, now: number) {
+  const picks = [...new Set(inp.picks)];
+  if (picks.length < 1 || picks.length > R.KENO_MAX_PICKS) throw new GameError('숫자를 1~10개 골라 주세요.');
+  if (picks.some((n) => !(n >= 1 && n <= R.KENO_NUMBERS))) throw new GameError('1~40 사이 숫자만 고를 수 있어요.');
+  const drawn = R.kenoDraw(fs);
+  const hits = picks.filter((n) => drawn.includes(n)).length;
+  const mult = R.kenoTable(picks.length, inp.risk)[hits];
+  const rec = instant(s, 'keno', inp.amount, mult, `${hits}/${picks.length} 적중 · ${inp.risk}`, meta, now);
+  return { rec, drawn, hits };
+}
+
+// ── Mines ────────────────────────────────────────────────────
+
+function busy(s: GameState, game: 'mines' | 'hilo' | 'crash') {
+  if (s.active[game]) throw new GameError('진행 중인 게임을 먼저 끝내 주세요.');
+}
+
+export function startMines(s: GameState, inp: { amount: number; mines: number }, fs: number[], meta: Meta, now: number) {
+  busy(s, 'mines');
+  checkAmount(inp.amount);
+  if (!(Number.isInteger(inp.mines) && inp.mines >= 1 && inp.mines <= 24)) throw new GameError('지뢰 수는 1~24개예요.');
+  debit(s, inp.amount);
+  s.active.mines = { amount: inp.amount, mines: inp.mines, layout: R.minesLayout(fs, inp.mines), revealed: [], ...meta, startedAt: now };
+  return s.active.mines;
+}
+
+export function revealMine(s: GameState, tile: number, now: number): { hit: boolean; rec?: BetRecord } {
+  const g = s.active.mines;
+  if (!g) throw new GameError('진행 중인 마인 게임이 없어요.');
+  if (!(tile >= 0 && tile < R.MINES_TILES) || g.revealed.includes(tile)) throw new GameError('이미 연 칸이에요.');
+  if (g.layout.includes(tile)) {
+    g.revealed.push(tile);
+    const rec = finishMines(s, 0, now);
+    return { hit: true, rec };
+  }
+  g.revealed.push(tile);
+  if (g.revealed.length >= R.MINES_TILES - g.mines) return { hit: false, rec: finishMines(s, R.minesMultiplier(g.mines, g.revealed.length), now) };
+  return { hit: false };
+}
+
+export function cashoutMines(s: GameState, now: number): BetRecord {
+  const g = s.active.mines;
+  if (!g) throw new GameError('진행 중인 마인 게임이 없어요.');
+  if (!g.revealed.length) throw new GameError('최소 한 칸은 열어야 캐시아웃할 수 있어요.');
+  return finishMines(s, R.minesMultiplier(g.mines, g.revealed.length), now);
+}
+
+function finishMines(s: GameState, mult: number, now: number): BetRecord {
+  const g = s.active.mines!;
+  delete s.active.mines;
+  const safe = g.revealed.filter((t) => !g.layout.includes(t)).length;
+  return settleBet(s, {
+    time: now,
+    game: 'mines',
+    amount: g.amount,
+    multiplier: mult,
+    detail: `지뢰 ${g.mines} · ${safe}칸 · ${mult ? fmtM(mult) : '폭발'}`,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
+}
+
+/** 끝난 마인 게임 화면용 (지뢰 공개) */
+export interface MinesResult {
+  layout: number[];
+  revealed: number[];
+  mines: number;
+  hit: boolean;
+}
+
+// ── HiLo ─────────────────────────────────────────────────────
+
+export function startHilo(s: GameState, amount: number, fs: number[], meta: Meta, now: number) {
+  busy(s, 'hilo');
+  checkAmount(amount);
+  debit(s, amount);
+  s.active.hilo = { amount, cards: [R.hiloCard(fs[0])], guesses: [], multiplier: 1, cursor: 0, ...meta, startedAt: now };
+  return s.active.hilo;
+}
+
+/** next: 덱의 cursor+1 번째 카드 (float index cursor+1) */
+export function guessHilo(s: GameState, guess: HiloGuess, next: HiloCard, now: number): { correct: boolean; rec?: BetRecord } {
+  const g = s.active.hilo;
+  if (!g) throw new GameError('진행 중인 하이로 게임이 없어요.');
+  const cur = g.cards[g.cards.length - 1];
+  g.cursor++;
+  g.cards.push(next);
+  g.guesses.push(guess);
+  if (guess === 'skip') return { correct: true };
+  const opt = R.hiloOptions(cur.rank).find((o) => o.guess === guess);
+  if (!opt) throw new GameError('고를 수 없는 선택지예요.');
+  if (!R.hiloCorrect(guess, cur.rank, next.rank)) return { correct: false, rec: finishHilo(s, 0, now) };
+  g.multiplier = Math.floor(g.multiplier * R.hiloStepMultiplier(opt.p) * 1e6) / 1e6;
+  return { correct: true };
+}
+
+export function cashoutHilo(s: GameState, now: number): BetRecord {
+  const g = s.active.hilo;
+  if (!g) throw new GameError('진행 중인 하이로 게임이 없어요.');
+  if (!(g.multiplier > 1)) throw new GameError('한 번 이상 맞혀야 캐시아웃할 수 있어요.');
+  return finishHilo(s, Math.floor(g.multiplier * 100) / 100, now);
+}
+
+function finishHilo(s: GameState, mult: number, now: number): BetRecord {
+  const g = s.active.hilo!;
+  delete s.active.hilo;
+  const right = g.guesses.filter((x) => x !== 'skip').length - (mult ? 0 : 1);
+  return settleBet(s, {
+    time: now,
+    game: 'hilo',
+    amount: g.amount,
+    multiplier: mult,
+    detail: `${right}회 적중 · ${mult ? fmtM(mult) : '실패'}`,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
+}
+
+// ── Crash ────────────────────────────────────────────────────
+
+export const CRASH_DELAY = 1500; // 시작 전 대기 (ms)
+
+export function startCrash(s: GameState, inp: { amount: number; autoCashout?: number }, fs: number[], meta: Meta, now: number) {
+  busy(s, 'crash');
+  checkAmount(inp.amount);
+  if (inp.autoCashout !== undefined && !(inp.autoCashout >= 1.01)) throw new GameError('자동 캐시아웃은 1.01x 이상이어야 해요.');
+  debit(s, inp.amount);
+  s.active.crash = { amount: inp.amount, startAt: now + CRASH_DELAY, crashPoint: R.crashPoint(fs[0]), autoCashout: inp.autoCashout, ...meta };
+  return s.active.crash;
+}
+
+export function crashNow(s: GameState, now: number) {
+  const g = s.active.crash;
+  return g ? R.crashMultiplierAt(now - g.startAt) : 1;
+}
+
+/** 시간 경과 처리: 자동 캐시아웃 또는 폭발 */
+export function resolveCrash(s: GameState, now: number): BetRecord | undefined {
+  const g = s.active.crash;
+  if (!g || now < g.startAt) return;
+  const m = R.crashMultiplierAt(now - g.startAt);
+  if (g.autoCashout && g.autoCashout <= g.crashPoint && m >= g.autoCashout) return finishCrash(s, g.autoCashout, now);
+  if (m >= g.crashPoint) return finishCrash(s, 0, now);
+}
+
+export function cashoutCrash(s: GameState, now: number): BetRecord {
+  const done = resolveCrash(s, now);
+  if (done) return done;
+  const g = s.active.crash;
+  if (!g) throw new GameError('진행 중인 크래시 게임이 없어요.');
+  const m = R.crashMultiplierAt(now - g.startAt);
+  if (now < g.startAt || m < 1.01) throw new GameError('1.01x 이후에 캐시아웃할 수 있어요.');
+  return finishCrash(s, m, now);
+}
+
+function finishCrash(s: GameState, mult: number, now: number): BetRecord {
+  const g = s.active.crash!;
+  delete s.active.crash;
+  return settleBet(s, {
+    time: now,
+    game: 'crash',
+    amount: g.amount,
+    multiplier: mult,
+    detail: mult ? `${fmtM(mult)} 캐시아웃 · 폭발 ${fmtM(g.crashPoint)}` : `폭발 ${fmtM(g.crashPoint)}`,
+    result: g.crashPoint,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
+}
+
+// ── 바이너리 옵션 ─────────────────────────────────────────────
+
+export function openBinary(
+  s: GameState,
+  inp: { symbol: string; direction: 'up' | 'down'; amount: number; durationMs: number },
+  strike: number,
+  now: number,
+): BinaryPosition {
+  checkAmount(inp.amount, BINARY_MIN);
+  if (!(strike > 0)) throw new GameError('가격 정보를 아직 받지 못했어요.');
+  if (!(inp.durationMs >= 60_000)) throw new GameError('만기를 선택해 주세요.');
+  debit(s, inp.amount);
+  const b: BinaryPosition = {
+    id: uid(),
+    symbol: inp.symbol,
+    direction: inp.direction,
+    amount: inp.amount,
+    payout: Math.floor(inp.amount * BINARY_PAYOUT * 1e8) / 1e8,
+    strike,
+    openedAt: now,
+    expiresAt: now + inp.durationMs,
+  };
+  s.binary.push(b);
+  return b;
+}
+
+export function settleBinary(s: GameState, id: string, price: number, now: number): BetRecord {
+  const i = s.binary.findIndex((b) => b.id === id);
+  if (i < 0) throw new GameError('이미 정산된 바이너리예요.');
+  const b = s.binary[i];
+  s.binary.splice(i, 1);
+  const win = b.direction === 'up' ? price > b.strike : price < b.strike;
+  const mult = price === b.strike ? 1 : win ? BINARY_PAYOUT : 0;
+  const coin = b.symbol.replace(/USDT$/, '');
+  return settleBet(s, {
+    time: now,
+    game: 'binary',
+    amount: b.amount,
+    multiplier: mult,
+    detail: `${coin} ${b.direction === 'up' ? '상승' : '하락'} · ${b.strike} → ${price}${mult === 1 ? ' (무승부 환불)' : ''}`,
+  });
+}

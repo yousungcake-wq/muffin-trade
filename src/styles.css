@@ -1,28 +1,34 @@
 /* Muffin Trade — 토큰은 Aster 실측값 기준 (docs/UI-CHECKLIST.md) */
 :root {
-  --bg: #000;
-  --panel: #121213;
-  --raise: #1d1d1e;
-  --field: #1d1d1e;
-  --chip: #29292a;
-  --hover: #252526;
+  /* Muffin v2 — 딥 네이비 슬레이트 + 캐러멜 */
+  --bg: #0e1822;
+  --panel: #172430;
+  --raise: #1f2f3d;
+  --field: #0b141c;
+  --chip: #2a3c4b;
+  --hover: #26394a;
   --line: rgba(255, 255, 255, 0.06);
   --line-2: rgba(255, 255, 255, 0.1);
   --fg: #fff;
-  --fg-2: #cacacb;
-  --muted: #838384;
-  --dim: #58585a;
-  --up: #1fcb87;
-  --down: #f56c6a;
-  --up-bg: rgba(31, 203, 135, 0.12);
-  --down-bg: rgba(245, 108, 106, 0.12);
-  --cream: #f4d9bb;
-  --cream-2: #e6bc8b;
-  --gold: #e6bc8b;
-  --r-panel: 16px;
-  --r-field: 12px;
+  --fg-2: #c3cdd7;
+  --muted: #8193a3;
+  --dim: #556777;
+  --up: #3ddc84;
+  --down: #ff5c6c;
+  --up-bg: rgba(61, 220, 132, 0.12);
+  --down-bg: rgba(255, 92, 108, 0.12);
+  --accent: #f0b46a;
+  --accent-2: #e39a45;
+  --accent-ink: #2a1a06;
+  --cream: #f6cf9b;
+  --cream-2: #f0b46a;
+  --gold: #f0b46a;
+  --r-panel: 12px;
+  --r-field: 8px;
   --r-chip: 6px;
   --gap: 4px;
+  --sb: 240px;
+  --hd: 60px;
   --font: 'Outfit Variable', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
     sans-serif;
   color-scheme: dark;
@@ -1326,7 +1332,7 @@ button.chip-btn:hover {
 }
 
 /* 레거시 모달 요소 (TP/SL, 부분 종료) */
-.field {
+.lfield {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1335,11 +1341,11 @@ button.chip-btn:hover {
   border-radius: var(--r-field);
   background: var(--field);
 }
-.field > span:first-child {
+.lfield > span:first-child {
   color: var(--muted);
   white-space: nowrap;
 }
-.field input {
+.lfield input {
   flex: 1;
   min-width: 0;
   background: none;
@@ -1804,7 +1810,7 @@ button.chip-btn:hover {
   gap: 10px;
   padding: 12px 14px;
   border-radius: var(--r-field);
-  background: #1f1f20;
+  background: var(--raise);
   border: 1px solid var(--line-2);
   color: var(--fg-2);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
@@ -1915,7 +1921,7 @@ button.chip-btn:hover {
     display: flex;
     padding: 4px;
     border-radius: 9999px;
-    background: #1a1a1b;
+    background: var(--raise);
     border: 1px solid var(--line-2);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
   }

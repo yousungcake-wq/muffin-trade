@@ -1,0 +1,55 @@
+import { useMemo, type ReactNode } from 'react';
+import { go, useGame, type CasinoGame } from '../../ui';
+import { GAME_META } from '../meta';
+import { I } from '../../components/Icons';
+import type { BetRecord } from '../../engine/types';
+
+export function GameLayout({ game, panel, stage, info }: { game: CasinoGame; panel: ReactNode; stage: ReactNode; info?: ReactNode }) {
+  const m = GAME_META[game];
+  return (
+    <div className="game">
+      <div className="game-frame">
+        <div className="game-panel">{panel}</div>
+        <div className="game-stage">{stage}</div>
+      </div>
+      <div className="game-foot">
+        <div className="gf-title">
+          <m.icon size={16} />
+          <b>{m.name}</b>
+          <span className="muted hide-sm">Muffin Originals</span>
+        </div>
+        <div className="gf-right">
+          <span className="chip">RTP 99%</span>
+          <button className="link-btn" onClick={() => go('fairness')}>
+            <I.Shield size={14} /> 공정성
+          </button>
+        </div>
+      </div>
+      <div className="game-info">
+        <p>{m.desc}</p>
+        {info}
+      </div>
+    </div>
+  );
+}
+
+const fmtRes = (b: BetRecord) => {
+  if (b.game === 'dice' && b.result !== undefined) return b.result.toFixed(2);
+  if (b.result !== undefined) return b.result.toFixed(2) + '×';
+  return b.multiplier.toFixed(2) + '×';
+};
+
+/** 최근 결과 칩 (스테이지 우상단) */
+export function RecentStrip({ game, limit = 8 }: { game: CasinoGame; limit?: number }) {
+  const bets = useGame((g) => g.bets);
+  const list = useMemo(() => bets.filter((b) => b.game === game).slice(0, limit), [bets, game, limit]);
+  return (
+    <div className="recent-strip">
+      {list.map((b, i) => (
+        <span key={b.id} className={'rs-chip ' + (b.payout > b.amount ? 'win' : b.payout === b.amount ? 'push' : 'lose') + (i === 0 ? ' new' : '')}>
+          {fmtRes(b)}
+        </span>
+      ))}
+    </div>
+  );
+}

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as G from './game';
 import { HOUR } from './config';
+import { migrate } from './migrate';
+
+const FAIR = { serverSeed: 'a'.repeat(64), serverSeedHash: 'h', clientSeed: 'c', nonce: 0 };
 
 const T0 = Date.UTC(2026, 11, 5, 3, 0, 0); // 2026-12-05 12:00 KST
 
 function rich(balance = 10_000) {
-  const s = G.newGame(T0);
+  const s = G.newGame(T0, FAIR);
   s.balance = balance;
   return s;
 }
@@ -67,19 +70,11 @@ describe('trading', () => {
     expect(s.balance).toBeCloseTo(9905);
   });
 
-  it('takes 15% of profit for debt', () => {
-    const s = rich();
-    s.debt = 1000;
-    G.placeOrder(s, { symbol: 'X', side: 'long', type: 'market', notional: 1000, leverage: 10 }, 100, T0);
-    G.closePosition(s, 'X', 1, 110, T0); // +100
-    expect(s.debt).toBeCloseTo(985);
-    expect(s.balance).toBeCloseTo(10_085);
-  });
 });
 
 describe('rewards', () => {
   it('daily attendance once per KST day', () => {
-    const s = G.newGame(T0);
+    const s = G.newGame(T0, FAIR);
     G.claimAttendance(s, T0);
     expect(s.balance).toBe(1000);
     expect(() => G.claimAttendance(s, T0 + HOUR)).toThrow();
@@ -88,7 +83,7 @@ describe('rewards', () => {
   });
 
   it('boxes only when bankrupt and recharge every 8h up to 5', () => {
-    const s = G.newGame(T0);
+    const s = G.newGame(T0, FAIR);
     s.balance = 100;
     expect(() => G.openBox(s, T0, 0.1)).toThrow();
     s.balance = 5;
@@ -100,51 +95,32 @@ describe('rewards', () => {
     expect(s.nextBoxAt).toBeNull();
   });
 
-  it('debt adjust 10% with min 100, once per day', () => {
-    const s = G.newGame(T0);
-    s.debt = 500;
-    G.adjustDebt(s, T0);
-    expect(s.debt).toBe(400);
-    expect(() => G.adjustDebt(s, T0)).toThrow();
-    s.debt = 10_000;
-    G.adjustDebt(s, T0 + 24 * HOUR);
-    expect(s.debt).toBe(9000);
+  it('bankruptcy counts active casino rounds and binaries', () => {
+    const s = G.newGame(T0, FAIR);
+    s.balance = 3;
+    expect(G.isBankrupt(s)).toBe(true);
+    s.binary.push({ id: 'b', symbol: 'X', direction: 'up', amount: 2, payout: 3.9, strike: 1, openedAt: T0, expiresAt: T0 + 60_000 });
+    expect(G.isBankrupt(s)).toBe(false);
   });
 });
 
-describe('assets & loans', () => {
-  const item = { id: '', catalogId: 'house', name: '주택', emoji: '🏡', grade: 'B' as const, price: 10_000_000, cycleHours: 4, gainHours: 4, maxHours: 16 };
-
-  it('matures and lends multiplier = hours/2, collects at due and pushes shortfall to debt', () => {
-    const s = rich(10_000_000);
-    G.buyAsset(s, { ...item, id: '2026-12-05#0' }, T0);
-    const a = s.assets[0];
-    expect(G.assetHours(a, T0 + 3 * HOUR)).toBe(0);
-    expect(G.assetHours(a, T0 + 16 * HOUR)).toBe(16);
-    expect(G.assetHours(a, T0 + 40 * HOUR)).toBe(16);
-    G.takeLoan(s, a.uid, T0 + 16 * HOUR);
-    expect(s.balance).toBe(80_000_000);
-    s.balance = 70_000_000; // 10M 잃었다고 가정
-    G.processTime(s, {}, T0 + 33 * HOUR);
-    expect(s.assets.length).toBe(0);
-    expect(s.balance).toBe(0);
-    expect(s.debt).toBe(10_000_000);
-  });
-
-  it('force-closes positions at maturity before creating debt', () => {
-    const s = rich(10_000_000);
-    G.buyAsset(s, { ...item, id: '2026-12-05#0' }, T0);
-    G.takeLoan(s, s.assets[0].uid, T0 + 4 * HOUR); // 4h, 2x → 20M
-    G.placeOrder(s, { symbol: 'X', side: 'long', type: 'market', notional: 100_000_000, leverage: 5 }, 100, T0 + 4 * HOUR);
-    expect(s.balance).toBe(0);
-    G.processTime(s, { X: { mark: 100, last: 100 } }, T0 + 9 * HOUR);
-    expect(s.positions.X).toBeUndefined();
-    expect(s.debt).toBe(0);
-    expect(s.balance).toBe(0);
-  });
-
-  it('shop is deterministic per day', () => {
-    expect(G.shopForDay('2026-12-05')).toEqual(G.shopForDay('2026-12-05'));
-    expect(G.shopForDay('2026-12-05')).toHaveLength(6);
+describe('migration v1 -> v2', () => {
+  it('keeps balance and positions, refunds unloaned assets, forgives debt', () => {
+    const v1 = {
+      version: 1, createdAt: T0, balance: 500, debt: 9999, positions: {}, orders: [], leverage: { BTCUSDT: 10 },
+      assets: [{ price: 1000 }, { price: 5000, loan: { principal: 10000 } }], lastAttendDay: '2026-12-04', boxes: 3, nextBoxAt: null,
+      trades: [{ id: 't', debtPaid: 1, symbol: 'X' }], ledger: [{ kind: 'debt_add', amount: 1 }, { kind: 'box', amount: 200 }],
+      lastSeen: T0, stats: { realized: 5, liquidations: 1, boxesOpened: 2, bestTrade: 3 },
+    };
+    const s = migrate(v1, T0, FAIR);
+    expect(s.version).toBe(2);
+    expect(s.balance).toBe(1500);
+    expect(s.leverage.BTCUSDT).toBe(10);
+    expect(s.boxes).toBe(3);
+    expect('debt' in s).toBe(false);
+    expect(s.ledger[0].kind).toBe('migration');
+    expect(s.ledger.some((l) => (l.kind as string) === 'debt_add')).toBe(false);
+    expect(s.stats.wagered).toBe(0);
+    expect(s.stats.realized).toBe(5);
   });
 });

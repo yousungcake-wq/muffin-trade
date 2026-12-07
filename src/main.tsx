@@ -5,6 +5,8 @@ import { startMarket } from './market/feed';
 import { startEngine } from './engine/store';
 import '@fontsource-variable/outfit';
 import './styles.css';
+import './shell.css';
+import './casino.css';
 
 startEngine();
 startMarket();

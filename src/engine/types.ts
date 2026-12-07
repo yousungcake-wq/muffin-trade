@@ -1,5 +1,3 @@
-import type { GradeKey } from './config';
-
 export type Side = 'long' | 'short';
 
 export interface Position {
@@ -30,7 +28,7 @@ export interface Order {
   createdAt: number;
 }
 
-export type TradeAction = 'open' | 'add' | 'close' | 'liquidation' | 'tp' | 'sl' | 'settle';
+export type TradeAction = 'open' | 'add' | 'close' | 'liquidation' | 'tp' | 'sl';
 
 export interface TradeRecord {
   id: string;
@@ -42,86 +40,140 @@ export interface TradeRecord {
   price: number;
   /** 실현손익 (open/add 는 0) */
   pnl: number;
-  /** 수익에서 부채 상환으로 떼간 금액 */
-  debtPaid: number;
   leverage: number;
 }
 
-export type LedgerKind =
-  | 'attendance'
-  | 'box'
-  | 'asset_buy'
-  | 'loan_out'
-  | 'loan_repay'
-  | 'loan_collect'
-  | 'debt_add'
-  | 'debt_adjust'
-  | 'debt_profit';
+export type LedgerKind = 'attendance' | 'box' | 'migration';
 
 export interface LedgerEntry {
   id: string;
   time: number;
   kind: LedgerKind;
-  /** 잔고 기준 증감 (부채 관련은 부채 증감) */
   amount: number;
   note: string;
 }
 
-export interface Loan {
-  principal: number;
-  multiplier: number;
-  hours: number;
-  startAt: number;
-  dueAt: number;
-}
+// ── 카지노 ──────────────────────────────────────────────────
 
-export interface OwnedAsset {
-  uid: string;
-  catalogId: string;
-  name: string;
-  emoji: string;
-  grade: GradeKey;
-  price: number;
-  cycleHours: number;
-  gainHours: number;
-  maxHours: number;
-  boughtAt: number;
-  loan?: Loan;
-}
+export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'binary';
 
-export interface ShopItem {
+export interface BetRecord {
   id: string;
-  catalogId: string;
-  name: string;
-  emoji: string;
-  grade: GradeKey;
-  price: number;
-  cycleHours: number;
-  gainHours: number;
-  maxHours: number;
+  time: number;
+  game: GameId;
+  amount: number;
+  /** 지급 배당 (패배 0) */
+  multiplier: number;
+  payout: number;
+  /** 게임별 요약 (예: "롤 52.31 > 50.50") */
+  detail: string;
+  /** 표시용 결과값 (주사위 롤, 림보·크래시 배당 등) */
+  result?: number;
+  /** 공정성 검증용 */
+  nonce?: number;
+  clientSeed?: string;
+  serverSeedHash?: string;
+}
+
+export interface FairState {
+  serverSeed: string;
+  serverSeedHash: string;
+  clientSeed: string;
+  nonce: number;
+  previous?: { serverSeed: string; serverSeedHash: string; clientSeed: string; nonce: number };
+}
+
+export interface MinesRound {
+  amount: number;
+  mines: number;
+  /** 지뢰 위치 (0–24). UI에는 끝날 때까지 노출하지 않음 */
+  layout: number[];
+  revealed: number[];
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
+export interface HiloCard {
+  rank: number; // 1(A) – 13(K)
+  suit: number; // 0–3
+}
+
+export type HiloGuess = 'higher' | 'lower' | 'same' | 'hi' | 'lo' | 'skip';
+
+export interface HiloRound {
+  amount: number;
+  cards: HiloCard[];
+  guesses: HiloGuess[];
+  multiplier: number;
+  /** 다음에 사용할 float 인덱스 */
+  cursor: number;
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
+export interface CrashRound {
+  amount: number;
+  startAt: number;
+  crashPoint: number;
+  autoCashout?: number;
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+}
+
+export interface ActiveGames {
+  mines?: MinesRound;
+  hilo?: HiloRound;
+  crash?: CrashRound;
+}
+
+// ── 바이너리 ─────────────────────────────────────────────────
+
+export interface BinaryPosition {
+  id: string;
+  symbol: string;
+  direction: 'up' | 'down';
+  amount: number;
+  payout: number; // 배당 (예: 1.95)
+  strike: number;
+  openedAt: number;
+  expiresAt: number;
 }
 
 export interface GameState {
-  version: 1;
+  version: 2;
   createdAt: number;
-  /** 사용 가능 잔고 (증거금 제외) */
+  /** 사용 가능 잔고 (증거금·베팅 제외) */
   balance: number;
-  debt: number;
   positions: Record<string, Position>;
   orders: Order[];
   leverage: Record<string, number>;
-  assets: OwnedAsset[];
-  shopBought: { day: string; ids: string[] };
   lastAttendDay: string | null;
-  lastDebtAdjustDay: string | null;
   boxes: number;
   /** 다음 상자 충전 시각. 슬롯이 가득 차면 null */
   nextBoxAt: number | null;
   trades: TradeRecord[];
   ledger: LedgerEntry[];
-  /** 마지막으로 가격 체크(틱)를 수행한 시각. 오프라인 따라잡기에 사용 */
+  bets: BetRecord[];
+  fair: FairState;
+  active: ActiveGames;
+  binary: BinaryPosition[];
+  /** 마지막으로 가격 체크(틱)를 수행한 시각 */
   lastSeen: number;
-  stats: { realized: number; liquidations: number; boxesOpened: number; bestTrade: number };
+  stats: {
+    realized: number;
+    liquidations: number;
+    boxesOpened: number;
+    bestTrade: number;
+    wagered: number;
+    betCount: number;
+    betProfit: number;
+    bestMultiplier: number;
+  };
 }
 
 export interface PriceMap {

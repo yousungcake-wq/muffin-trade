@@ -19,6 +19,115 @@ function base({ size = 16, ...rest }: P) {
 }
 
 export const I = {
+  Home: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M4 11 12 4l8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z" />
+    </svg>
+  ),
+  Dice: (p: P) => (
+    <svg {...base(p)}>
+      <rect x="4" y="4" width="16" height="16" rx="3.5" />
+      <circle cx="9" cy="9" r="1.1" fill="currentColor" />
+      <circle cx="15" cy="15" r="1.1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.1" fill="currentColor" />
+    </svg>
+  ),
+  Gem: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M7 4h10l4 5-9 11L3 9z" />
+      <path d="M3 9h18M9 4l3 16M15 4l-3 16" />
+    </svg>
+  ),
+  Bomb: (p: P) => (
+    <svg {...base(p)}>
+      <circle cx="11" cy="14" r="6.5" />
+      <path d="m15.5 9.5 2-2M17 5l1-1M19.5 7.5l1-.5M17.5 3.5V2" />
+    </svg>
+  ),
+  Target: (p: P) => (
+    <svg {...base(p)}>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="12" cy="12" r=".8" fill="currentColor" />
+    </svg>
+  ),
+  Cards: (p: P) => (
+    <svg {...base(p)}>
+      <rect x="8" y="5" width="11" height="15" rx="2" />
+      <path d="M8 7.5 5.6 8.2a1.5 1.5 0 0 0-1 1.8l2.7 9.6" />
+      <path d="m13.5 10.5 1.5 2-1.5 2-1.5-2z" />
+    </svg>
+  ),
+  Plinko: (p: P) => (
+    <svg {...base(p)}>
+      <circle cx="12" cy="5" r="1" fill="currentColor" />
+      <circle cx="9" cy="10" r="1" fill="currentColor" />
+      <circle cx="15" cy="10" r="1" fill="currentColor" />
+      <circle cx="6" cy="15" r="1" fill="currentColor" />
+      <circle cx="12" cy="15" r="1" fill="currentColor" />
+      <circle cx="18" cy="15" r="1" fill="currentColor" />
+      <path d="M4 20h16" />
+    </svg>
+  ),
+  Keno: (p: P) => (
+    <svg {...base(p)}>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" />
+    </svg>
+  ),
+  Rocket: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M4 20 9.5 14.5" />
+      <path d="M5 19c2-6 5-11 15-15-4 10-9 13-15 15Z" />
+      <path d="M14 10h.01" />
+    </svg>
+  ),
+  Binary: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M3 17 9 11l4 4 8-8" />
+      <path d="M15 7h6v6" />
+    </svg>
+  ),
+  Shield: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  ),
+  Clock: (p: P) => (
+    <svg {...base(p)}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4l2.5 2" />
+    </svg>
+  ),
+  Refresh: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M20 12a8 8 0 1 1-2.3-5.6" />
+      <path d="M20 4v4h-4" />
+    </svg>
+  ),
+  Sidebar: (p: P) => (
+    <svg {...base(p)}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M9 4.5v15" />
+    </svg>
+  ),
+  Shuffle: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c1.5 0 2.6-1.3 3.6-3M14 9.5c.9-1.4 1.8-2.5 3-2.5h3" />
+      <path d="m18 4 2.5 3-2.5 3M18 14l2.5 3-2.5 3" />
+    </svg>
+  ),
+  Trash: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />
+    </svg>
+  ),
+  Skip: (p: P) => (
+    <svg {...base(p)}>
+      <path d="m6 6 7 6-7 6zM17 6v12" />
+    </svg>
+  ),
   Chart: (p: P) => (
     <svg {...base(p)}>
       <path d="M4 4v16h16" />
@@ -196,8 +305,8 @@ export function LogoMark({ size = 24 }: { size?: number }) {
       </defs>
       <path d="M5 15.5C5 9.2 9.9 4.5 16 4.5s11 4.7 11 11H5Z" fill="url(#mf-g)" />
       <path d="M7 18h18l-2.4 9.5H9.4z" fill="url(#mf-g)" />
-      <path d="M12.6 18.6v8.4M16 18.6v8.4M19.4 18.6v8.4" stroke="#000" strokeWidth="1.6" />
-      <circle cx="16" cy="3.6" r="1.6" fill="#f56c6a" />
+      <path d="M12.6 18.6v8.4M16 18.6v8.4M19.4 18.6v8.4" stroke="#0e1822" strokeWidth="1.6" />
+      <circle cx="16" cy="3.6" r="1.6" fill="#ff5c6c" />
     </svg>
   );
 }

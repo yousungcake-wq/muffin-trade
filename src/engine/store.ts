@@ -1,23 +1,29 @@
 import { createStore } from '../lib/store';
 import { GameError, newGame, processPrices, processSymbol, processTime } from './game';
-import type { GameEvent, GameState } from './types';
+import type { FairState, GameEvent, GameState } from './types';
+import { migrate } from './migrate';
 import { getPrices, market, onPrices } from '../market/feed';
-import { fetchRange } from '../market/api';
+import { fetchPriceAt, fetchRange } from '../market/api';
+import { randomHex, sha256 } from '../casino/fair';
+import { resolveCrash, settleBinary } from '../casino/engine';
+import { fmtUsd } from '../lib/format';
 
 const KEY = 'muffin-trade:v1';
 const SEEN_KEY = 'muffin-trade:lastSeen';
 
+/** 해시는 비동기로 채운다 (ensureFair) */
+function draftFair(): FairState {
+  return { serverSeed: randomHex(32), serverSeedHash: '', clientSeed: randomHex(8), nonce: 0 };
+}
+
 function load(): GameState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const s = JSON.parse(raw) as GameState;
-      if (s.version === 1) return { ...newGame(Date.now()), ...s };
-    }
+    if (raw) return migrate(JSON.parse(raw), Date.now(), draftFair());
   } catch {
     /* ignore */
   }
-  return newGame(Date.now());
+  return newGame(Date.now(), draftFair());
 }
 
 export const game = createStore<GameState>(load());
@@ -29,6 +35,17 @@ function save() {
     /* ignore */
   }
 }
+save();
+
+/** 서버 시드 해시가 비어 있으면 계산해 채운다 */
+export async function ensureFair() {
+  const f = game.get().fair;
+  if (f.serverSeedHash) return;
+  const h = await sha256(f.serverSeed);
+  game.set((s) => (s.fair.serverSeed === f.serverSeed ? { ...s, fair: { ...s.fair, serverSeedHash: h } } : s));
+  save();
+}
+ensureFair();
 
 // 다른 탭에서 바뀐 상태 반영 (이중 지급 방지)
 if (typeof window !== 'undefined') {
@@ -57,9 +74,9 @@ export function toast(ev: GameEvent) {
 
 /**
  * 상태 변경 액션. 복제본에 fn 을 실행하고 성공하면 반영·저장합니다.
- * 규칙 위반은 토스트로 표시하고 false 를 돌려줍니다.
+ * 규칙 위반은 토스트로 표시하고 undefined 를 돌려줍니다.
  */
-export function act<R>(fn: (draft: GameState, now: number) => R): R | undefined {
+export function act<R>(fn: (draft: GameState, now: number) => R, quiet = false): R | undefined {
   const draft = structuredClone(game.get());
   try {
     const r = fn(draft, Date.now());
@@ -68,6 +85,7 @@ export function act<R>(fn: (draft: GameState, now: number) => R): R | undefined 
     if (r && typeof r === 'object' && 'kind' in (r as object) && 'text' in (r as object)) toast(r as unknown as GameEvent);
     return r;
   } catch (e) {
+    if (quiet) return undefined;
     if (e instanceof GameError) toast({ kind: 'danger', text: e.message });
     else {
       console.error(e);
@@ -80,17 +98,59 @@ export function act<R>(fn: (draft: GameState, now: number) => R): R | undefined 
 // ── 틱 루프 ──────────────────────────────────────────────────────
 
 let catchingUp = true;
+const pendingBinary = new Set<string>();
+
+/** 크래시 진행 상황은 화면이 열려 있지 않아도 시간 기준으로 확정 */
+function tickCasino(draft: GameState, now: number, events: GameEvent[]) {
+  const done = resolveCrash(draft, now);
+  if (done && done.payout > 0) events.push({ kind: 'success', text: `크래시 자동 캐시아웃 ${done.multiplier.toFixed(2)}x · +${fmtUsd(done.payout)}` });
+  const prices = getPrices();
+  for (const b of [...draft.binary]) {
+    if (now < b.expiresAt) continue;
+    const last = prices[b.symbol]?.last;
+    if (last && now - b.expiresAt <= 3000) {
+      const rec = settleBinary(draft, b.id, last, now);
+      events.push(binaryEvent(rec.payout, rec.amount, rec.detail));
+    } else if (!pendingBinary.has(b.id)) settleLate(b.id, b.symbol, b.expiresAt);
+  }
+}
+
+function binaryEvent(payout: number, amount: number, detail: string): GameEvent {
+  if (payout > amount) return { kind: 'success', text: `바이너리 적중 +${fmtUsd(payout)} · ${detail}` };
+  if (payout === amount) return { kind: 'info', text: `바이너리 무승부 · ${detail}` };
+  return { kind: 'warn', text: `바이너리 실패 · ${detail}` };
+}
+
+/** 만기 시점에 앱이 꺼져 있었다면 체결 기록으로 만기 가격을 찾아 정산 */
+async function settleLate(id: string, symbol: string, at: number) {
+  pendingBinary.add(id);
+  try {
+    const price = await fetchPriceAt(symbol, at);
+    if (price) {
+      const rec = act((s) => settleBinary(s, id, price, Date.now()), true);
+      if (rec) toast(binaryEvent(rec.payout, rec.amount, rec.detail));
+    }
+  } catch (e) {
+    console.warn('binary settle failed', e);
+  } finally {
+    setTimeout(() => pendingBinary.delete(id), 10_000);
+  }
+}
 
 function tick() {
-  if (catchingUp) return;
   const s = game.get();
   const now = Date.now();
-  const hasWork = Object.keys(s.positions).length || s.orders.length || s.assets.some((a) => a.loan) || s.nextBoxAt !== null;
-  localStorage.setItem(SEEN_KEY, String(now));
-  if (!hasWork) return;
+  const hasTrading = Object.keys(s.positions).length || s.orders.length || s.nextBoxAt !== null;
+  const hasCasino = !!s.active.crash || s.binary.length > 0;
+  if (!catchingUp) localStorage.setItem(SEEN_KEY, String(now));
+  if (!hasTrading && !hasCasino) return;
   const draft = structuredClone(s);
-  const prices = getPrices();
-  const events = [...processPrices(draft, prices, now), ...processTime(draft, prices, now)];
+  const events: GameEvent[] = [];
+  if (!catchingUp && hasTrading) {
+    events.push(...processPrices(draft, getPrices(), now));
+    processTime(draft, now);
+  }
+  if (hasCasino) tickCasino(draft, now, events);
   if (JSON.stringify(draft) !== JSON.stringify(s)) {
     game.set(draft);
     save();
@@ -144,12 +204,13 @@ export function startEngine() {
     tick();
   });
   onPrices(tick);
-  setInterval(tick, 1000);
+  setInterval(tick, 250);
 }
 
-export function resetGame() {
-  game.set(newGame(Date.now()));
+export async function resetGame() {
+  game.set(newGame(Date.now(), draftFair()));
   save();
+  await ensureFair();
 }
 
 export function exportSave(): string {

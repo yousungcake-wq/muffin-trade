@@ -1,40 +1,40 @@
-# 🧁 Muffin Trade
+# Muffin
 
-**실제 시세로 즐기는 가상 무기한 선물거래 게임.** 실제 돈은 오가지 않습니다.
+**가상 머니 소셜 카지노 + 실시세 암호화폐 거래 게임.** 실제 돈은 오가지 않습니다.
 
 - 🌐 https://muffin.tarte.eat
-- Aster 스타일 PerpDEX UI · 데스크톱/모바일 반응형
-- 실시간 시세 (Aster 공개 API) · 최대 125배 · 수수료 0% · 정확한 청산가 청산
+- 카지노: Muffin Originals 7종 (Dice · Mines · Limbo · HiLo · Plinko · Keno · Crash), RTP 99%, Provably Fair
+- 크립토: 무기한 선물 (최대 125배 · 수수료 0% · 정확한 청산가 청산), 바이너리 (1분~1시간 · 1.95배)
 - 매일 1,000 USDT 출석 보상 · 파산 시 랜덤박스
-- 실물자산 가판대 & 숙성형 담보대출 · 부채 시스템
+- 사이드바형 카지노 레이아웃 · 데스크톱/모바일 반응형
 
-> ⚠️ Muffin Trade는 교육·오락용 모의 거래 게임입니다. 입출금 기능이 없으며, 게임 내 USDT는 어떤 실제 가치도 없습니다.
+> ⚠️ Muffin은 교육·오락용 모의 게임입니다. 입출금 기능이 없으며 게임 내 USDT는 어떤 실제 가치도 없습니다.
 > 투자 조언이 아닙니다.
 
 ## 규칙 요약
 
-자세한 기획은 [`docs/PLAN.md`](docs/PLAN.md)를 보세요.
+자세한 기획은 [`docs/PLAN.md`](docs/PLAN.md), v2 개편 내역은 [`docs/V2-CHECKLIST.md`](docs/V2-CHECKLIST.md)를 보세요.
 
 | | |
 | --- | --- |
-| 거래 | USDT 무기한 선물만, 격리 증거금, 최소 5 USDT |
-| 청산 | 마크가격이 청산가(증거금 0 지점)를 **넘어야만** 청산 |
+| 카지노 | 하우스 엣지 1%, HMAC-SHA256 시드로 결과 결정, 시드 교체 후 직접 검증 |
+| 자동 베팅 | 횟수, 승/패 시 증감 %, 목표 수익·손실 한도 정지 |
+| 선물 | USDT 무기한만, 격리 증거금, 최소 5 USDT, 마크가격이 청산가를 **넘어야만** 청산 |
 | 레버리지 한도 | 5배 이하 무제한, 125배는 5만 USDT까지 (구간제) |
+| 바이너리 | 만기 체결가가 진입가보다 높으면 상승, 낮으면 하락 적중 · 같으면 환불 |
 | 출석 | 매일 KST 자정 기준 1,000 USDT |
-| 랜덤박스 | 파산(≤5 USDT) 시 개봉, 슬롯 5개, 8시간마다 충전 |
-| 담보대출 | 자산을 4~48시간 숙성 → 2~24배 대출, 만기 자동 회수 |
-| 부채 | 하루 1회 10%(최소 100) 감축, 수익 청산 시 15% 상환 |
+| 랜덤박스 | 파산(≤5 USDT, 진행 중 포지션·게임 없음) 시 개봉, 슬롯 5개, 8시간마다 충전 |
 
 ## 개발
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 게임 엔진 테스트
+npm test         # 엔진 · 카지노 테스트 (RTP 검증 포함)
 npm run build
 ```
 
-밸런스는 [`src/engine/config.ts`](src/engine/config.ts) 한 곳에서 조정합니다.
+밸런스는 [`src/engine/config.ts`](src/engine/config.ts), 게임 배당은 [`src/casino/games.ts`](src/casino/games.ts)에서 조정합니다.
 
 ## 배포
 

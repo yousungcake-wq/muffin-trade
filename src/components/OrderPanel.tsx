@@ -272,8 +272,8 @@ export function AccountPanel() {
         <button className="pill sm" onClick={() => go('wallet')}>
           보상
         </button>
-        <button className="pill sm" onClick={() => go('assets')}>
-          자산
+        <button className="pill sm" onClick={() => go('casino')}>
+          카지노
         </button>
       </div>
       <div className="ap-title">계정 자산가치</div>
@@ -292,10 +292,6 @@ export function AccountPanel() {
       <div className="kv">
         <Term tip="포지션과 대기 주문에 묶인 증거금">마진</Term>
         <span>{fmtUsd(acc.posMargin + acc.orderMargin)}</span>
-      </div>
-      <div className="kv">
-        <Term tip="대출 회수 부족분. 수익 청산 시 15%가 자동 상환됩니다.">부채</Term>
-        <span className={acc.debt > 0 ? 'down' : ''}>{acc.debt > 0 ? fmtUsd(acc.debt) : '--'}</span>
       </div>
     </div>
   );

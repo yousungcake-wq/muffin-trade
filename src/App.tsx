@@ -1,8 +1,11 @@
-import { StatusBar, TopBar } from './components/TopBar';
+import { Shell } from './components/Shell';
 import { Toasts } from './components/Common';
 import { TradePage } from './pages/Trade';
-import { AssetsPage } from './pages/Assets';
 import { WalletPage } from './pages/Wallet';
+import { LobbyPage } from './pages/Lobby';
+import { CasinoPage } from './pages/Casino';
+import { BinaryPage } from './pages/Binary';
+import { FairnessPage } from './pages/Fairness';
 import { useMarket, useUi } from './ui';
 
 function Skeleton() {
@@ -22,17 +25,17 @@ export function App() {
   const page = useUi((u) => u.page);
   const error = useMarket((m) => m.error);
   const ready = useMarket((m) => m.ready);
+  const needsMarket = page === 'futures' || page === 'binary';
   return (
-    <div className="app">
-      <TopBar />
-      {error && <div className="banner">{error}</div>}
-      <main className={'main page-' + page}>
-        {page === 'trade' && (ready ? <TradePage /> : <Skeleton />)}
-        {page === 'assets' && <AssetsPage />}
-        {page === 'wallet' && <WalletPage />}
-      </main>
-      <StatusBar />
+    <Shell>
+      {error && needsMarket && <div className="banner">{error}</div>}
+      {page === 'lobby' && <LobbyPage />}
+      {page === 'casino' && <CasinoPage />}
+      {page === 'futures' && (ready ? <TradePage /> : <Skeleton />)}
+      {page === 'binary' && (ready ? <BinaryPage /> : <Skeleton />)}
+      {page === 'wallet' && <WalletPage />}
+      {page === 'fairness' && <FairnessPage />}
       <Toasts />
-    </div>
+    </Shell>
   );
 }
