@@ -674,3 +674,80 @@ body {
     background: linear-gradient(90deg, var(--panel) 0 var(--sb), transparent var(--sb));
   }
 }
+
+/* 로비 프로모션 배너 */
+.promos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.promo {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 168px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--panel);
+  isolation: isolate;
+}
+.promo-bonus {
+  background: linear-gradient(135deg, #2b4a17, #17283a 75%);
+}
+.promo-crash {
+  background: linear-gradient(135deg, #5a3a10, #17283a 75%);
+}
+.promo-futures {
+  background: linear-gradient(135deg, #123a4a, #17283a 75%);
+}
+.promo-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--fg-2);
+}
+.promo-title {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 800;
+  flex: 1;
+}
+.promo-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.promo-art {
+  position: absolute;
+  right: -6px;
+  bottom: -10px;
+  z-index: -1;
+  color: rgba(255, 255, 255, 0.1);
+  transform: rotate(-12deg);
+}
+a.promo:hover .promo-art {
+  color: rgba(166, 228, 60, 0.22);
+}
+@media (max-width: 1023px) {
+  .promos {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin: 0 -12px;
+    padding: 0 12px;
+    scrollbar-width: none;
+  }
+  .promo {
+    flex: 0 0 78%;
+    scroll-snap-align: start;
+    min-height: 150px;
+  }
+}

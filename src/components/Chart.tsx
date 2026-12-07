@@ -13,6 +13,8 @@ import { onKline, watchSymbol } from '../market/feed';
 import { liqPrice } from '../engine/game';
 import { ui, useGame, useUi } from '../ui';
 import { usePrec } from './SymbolBar';
+import { toggleChart, useChartLayout } from './chartLayout';
+import { I } from './Icons';
 
 const INTERVALS: [string, string][] = [
   ['1m', '1m'],
@@ -24,7 +26,8 @@ const INTERVALS: [string, string][] = [
   ['1w', '1W'],
 ];
 
-export function Chart() {
+export function Chart({ collapsible = false }: { collapsible?: boolean }) {
+  const collapsed = useChartLayout((c) => c.collapsed) && collapsible;
   const symbol = useUi((u) => u.symbol);
   const interval = useUi((u) => u.interval);
   const prec = usePrec(symbol);
@@ -126,7 +129,7 @@ export function Chart() {
   }, [pos, orders, symbol]);
 
   return (
-    <div className="chart-wrap panel">
+    <div className={'chart-wrap panel' + (collapsed ? ' collapsed' : '')}>
       <div className="chart-toolbar">
         {INTERVALS.map(([iv, label]) => (
           <button key={iv} className={iv === interval ? 'on' : ''} onClick={() => ui.set((u) => ({ ...u, interval: iv }))}>
@@ -134,6 +137,12 @@ export function Chart() {
           </button>
         ))}
         <span className="ct-right muted">최종 가격 · {symbol}</span>
+        {collapsible && (
+          <button className={'ct-fold' + (collapsed ? '' : ' open')} onClick={toggleChart} aria-label={collapsed ? '차트 펼치기' : '차트 접기'} title={collapsed ? '차트 펼치기' : '차트 접기'}>
+            <span className="ct-fold-label">{collapsed ? '차트 펼치기' : ''}</span>
+            <I.Chevron size={16} />
+          </button>
+        )}
       </div>
       <div className="chart" ref={box} />
     </div>

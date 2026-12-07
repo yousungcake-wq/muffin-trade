@@ -1419,10 +1419,11 @@ button.chip-btn:hover {
 .trade-desktop {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px 330px;
-  grid-template-rows: 60px 600px auto;
+  grid-template-rows: 60px 600px auto auto;
   grid-template-areas:
     'sym book order'
     'chart book order'
+    'pos pos order'
     'pos pos acct';
   gap: var(--gap);
   padding: 0 var(--gap) var(--gap);
@@ -1435,6 +1436,19 @@ button.chip-btn:hover {
   grid-area: chart;
   min-height: 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.a-chart .chart-wrap {
+  flex: 1;
+  min-height: 0;
+}
+.trade-desktop.chart-collapsed {
+  grid-template-areas:
+    'sym book order'
+    'chart book order'
+    'pos book order'
+    'pos pos acct';
 }
 .a-book {
   grid-area: book;
@@ -1915,7 +1929,6 @@ button.chip-btn:hover {
     height: 420px;
   }
   .m-chart-top {
-    height: clamp(220px, 38vh, 340px);
     overflow: hidden;
   }
   .m-chart-top .chart-toolbar {
@@ -2010,5 +2023,69 @@ button.chip-btn:hover {
 @media (max-width: 360px) {
   .m-trade {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ── 차트 접기 · 높이 조절 ─────────────── */
+.chart-wrap.collapsed .chart {
+  display: none;
+}
+.chart-wrap.collapsed .chart-toolbar {
+  border-bottom: 0;
+}
+.ct-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin-left: 8px;
+  padding: 0 6px !important;
+  border-radius: var(--r-chip);
+  color: var(--fg-2) !important;
+}
+.ct-fold:hover {
+  background: var(--hover);
+}
+.ct-fold svg {
+  transition: transform 0.15s;
+}
+.ct-fold.open svg {
+  transform: rotate(180deg);
+}
+.ct-fold-label {
+  font-size: 12px;
+}
+.chart-resizer {
+  flex: none;
+  height: 10px;
+  display: grid;
+  place-items: center;
+  cursor: row-resize;
+  touch-action: none;
+}
+.chart-resizer i {
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--chip);
+  transition: background 0.12s, width 0.12s;
+}
+.chart-resizer:hover i,
+body.resizing .chart-resizer i {
+  background: var(--accent);
+  width: 64px;
+}
+body.resizing,
+body.resizing * {
+  cursor: row-resize !important;
+  user-select: none;
+}
+@media (max-width: 1023px) {
+  .chart-resizer {
+    height: 18px;
+    margin: -4px 0 -6px;
+  }
+  .ct-fold {
+    margin-left: auto;
   }
 }

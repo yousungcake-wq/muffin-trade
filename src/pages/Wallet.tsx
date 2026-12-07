@@ -218,7 +218,7 @@ export function WalletPage() {
           </table>
         </div>
         <h3>데이터</h3>
-        <p className="muted">진행 상황은 이 브라우저에만 저장돼요. 서버가 없어요.</p>
+        <p className="muted">진행 상황은 이 기기에 저장돼요.</p>
         <div className="row-gap">
           <button className="btn-ghost" onClick={backup}>
             백업 복사

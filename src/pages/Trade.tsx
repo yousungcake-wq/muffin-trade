@@ -6,6 +6,8 @@ import { Positions } from '../components/Positions';
 import { SymbolBar } from '../components/SymbolBar';
 import { useIsMobile, useUi } from '../ui';
 import { watchSymbol } from '../market/feed';
+import { ChartResizer } from '../components/ChartResizer';
+import { useChartLayout } from '../components/chartLayout';
 
 export function TradePage() {
   const symbol = useUi((u) => u.symbol);
@@ -16,13 +18,19 @@ export function TradePage() {
 }
 
 function DesktopTrade() {
+  const h = useChartLayout((c) => c.h);
+  const collapsed = useChartLayout((c) => c.collapsed);
   return (
-    <div className="trade-desktop">
+    <div
+      className={'trade-desktop' + (collapsed ? ' chart-collapsed' : '')}
+      style={{ gridTemplateRows: collapsed ? '60px 40px minmax(460px, auto) auto' : `60px ${h}px auto auto` }}
+    >
       <div className="a-sym">
         <SymbolBar />
       </div>
       <div className="a-chart">
-        <Chart />
+        <Chart collapsible />
+        <ChartResizer />
       </div>
       <div className="a-book">
         <BookPanel />
@@ -41,12 +49,17 @@ function DesktopTrade() {
 }
 
 function MobileTrade() {
-  // 차트 · 호가 · 주문폼을 한 화면에 (보기 전환 없음)
+  // 차트 · 호가 · 주문폼을 한 화면에 (보기 전환 없음). 차트는 접거나 높이 조절 가능
+  const mh = useChartLayout((c) => c.mh);
+  const collapsed = useChartLayout((c) => c.collapsed);
   return (
     <div className="trade-mobile">
       <SymbolBar />
-      <div className="m-chart-top panel">
-        <Chart />
+      <div className="m-chart-wrap">
+        <div className="m-chart-top panel" style={{ height: collapsed ? 34 : mh }}>
+          <Chart collapsible />
+        </div>
+        <ChartResizer mobile />
       </div>
       <div className="m-trade panel">
         <OrderBook rows={6} compact />
