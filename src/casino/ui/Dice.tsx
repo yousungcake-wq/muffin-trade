@@ -39,7 +39,7 @@ export function DiceGame() {
     if (!r) return undefined;
     const release = hold(r.rec.payout);
     setLast({ roll: r.roll, win: r.win, n: ++n.current });
-    await new Promise((res) => setTimeout(res, 320));
+    await new Promise((res) => setTimeout(res, 200));
     release();
     return r.rec;
   };

@@ -52,10 +52,10 @@ export function Chart() {
       timeScale: { borderColor: 'rgba(255,255,255,0.08)', timeVisible: true, secondsVisible: false },
     });
     candles.current = c.addCandlestickSeries({
-      upColor: '#3ddc84',
+      upColor: '#2fd27a',
       downColor: '#ff5c6c',
       borderVisible: false,
-      wickUpColor: '#3ddc84',
+      wickUpColor: '#2fd27a',
       wickDownColor: '#ff5c6c',
     });
     volume.current = c.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' } });
@@ -117,9 +117,9 @@ export function Chart() {
     const add = (price: number, color: string, title: string, style = LineStyle.Dashed) =>
       lines.current.push(s.createPriceLine({ price, color, title, lineStyle: style, lineWidth: 1, axisLabelVisible: true }));
     if (pos) {
-      add(pos.entry, pos.side === 'long' ? '#3ddc84' : '#ff5c6c', `${pos.side === 'long' ? 'LONG' : 'SHORT'} ${pos.leverage}x`, LineStyle.Solid);
+      add(pos.entry, pos.side === 'long' ? '#2fd27a' : '#ff5c6c', `${pos.side === 'long' ? 'LONG' : 'SHORT'} ${pos.leverage}x`, LineStyle.Solid);
       add(liqPrice(pos), '#e6bc8b', '청산');
-      if (pos.tp) add(pos.tp, '#3ddc84', 'TP');
+      if (pos.tp) add(pos.tp, '#2fd27a', 'TP');
       if (pos.sl) add(pos.sl, '#ff5c6c', 'SL');
     }
     for (const o of orders) if (o.symbol === symbol) add(o.price, '#cacacb', `지정가 ${o.side === 'long' ? '매수' : '매도'}`, LineStyle.Dotted);

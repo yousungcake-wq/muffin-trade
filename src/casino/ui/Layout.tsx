@@ -16,7 +16,7 @@ export function GameLayout({ game, panel, stage, info }: { game: CasinoGame; pan
         <div className="gf-title">
           <m.icon size={16} />
           <b>{m.name}</b>
-          <span className="muted hide-sm">Muffin Originals</span>
+          <span className="muted hide-sm">MuffinX Originals</span>
         </div>
         <div className="gf-right">
           <span className="chip">RTP 99%</span>

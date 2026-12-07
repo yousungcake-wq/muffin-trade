@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Chart } from '../components/Chart';
-import { BookPanel, OrderBook, TradeTape } from '../components/OrderBook';
+import { BookPanel, OrderBook } from '../components/OrderBook';
 import { AccountPanel, OrderPanel } from '../components/OrderPanel';
 import { Positions } from '../components/Positions';
 import { SymbolBar } from '../components/SymbolBar';
-import { I } from '../components/Icons';
 import { useIsMobile, useUi } from '../ui';
 import { watchSymbol } from '../market/feed';
 
@@ -42,33 +41,19 @@ function DesktopTrade() {
 }
 
 function MobileTrade() {
-  const [view, setView] = useState<'trade' | 'chart'>('trade');
+  // 차트 · 호가 · 주문폼을 한 화면에 (보기 전환 없음)
   return (
     <div className="trade-mobile">
       <SymbolBar />
-      {view === 'trade' ? (
-        <div className="m-trade panel">
-          <OrderBook rows={6} compact />
-          <OrderPanel compact />
-        </div>
-      ) : (
-        <div className="m-chart">
-          <Chart />
-          <div className="panel m-tape">
-            <TradeTape rows={12} />
-          </div>
-        </div>
-      )}
+      <div className="m-chart-top panel">
+        <Chart />
+      </div>
+      <div className="m-trade panel">
+        <OrderBook rows={6} compact />
+        <OrderPanel compact />
+      </div>
       <Positions />
       <AccountPanel />
-      <div className="float-toggle" role="tablist">
-        <button className={view === 'trade' ? 'on' : ''} onClick={() => setView('trade')} aria-label="주문">
-          <I.Book size={20} />
-        </button>
-        <button className={view === 'chart' ? 'on' : ''} onClick={() => setView('chart')} aria-label="차트">
-          <I.Candles size={20} />
-        </button>
-      </div>
     </div>
   );
 }

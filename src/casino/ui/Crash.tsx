@@ -124,7 +124,7 @@ export function CrashGame() {
       }
       if (phase === 'run' || phase === 'crashed') {
         const crashed = phase === 'crashed';
-        const col = crashed ? (cashed ? '#3ddc84' : '#ff5c6c') : '#f0b46a';
+        const col = crashed ? (cashed ? '#2fd27a' : '#ff5c6c') : '#a6e43c';
         ctx.beginPath();
         ctx.moveTo(X(0), Y(1));
         const n = 80;
@@ -180,6 +180,7 @@ export function CrashGame() {
           busy={pending}
           locked={!!active}
           action={action}
+          bar={action}
           disabledReason={autoValid ? undefined : '자동 캐시아웃 확인'}
           autoGap={900}
         >

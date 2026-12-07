@@ -24,7 +24,7 @@ export function GameThumb({ game }: { game: CasinoGame }) {
         {m.name.toUpperCase()}
       </text>
       <text x="75" y="184" textAnchor="middle" className="thumb-sub">
-        MUFFIN ORIGINALS
+        MUFFINX ORIGINALS
       </text>
     </svg>
   );
@@ -104,7 +104,7 @@ const ART: Record<CasinoGame, JSX.Element> = {
       {[0, 1, 2, 3, 4].map((r) =>
         Array.from({ length: r + 2 }, (_, i) => <circle key={r + '-' + i} cx={(i - (r + 1) / 2) * 18} cy={-40 + r * 17} r="3" fill="rgba(255,255,255,.75)" />),
       )}
-      <circle cx="-9" cy="-24" r="7" fill="#ffd36e" stroke={S} strokeWidth="2" />
+      <circle cx="-9" cy="-24" r="7" fill="#c3f27a" stroke={S} strokeWidth="2" />
       {[-48, -24, 0, 24, 48].map((x, i) => (
         <rect key={x} x={x - 10} y="38" width="20" height="10" rx="3" fill={['#ff5c6c', '#ff9b4a', '#ffd36e', '#ff9b4a', '#ff5c6c'][i]} />
       ))}

@@ -1,19 +1,19 @@
-# Muffin
+# MuffinX
 
 **가상 머니 소셜 카지노 + 실시세 암호화폐 거래 게임.** 실제 돈은 오가지 않습니다.
 
 - 🌐 https://muffin.tarte.eat
-- 카지노: Muffin Originals 7종 (Dice · Mines · Limbo · HiLo · Plinko · Keno · Crash), RTP 99%, Provably Fair
+- 카지노: MuffinX Originals 7종 (Dice · Mines · Limbo · HiLo · Plinko · Keno · Crash), RTP 99%, Provably Fair
 - 크립토: 무기한 선물 (최대 125배 · 수수료 0% · 정확한 청산가 청산), 바이너리 (1분~1시간 · 1.95배)
 - 매일 1,000 USDT 출석 보상 · 파산 시 랜덤박스
 - 사이드바형 카지노 레이아웃 · 데스크톱/모바일 반응형
 
-> ⚠️ Muffin은 교육·오락용 모의 게임입니다. 입출금 기능이 없으며 게임 내 USDT는 어떤 실제 가치도 없습니다.
+> ⚠️ MuffinX는 교육·오락용 모의 게임입니다. 입출금 기능이 없으며 게임 내 USDT는 어떤 실제 가치도 없습니다.
 > 투자 조언이 아닙니다.
 
 ## 규칙 요약
 
-자세한 기획은 [`docs/PLAN.md`](docs/PLAN.md), v2 개편 내역은 [`docs/V2-CHECKLIST.md`](docs/V2-CHECKLIST.md)를 보세요.
+자세한 기획은 [`docs/PLAN.md`](docs/PLAN.md), v2 개편 내역은 [`docs/V2-CHECKLIST.md`](docs/V2-CHECKLIST.md), MuffinX 개편(브랜드·연두 테마·모바일 베팅)은 [`docs/V3-CHECKLIST.md`](docs/V3-CHECKLIST.md)를 보세요.
 
 | | |
 | --- | --- |

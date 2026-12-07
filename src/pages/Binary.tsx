@@ -3,13 +3,14 @@ import { Chart } from '../components/Chart';
 import { I } from '../components/Icons';
 import { Empty } from '../components/Common';
 import { BetTable } from '../components/Bets';
-import { AmountField, useBetAmount } from '../casino/ui/BetPanel';
+import { createPortal } from 'react-dom';
+import { AmountField, MiniAmount, useBetAmount } from '../casino/ui/BetPanel';
 import { act } from '../engine/store';
 import { openBinary } from '../casino/engine';
 import { BINARY_DURATIONS, BINARY_PAYOUT } from '../engine/config';
 import { fmtPrice, fmtUsd } from '../lib/format';
 import { fmtDuration } from '../lib/time';
-import { selectSymbol, useGame, useMarket, useNow, useUi } from '../ui';
+import { selectSymbol, useGame, useIsMobile, useMarket, useNow, useUi } from '../ui';
 import { watchSymbol } from '../market/feed';
 import type { BinaryPosition } from '../engine/types';
 
@@ -62,6 +63,7 @@ export function BinaryPage() {
   const top = list.slice(0, 10);
   const d = BINARY_DURATIONS.find((x) => x.key === dur) ?? BINARY_DURATIONS[0];
 
+  const mobile = useIsMobile();
   const place = (direction: 'up' | 'down') => {
     localStorage.setItem('muffin-trade:binary:dur', dur);
     const strike = ticker?.last ?? 0;
@@ -91,7 +93,9 @@ export function BinaryPage() {
                 </span>
               )}
             </div>
-            <AmountField value={amountText} onChange={setAmount} />
+            <div className="bp-amount">
+              <AmountField value={amountText} onChange={setAmount} />
+            </div>
             <div className="field">
               <span className="field-label">만기</span>
               <div className="mini-seg full">
@@ -108,7 +112,7 @@ export function BinaryPage() {
                 {fmtUsd(amount * BINARY_PAYOUT)} USDT <span className="muted">({BINARY_PAYOUT}×)</span>
               </span>
             </div>
-            <div className="bin-btns">
+            <div className="bin-btns bp-primary">
               <button className="btn-up" disabled={!ticker} onClick={() => place('up')}>
                 <I.ArrowUp size={18} /> 상승
               </button>
@@ -123,6 +127,23 @@ export function BinaryPage() {
           <Chart />
         </div>
       </div>
+      {mobile &&
+        createPortal(
+          <div className="m-betbar">
+            <div className="mb-row">
+              <MiniAmount value={amountText} onChange={setAmount} />
+              <div className="mb-main bin-btns">
+                <button className="btn-up" disabled={!ticker} onClick={() => place('up')}>
+                  <I.ArrowUp size={16} /> 상승
+                </button>
+                <button className="btn-down" disabled={!ticker} onClick={() => place('down')}>
+                  <I.ArrowDown size={16} /> 하락
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
       <div className="binary-lists">
         <section className="card">
           <div className="card-head">

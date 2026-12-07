@@ -293,20 +293,15 @@ export const I = {
   ),
 };
 
-/** Muffin 로고 마크 — 돔 + 주름진 컵 */
+/** MuffinX 로고 마크 — 연두 타일 위 머핀 실루엣, 컵 주름 자리에 X */
 export function LogoMark({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <defs>
-        <linearGradient id="mf-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f7e2c4" />
-          <stop offset="1" stopColor="#dca46a" />
-        </linearGradient>
-      </defs>
-      <path d="M5 15.5C5 9.2 9.9 4.5 16 4.5s11 4.7 11 11H5Z" fill="url(#mf-g)" />
-      <path d="M7 18h18l-2.4 9.5H9.4z" fill="url(#mf-g)" />
-      <path d="M12.6 18.6v8.4M16 18.6v8.4M19.4 18.6v8.4" stroke="#0e1822" strokeWidth="1.6" />
-      <circle cx="16" cy="3.6" r="1.6" fill="#ff5c6c" />
+      <rect width="32" height="32" rx="8" fill="#a6e43c" />
+      <path d="M6.5 15.2c0-5.3 4.2-9.2 9.5-9.2s9.5 3.9 9.5 9.2c0 .7-.5 1.2-1.2 1.2H7.7c-.7 0-1.2-.5-1.2-1.2Z" fill="#13200a" />
+      <path d="M8.2 18.4h15.6l-2.1 8.1a1.2 1.2 0 0 1-1.2.9h-9a1.2 1.2 0 0 1-1.2-.9z" fill="#13200a" />
+      <path d="m12.6 20.4 6.8 5.2M19.4 20.4l-6.8 5.2" stroke="#a6e43c" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="16" cy="4.4" r="1.7" fill="#13200a" />
     </svg>
   );
 }
@@ -314,8 +309,12 @@ export function LogoMark({ size = 24 }: { size?: number }) {
 export function Logo({ compact }: { compact?: boolean }) {
   return (
     <span className="logo">
-      <LogoMark size={compact ? 28 : 22} />
-      {!compact && <span className="wordmark">MUFFIN</span>}
+      <LogoMark size={compact ? 30 : 26} />
+      {!compact && (
+        <span className="wordmark">
+          Muffin<b>X</b>
+        </span>
+      )}
     </span>
   );
 }

@@ -58,39 +58,51 @@ export function HiloGame() {
   const cur = active ? active.cards[active.cards.length - 1] : (ended?.cards[ended.cards.length - 1] ?? null);
   const opts = active ? hiloOptions(cur!.rank) : [];
 
+  const optsNode = active ? (
+    <div className="hilo-opts">
+      {opts.map((o) => (
+        <button key={o.guess} className="btn-ghost tall" disabled={pending} onClick={() => guess(o.guess)}>
+          <span className="ho-label">
+            {GUESS_ICON[o.guess]} {o.label}
+          </span>
+          <span className="ho-meta">
+            {hiloStepMultiplier(o.p).toFixed(2)}× · {(o.p * 100).toFixed(2)}%
+          </span>
+        </button>
+      ))}
+      <button className="btn-ghost" disabled={pending} onClick={() => guess('skip')}>
+        <I.Skip size={14} /> 건너뛰기
+      </button>
+    </div>
+  ) : null;
+  const cashoutBtn = active ? (
+    <button className="btn-bet" disabled={!(active.multiplier > 1)} onClick={cashout}>
+      캐시아웃{active.multiplier > 1 ? ` ${fmtUsd((active.amount * Math.floor(active.multiplier * 100)) / 100)}` : ''}
+    </button>
+  ) : null;
   const action = active ? (
     <>
-      <div className="hilo-opts">
-        {opts.map((o) => (
-          <button key={o.guess} className="btn-ghost tall" disabled={pending} onClick={() => guess(o.guess)}>
-            <span className="ho-label">
-              {GUESS_ICON[o.guess]} {o.label}
-            </span>
-            <span className="ho-meta">
-              {hiloStepMultiplier(o.p).toFixed(2)}× · {(o.p * 100).toFixed(2)}%
-            </span>
-          </button>
-        ))}
-        <button className="btn-ghost" disabled={pending} onClick={() => guess('skip')}>
-          <I.Skip size={14} /> 건너뛰기
-        </button>
-      </div>
+      {optsNode}
       <ProfitField amount={active.amount} multiplier={active.multiplier} />
-      <button className="btn-bet" disabled={!(active.multiplier > 1)} onClick={cashout}>
-        캐시아웃{active.multiplier > 1 ? ` ${fmtUsd(active.amount * Math.floor(active.multiplier * 100) / 100)}` : ''}
-      </button>
+      {cashoutBtn}
     </>
   ) : (
     <button className="btn-bet" disabled={pending} onClick={start}>
       베팅
     </button>
   );
+  const bar = active ? (
+    <div className="mb-stack">
+      {optsNode}
+      {cashoutBtn}
+    </div>
+  ) : undefined;
 
   return (
     <GameLayout
       game="hilo"
       panel={
-        <BetPanel game="hilo" amount={amount} amountText={amountText} setAmount={setAmount} locked={!!active} action={action} autoable={false} />
+        <BetPanel game="hilo" amount={amount} amountText={amountText} setAmount={setAmount} locked={!!active} action={action} bar={bar} autoable={false} />
       }
       stage={
         <div className="stage hilo-stage">

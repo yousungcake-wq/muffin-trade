@@ -116,6 +116,22 @@ export function MinesGame() {
     </button>
   );
 
+  const bar = active ? (
+    <div className="mb-row">
+      <button className="btn-ghost mb-side" onClick={randomTile} aria-label="랜덤 선택">
+        <I.Shuffle size={18} />
+      </button>
+      <div className="mb-main">
+        <button className="btn-bet" disabled={!revealed.length} onClick={cashout}>
+          {revealed.length ? `캐시아웃 ${fmtUsd(active.amount * curMult)}` : '칸을 여세요'}
+          <small>
+            {curMult ? curMult.toFixed(2) : '1.00'}× · 다음 {nextMult.toFixed(2)}×
+          </small>
+        </button>
+      </div>
+    </div>
+  ) : undefined;
+
   const tileState = (i: number) => {
     if (active) return revealed.includes(i) ? 'gem open' : 'closed';
     if (ended) {
@@ -148,6 +164,7 @@ export function MinesGame() {
           setAmount={setAmount}
           locked={!!active}
           action={action}
+          bar={bar}
           onBet={onAutoBet}
           onTabChange={setTab}
           disabledReason={tab === 'auto' && !picks.length ? '칸을 먼저 고르세요' : undefined}

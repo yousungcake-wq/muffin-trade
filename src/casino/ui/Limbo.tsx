@@ -5,15 +5,15 @@ import { playLimbo } from '../play';
 import { hold } from '../reveal';
 import { LIMBO_MAX } from '../games';
 
-const ANIM = 520;
+const ANIM = 350;
 
 export function LimboGame() {
   const [amount, amountText, setAmount] = useBetAmount('limbo');
   const [targetText, setTargetText] = useState(() => localStorage.getItem('muffin-trade:limbo:t') || '2.00');
   const [shown, setShown] = useState(1);
   const [res, setRes] = useState<{ v: number; win: boolean } | null>(null);
-  const [rolling, setRolling] = useState(false);
   const raf = useRef(0);
+  const gen = useRef(0);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
   const target = Number(targetText);
   const valid = target >= 1.01 && target <= LIMBO_MAX;
@@ -24,23 +24,25 @@ export function LimboGame() {
     const r = await playLimbo({ amount: amt, target });
     if (!r) return undefined;
     const release = hold(r.rec.payout);
+    const my = ++gen.current;
+    cancelAnimationFrame(raf.current);
     setRes(null);
-    setRolling(true);
     await new Promise<void>((done) => {
       const t0 = performance.now();
       const step = (t: number) => {
         const k = Math.min(1, (t - t0) / ANIM);
         const e = 1 - (1 - k) ** 3;
         setShown(Math.exp(Math.log(r.result) * e));
+        if (my !== gen.current) return done();
         if (k < 1) raf.current = requestAnimationFrame(step);
         else done();
       };
       raf.current = requestAnimationFrame(step);
     });
+    release();
+    if (my !== gen.current) return r.rec; // 새 베팅이 시작되면 이전 결과 표시는 건너뜀
     setShown(r.result);
     setRes({ v: r.result, win: r.win });
-    setRolling(false);
-    release();
     return r.rec;
   };
 
@@ -48,7 +50,7 @@ export function LimboGame() {
     <GameLayout
       game="limbo"
       panel={
-        <BetPanel game="limbo" amount={amount} amountText={amountText} setAmount={setAmount} onBet={onBet} busy={rolling} disabledReason={valid ? undefined : '목표 배당 확인'} autoGap={250}>
+        <BetPanel game="limbo" amount={amount} amountText={amountText} setAmount={setAmount} onBet={onBet} disabledReason={valid ? undefined : '목표 배당 확인'} autoGap={250}>
           <ProfitField amount={amount} multiplier={valid ? target : 0} />
         </BetPanel>
       }

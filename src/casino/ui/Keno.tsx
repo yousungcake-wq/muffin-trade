@@ -12,7 +12,7 @@ const RISKS: { value: KenoRisk; label: string }[] = [
   { value: 'medium', label: '보통' },
   { value: 'high', label: '높음' },
 ];
-const STEP = 70;
+const STEP = 45;
 
 export function KenoGame() {
   const [amount, amountText, setAmount] = useBetAmount('keno');
@@ -28,6 +28,7 @@ export function KenoGame() {
   const [drawing, setDrawing] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const alive = useRef(true);
+  const gen = useRef(0);
   useEffect(() => {
     alive.current = true;
     return () => void (alive.current = false);
@@ -54,15 +55,16 @@ export function KenoGame() {
     const r = await playKeno({ amount: amt, picks, risk });
     if (!r) return undefined;
     const release = hold(r.rec.payout);
+    const my = ++gen.current;
     setDrawing(true);
     setDrawn([]);
     for (let i = 1; i <= r.drawn.length; i++) {
       await new Promise((res) => setTimeout(res, STEP));
-      if (!alive.current) break;
+      if (!alive.current || my !== gen.current) break;
       setDrawn(r.drawn.slice(0, i));
     }
-    setDrawing(false);
     release();
+    if (my === gen.current) setDrawing(false);
     return r.rec;
   };
 
@@ -81,7 +83,6 @@ export function KenoGame() {
           amountText={amountText}
           setAmount={setAmount}
           onBet={onBet}
-          busy={drawing}
           disabledReason={picks.length ? undefined : '숫자를 고르세요'}
           autoGap={450}
         >

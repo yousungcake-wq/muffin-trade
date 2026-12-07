@@ -80,7 +80,7 @@ export function SymbolBar() {
             <span>{fmtPrice(pr?.index, prec)}</span>
           </div>
           <div>
-            <Term tip="실제 시장의 펀딩비입니다. Muffin에서는 부과하지 않습니다.">펀딩비 (8h) / 남은시간</Term>
+            <Term tip="실제 시장의 펀딩비입니다. MuffinX에서는 부과하지 않습니다.">펀딩비 (8h) / 남은시간</Term>
             <span>
               <span className={pr && pr.funding < 0 ? 'down' : 'gold'}>{pr ? (pr.funding * 100).toFixed(4) + '%' : '--'}</span> /{' '}
               {pr ? fmtClock(pr.nextFunding - now) : '--'}

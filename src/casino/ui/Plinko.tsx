@@ -81,7 +81,7 @@ export function PlinkoGame() {
       }
       const now = performance.now();
       const ballR = Math.max(4, dx * 0.24);
-      ctx.fillStyle = '#ffcf5c';
+      ctx.fillStyle = '#a6e43c';
       for (const b of balls.current) {
         const t = (now - b.t0) / ROW_MS;
         const seg = Math.min(R, Math.floor(t));

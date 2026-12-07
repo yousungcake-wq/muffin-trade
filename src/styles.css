@@ -1,4 +1,4 @@
-/* Muffin Trade — 토큰은 Aster 실측값 기준 (docs/UI-CHECKLIST.md) */
+/* MuffinX — 딥 네이비 + 연두 (docs/V3-CHECKLIST.md) */
 :root {
   /* Muffin v2 — 딥 네이비 슬레이트 + 캐러멜 */
   --bg: #0e1822;
@@ -13,16 +13,17 @@
   --fg-2: #c3cdd7;
   --muted: #8193a3;
   --dim: #556777;
-  --up: #3ddc84;
+  --up: #2fd27a;
   --down: #ff5c6c;
-  --up-bg: rgba(61, 220, 132, 0.12);
+  --up-bg: rgba(47, 210, 122, 0.12);
   --down-bg: rgba(255, 92, 108, 0.12);
-  --accent: #f0b46a;
-  --accent-2: #e39a45;
-  --accent-ink: #2a1a06;
-  --cream: #f6cf9b;
-  --cream-2: #f0b46a;
-  --gold: #f0b46a;
+  --accent: #a6e43c;
+  --accent-2: #8fcf24;
+  --accent-ink: #13200a;
+  --accent-glow: rgba(166, 228, 60, 0.22);
+  --cream: #c3f27a;
+  --cream-2: #a6e43c;
+  --gold: #f2c14e;
   --r-panel: 12px;
   --r-field: 8px;
   --r-chip: 6px;
@@ -184,9 +185,13 @@ input[type='number'] {
   gap: 8px;
 }
 .wordmark {
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.wordmark b {
+  font-weight: 800;
+  color: var(--accent);
 }
 .topnav {
   display: flex;
@@ -239,7 +244,7 @@ input[type='number'] {
 }
 .pill.cream {
   background: linear-gradient(90deg, var(--cream), var(--cream-2));
-  color: #000;
+  color: var(--accent-ink);
 }
 .pill.cream:not(:disabled):hover {
   filter: brightness(1.05);
@@ -480,11 +485,11 @@ button.sb-item:hover {
 }
 .seg.seg-side.long button.on {
   background: var(--up);
-  color: #000;
+  color: var(--accent-ink);
 }
 .seg.seg-side.short button.on {
   background: var(--down);
-  color: #000;
+  color: var(--accent-ink);
 }
 
 .tabs {
@@ -571,7 +576,7 @@ button.sb-item:hover {
 }
 .btn-cream {
   background: linear-gradient(90deg, var(--cream), var(--cream-2));
-  color: #000;
+  color: var(--accent-ink);
 }
 .btn-cream.sm {
   height: 32px;
@@ -579,11 +584,11 @@ button.sb-item:hover {
 }
 .btn-long {
   background: var(--up);
-  color: #000;
+  color: var(--accent-ink);
 }
 .btn-short {
   background: var(--down);
-  color: #000;
+  color: var(--accent-ink);
 }
 .btn-cream:not(:disabled):hover,
 .btn-long:not(:disabled):hover,
@@ -1908,6 +1913,13 @@ button.chip-btn:hover {
   }
   .m-chart .chart-wrap {
     height: 420px;
+  }
+  .m-chart-top {
+    height: clamp(220px, 38vh, 340px);
+    overflow: hidden;
+  }
+  .m-chart-top .chart-toolbar {
+    height: 34px;
   }
   .ct-right {
     display: none;

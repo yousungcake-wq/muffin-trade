@@ -91,7 +91,7 @@ export function LobbyPage() {
       <section>
         <div className="sec-head">
           <h2>
-            <I.Star size={18} /> Muffin Originals
+            <I.Star size={18} /> MuffinX Originals
           </h2>
           <span className="muted">하우스 엣지 1% · 공정성 검증 가능</span>
         </div>

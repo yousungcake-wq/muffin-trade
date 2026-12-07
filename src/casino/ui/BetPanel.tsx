@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { fmtUsd } from '../../lib/format';
-import { useGame, type CasinoGame } from '../../ui';
+import { useGame, useIsMobile, type CasinoGame } from '../../ui';
 import { I } from '../../components/Icons';
 import { MAX_BET } from '../../engine/config';
 
@@ -205,8 +206,11 @@ export function BetPanel({
   betLabel = '베팅',
   disabledReason,
   onTabChange,
+  bar,
 }: {
   onTabChange?: (t: 'manual' | 'auto') => void;
+  /** 모바일 하단 고정 바에 넣을 상황별 버튼 (진행형 게임 진행 중) */
+  bar?: ReactNode;
   game: CasinoGame;
   children?: ReactNode;
   amount: number;
@@ -275,6 +279,59 @@ export function BetPanel({
   };
 
   const inputsLocked = locked || running;
+  const mobile = useIsMobile();
+  const manual = tab === 'manual' || !autoable;
+
+  const betBtn = (
+    <button className="btn-bet" disabled={busy || !!disabledReason} onClick={() => onBet?.(amount)}>
+      {disabledReason ?? betLabel}
+    </button>
+  );
+  const autoBtn = running ? (
+    <button className="btn-bet stop" onClick={() => (stop.current = true)}>
+      자동 베팅 정지
+      <small className={autoProfit >= 0 ? 'up' : 'down'}>
+        {autoProfit >= 0 ? '+' : ''}
+        {fmtUsd(autoProfit)}
+      </small>
+    </button>
+  ) : (
+    <button className="btn-bet" disabled={!!disabledReason || locked} onClick={runAuto}>
+      {disabledReason ?? '자동 베팅 시작'}
+    </button>
+  );
+  const primary = manual ? (action ?? betBtn) : autoBtn;
+
+  // 데스크톱: 스페이스바로 베팅 (입력칸·버튼에 포커스가 없을 때)
+  const spaceRef = useRef<() => void>();
+  spaceRef.current = manual && !action && onBet && !busy && !disabledReason ? () => onBet(amount) : undefined;
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      const t = e.target as HTMLElement;
+      if (t.closest('input, select, textarea, button, a')) return;
+      if (!spaceRef.current) return;
+      e.preventDefault();
+      spaceRef.current();
+    };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, []);
+
+  const showBarAmount = !bar && !inputsLocked;
+  const mobileBar = mobile
+    ? createPortal(
+        <div className="m-betbar">
+          {bar ?? (
+            <div className="mb-row">
+              {showBarAmount && <MiniAmount value={amountText} onChange={setAmount} />}
+              <div className="mb-main">{primary}</div>
+            </div>
+          )}
+        </div>,
+        document.body,
+      )
+    : null;
 
   return (
     <div className="bet-panel">
@@ -288,15 +345,11 @@ export function BetPanel({
           </button>
         </div>
       )}
-      <AmountField value={amountText} onChange={setAmount} disabled={inputsLocked} />
+      <div className="bp-amount">
+        <AmountField value={amountText} onChange={setAmount} disabled={inputsLocked} />
+      </div>
       {children}
-      {tab === 'manual' || !autoable ? (
-        action ?? (
-          <button className="btn-bet" disabled={busy || !!disabledReason} onClick={() => onBet?.(amount)}>
-            {disabledReason ?? betLabel}
-          </button>
-        )
-      ) : (
+      {!manual && (
         <>
           <NumField
             label="베팅 횟수"
@@ -312,21 +365,28 @@ export function BetPanel({
             <NumField label="목표 수익 정지" value={cfg.stopProfit} onChange={(v) => up({ stopProfit: v })} disabled={running} suffix="USDT" />
             <NumField label="손실 한도 정지" value={cfg.stopLoss} onChange={(v) => up({ stopLoss: v })} disabled={running} suffix="USDT" />
           </div>
-          {running ? (
-            <button className="btn-bet stop" onClick={() => (stop.current = true)}>
-              자동 베팅 정지
-              <small className={autoProfit >= 0 ? 'up' : 'down'}>
-                {autoProfit >= 0 ? '+' : ''}
-                {fmtUsd(autoProfit)}
-              </small>
-            </button>
-          ) : (
-            <button className="btn-bet" disabled={!!disabledReason || locked} onClick={runAuto}>
-              {disabledReason ?? '자동 베팅 시작'}
-            </button>
-          )}
         </>
       )}
+      {mobile ? (manual && action && bar ? <div className="bp-extra">{action}</div> : null) : primary}
+      {!mobile && manual && !action && onBet && <span className="bp-hint">스페이스바로도 베팅할 수 있어요</span>}
+      {mobileBar}
+    </div>
+  );
+}
+
+/** 모바일 베팅 바용 금액 입력 (½ · 2×) */
+export function MiniAmount({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const bal = useGame((g) => g.balance);
+  const n = Number(value) || 0;
+  return (
+    <div className="mb-amount">
+      <button type="button" onClick={() => onChange(trim(n / 2))} aria-label="절반">
+        ½
+      </button>
+      <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))} aria-label="베팅 금액" />
+      <button type="button" onClick={() => onChange(trim(Math.min(bal, MAX_BET, Math.max(n * 2, 0.01))))} aria-label="두 배">
+        2×
+      </button>
     </div>
   );
 }

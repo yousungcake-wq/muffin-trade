@@ -215,7 +215,7 @@
   font-size: 15px;
   font-weight: 700;
   transition: background 0.12s, transform 0.06s, box-shadow 0.12s;
-  box-shadow: 0 4px 14px rgba(240, 180, 106, 0.2);
+  box-shadow: 0 4px 14px var(--accent-glow);
 }
 .btn-bet:hover:not(:disabled) {
   background: var(--cream);
@@ -499,8 +499,8 @@
   transform: translateY(-3px);
 }
 .tile.picked {
-  background: #4a3a22;
-  box-shadow: 0 5px 0 #2c2213, inset 0 0 0 2px var(--accent);
+  background: #33461f;
+  box-shadow: 0 5px 0 #1f2c12, inset 0 0 0 2px var(--accent);
 }
 .tile.open {
   background: var(--field);
@@ -1174,4 +1174,205 @@
   .kp-h {
     font-size: 10px;
   }
+}
+
+/* ── 모바일 베팅 흐름 (V3 D) ─────────────────────────── */
+button,
+a,
+input,
+select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.m-betbar {
+  display: none;
+}
+@media (max-width: 1023px) {
+  input,
+  select {
+    font-size: 16px !important;
+  }
+  .m-betbar {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    z-index: 41;
+    padding: 8px 10px;
+    background: rgba(23, 36, 48, 0.97);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--line-2);
+    box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35);
+  }
+  .mb-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .mb-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 8px;
+  }
+  .mb-main > * {
+    flex: 1;
+  }
+  .m-betbar .btn-bet {
+    height: 52px;
+    width: 100%;
+    font-size: 16px;
+    box-shadow: none;
+  }
+  .m-betbar .btn-bet small {
+    font-size: 11px;
+    opacity: 0.8;
+  }
+  .m-betbar .btn-up,
+  .m-betbar .btn-down {
+    height: 52px;
+  }
+  .mb-side {
+    width: 52px;
+    min-height: 52px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .mb-amount {
+    display: flex;
+    align-items: stretch;
+    width: 42%;
+    max-width: 180px;
+    border-radius: var(--r-field);
+    background: var(--field);
+    border: 2px solid var(--chip);
+    overflow: hidden;
+  }
+  .mb-amount input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: 0;
+    outline: none;
+    text-align: center;
+    font-weight: 700;
+    padding: 0 2px;
+  }
+  .mb-amount button {
+    width: 38px;
+    flex-shrink: 0;
+    font-weight: 700;
+    color: var(--fg-2);
+    background: var(--raise);
+  }
+  .mb-amount button:active {
+    background: var(--chip);
+  }
+  .mb-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mb-stack .hilo-opts .btn-ghost.tall {
+    padding: 6px 8px;
+  }
+  .mb-stack .hilo-opts > button:last-child {
+    min-height: 34px;
+  }
+  .m-betbar .btn-bet:active:not(:disabled),
+  .m-betbar .btn-ghost:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* 패널 안 중복 요소 숨김 (바로 옮겨감) */
+  .bet-panel .bp-amount,
+  .bet-panel .bp-primary,
+  .bp-extra .btn-bet,
+  .bp-extra .hilo-opts,
+  .bp-extra > .btn-ghost {
+    display: none;
+  }
+  .content.page-casino,
+  .content.page-binary {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+  .content.page-casino .toasts,
+  .content.page-binary .toasts {
+    bottom: calc(140px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* 무대 압축 */
+  .game-stage {
+    min-height: 0;
+  }
+  .stage {
+    padding: 46px 10px 12px;
+    gap: 12px;
+  }
+  .recent-strip {
+    top: 10px;
+  }
+  .dice-area {
+    padding: 22px 0 4px;
+  }
+  .limbo-num {
+    padding: 18px 0;
+    font-size: 64px;
+  }
+  .mines-grid {
+    width: min(100%, 360px);
+    margin: 0 auto;
+  }
+  .keno-grid {
+    gap: 5px;
+  }
+  .crash-canvas {
+    min-height: 0;
+    height: 46vh;
+    max-height: 340px;
+    flex: none;
+  }
+  .hilo-main {
+    gap: 8px;
+  }
+  .pcard {
+    width: 88px;
+    height: 126px;
+  }
+  .pc-rank {
+    font-size: 30px;
+  }
+  .pc-suit {
+    font-size: 34px;
+  }
+  .game-panel {
+    padding: 12px;
+  }
+  .game-panel:has(.bet-panel:empty) {
+    display: none;
+  }
+  .game-info {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1023px) {
+  .mb-stack .hilo-opts {
+    grid-template-columns: 1fr 1fr 52px;
+  }
+  .mb-stack .hilo-opts > button:last-child {
+    grid-column: auto;
+    font-size: 0;
+    padding: 0;
+  }
+  .mb-stack .hilo-opts > button:last-child svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+.bp-hint {
+  text-align: center;
+  font-size: 11px;
+  color: var(--dim);
+  margin-top: -4px;
 }

@@ -138,7 +138,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className="header">
           <div className="hd-left">
             {(mobile || collapsed) && (
-              <a href="#/" onClick={(e) => (e.preventDefault(), go('lobby'))} aria-label="Muffin">
+              <a href="#/" onClick={(e) => (e.preventDefault(), go('lobby'))} aria-label="MuffinX">
                 <Logo compact={mobile} />
               </a>
             )}
