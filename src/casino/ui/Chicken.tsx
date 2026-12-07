@@ -29,6 +29,11 @@ export function ChickenGame() {
   const [ended, setEnded] = useState<Ended | null>(null);
   const [pending, setPending] = useState(false);
   const [hopping, setHopping] = useState(false);
+  // 화면에 보이는 닭 위치 (0 = 출발 인도, n = n번째 차선). 엔진 상태와 따로 관리해 애니메이션이 튀지 않게
+  const [spot, setSpot] = useState(0);
+  const [hopKey, setHopKey] = useState(0);
+  const [x, setX] = useState<number | null>(null);
+  const track = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState(() => Number(localStorage.getItem('muffin-trade:chicken:t')) || 3);
   const road = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
@@ -40,24 +45,51 @@ export function ChickenGame() {
   const lv = active?.level ?? ended?.level ?? level;
   const cfg = CHICKEN[lv];
   const crossed = active?.crossed ?? ended?.crossed ?? 0;
+
+  // 새로고침 뒤 진행 중 게임 복원
+  useEffect(() => {
+    if (active && !hopping) setSpot(active.crossed);
+  }, [active, hopping]);
   const setLevel = (l: ChickenLevel) => {
     setLevelRaw(l);
     setEnded(null);
+    setSpot(0);
     localStorage.setItem('muffin-trade:chicken:lv', l);
   };
 
-  // 닭이 화면 안에 있도록 가로 스크롤
+  // 닭 좌표 측정 + 화면 안에 들어오도록 가로 스크롤
   useLayoutEffect(() => {
-    const el = road.current;
-    if (!el) return;
-    const lane = el.querySelector<HTMLElement>(`[data-lane="${crossed}"]`);
-    if (!lane) return;
-    const x = lane.offsetLeft - el.clientWidth / 2 + lane.offsetWidth / 2;
-    el.scrollTo({ left: Math.max(0, x), behavior: 'smooth' });
-  }, [crossed, active, ended]);
+    const measure = () => {
+      const el = track.current?.querySelector<HTMLElement>(`[data-lane="${spot}"]`);
+      if (el) setX(el.offsetLeft + el.offsetWidth / 2);
+    };
+    measure();
+    // 카메라: 닭 이동과 같은 시간·곡선으로 도로를 스크롤 (따로 움직이면 끊겨 보임)
+    const r = road.current;
+    const el = track.current?.querySelector<HTMLElement>(`[data-lane="${spot}"]`);
+    let raf = 0;
+    if (r && el) {
+      const to = Math.max(0, Math.min(r.scrollWidth - r.clientWidth, el.offsetLeft + el.offsetWidth / 2 - r.clientWidth * 0.35));
+      const from = r.scrollLeft;
+      const t0 = performance.now() - 8; // CSS 전환이 먼저 시작하므로 반 프레임 앞당김
+      const ease = (k: number) => 1 - (1 - k) ** 3;
+      const tick = (t: number) => {
+        const k = Math.min(1, (t - t0) / HOP);
+        r.scrollLeft = from + (to - from) * ease(k);
+        if (k < 1) raf = requestAnimationFrame(tick);
+      };
+      if (Math.abs(to - from) > 1) raf = requestAnimationFrame(tick);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', measure);
+    };
+  }, [spot, lv]);
 
   const start = async (amt: number) => {
     setEnded(null);
+    setSpot(0);
     setPending(true);
     const g = await startChicken({ amount: amt, level });
     setPending(false);
@@ -72,6 +104,8 @@ export function ChickenGame() {
     if (!r) return;
     const release = hold(r.rec?.payout ?? 0);
     setHopping(true);
+    setSpot(snap.crossed + 1);
+    setHopKey((k) => k + 1);
     await sleep(HOP);
     release();
     if (!alive.current) return r;
@@ -103,6 +137,7 @@ export function ChickenGame() {
 
   const curMult = chickenMultiplier(lv, crossed);
   const nextMult = chickenMultiplier(lv, crossed + 1);
+  const deadLane = ended?.dead ? ended.death : null;
   const canCash = !!active && active.crossed > 0 && !hopping;
   const targets = Array.from({ length: CHICKEN[level].lanes }, (_, i) => ({ value: i + 1, label: `${i + 1}칸 (${fmtX(chickenMultiplier(level, i + 1))})` }));
 
@@ -150,9 +185,6 @@ export function ChickenGame() {
     </div>
   ) : undefined;
 
-  // 닭 위치: 0 = 출발 인도, k = k번째 차선을 건넌 상태
-  const pos = hopping && active ? crossed + 1 : crossed;
-  const deadLane = ended?.dead ? ended.death : null;
 
   return (
     <GameLayout
@@ -167,37 +199,33 @@ export function ChickenGame() {
         <div className="stage chicken-stage">
           <RecentStrip game="chicken" />
           <div className="chicken-road" ref={road}>
-            <div className="cr-side start" data-lane={0}>
-              {pos === 0 && !deadLane && <ChickenArt />}
-            </div>
-            {Array.from({ length: cfg.lanes }, (_, i) => {
-              const n = i + 1; // 이 차선을 건너면 n칸
-              const passed = n <= crossed;
-              const here = pos === n;
-              const crash = deadLane === i;
-              const wouldDie = ended && !ended.dead && ended.death === i;
-              const ahead = !passed && !crash;
-              return (
-                <div key={i} data-lane={n} className={'cr-lane' + (passed ? ' passed' : '') + (crash ? ' crash' : '') + (wouldDie ? ' would' : '') + (active && n === crossed + 1 ? ' next' : '')}>
-                  {ahead && !ended && <Car lane={i} />}
-                  {(passed || here) && !crash && <div className="cr-barrier" />}
-                  <div className={'cr-mult' + (passed ? ' got' : '')}>{fmtX(chickenMultiplier(lv, n))}</div>
-                  {here && deadLane === null && <ChickenArt hop={hopping} />}
-                  {crash && (
-                    <>
-                      <Car lane={i} hit />
-                      <ChickenArt dead />
-                    </>
-                  )}
+            <div className="cr-track" ref={track}>
+              <div className="cr-side start" data-lane={0} />
+              {Array.from({ length: cfg.lanes }, (_, i) => {
+                const n = i + 1; // 이 차선을 건너면 n칸
+                const crash = deadLane === i;
+                const passed = n <= spot && !crash;
+                const wouldDie = ended && !ended.dead && ended.death === i;
+                return (
+                  <div key={i} data-lane={n} className={'cr-lane' + (passed ? ' passed' : '') + (crash ? ' crash' : '') + (wouldDie ? ' would' : '') + (active && n === spot + 1 && !hopping ? ' next' : '')}>
+                    {crash ? <Car lane={i} hit /> : <Car lane={i} stopped={passed || !!ended} />}
+                    <div className={'cr-barrier' + (passed ? ' down' : '')} />
+                    <div className={'cr-mult' + (passed ? ' got' : '')}>{fmtX(chickenMultiplier(lv, n))}</div>
+                  </div>
+                );
+              })}
+              <div className="cr-side finish" data-lane={cfg.lanes + 1}>
+                <span>FINISH</span>
+              </div>
+              {x !== null && (
+                <div className="cr-chicken" style={{ transform: `translateX(${x}px)` }}>
+                  <ChickenArt key={hopKey} hop={hopKey > 0 && hopping} dead={deadLane !== null} />
                 </div>
-              );
-            })}
-            <div className="cr-side finish" data-lane={cfg.lanes + 1}>
-              <span>FINISH</span>
+              )}
             </div>
           </div>
           {ended && (
-            <div className={'result-pop ' + (ended.payout > 0 ? 'win' : 'lose')} onClick={() => setEnded(null)}>
+            <div className={'result-pop ' + (ended.payout > 0 ? 'win' : 'lose')} onClick={() => (setEnded(null), setSpot(0))}>
               <b>{ended.payout > 0 ? ended.mult.toFixed(2) + '×' : '쾅!'}</b>
               <span>
                 {ended.payout > 0 ? '+' + fmtUsd(ended.payout) + ' USDT' : `${ended.crossed}칸 건넜어요`}
@@ -241,13 +269,13 @@ function ChickenArt({ hop, dead }: { hop?: boolean; dead?: boolean }) {
 
 const CAR_COLORS = ['#ff5c6c', '#5b8cff', '#ffcf3f', '#b04dff', '#16b5c9', '#ff9b4a'];
 
-function Car({ lane, hit }: { lane: number; hit?: boolean }) {
+function Car({ lane, hit, stopped }: { lane: number; hit?: boolean; stopped?: boolean }) {
   const c = CAR_COLORS[lane % CAR_COLORS.length];
   // 차선마다 속도·시작 시점이 다르게 (결정적으로)
   const dur = 1.6 + ((lane * 37) % 13) / 10;
   const delay = -(((lane * 53) % 17) / 10);
   return (
-    <div className={'cr-car' + (hit ? ' hit' : '')} style={hit ? undefined : { animationDuration: dur + 's', animationDelay: delay + 's' }}>
+    <div className={'cr-car' + (hit ? ' hit' : '') + (stopped ? ' stopped' : '')} style={hit ? undefined : { animationDuration: dur + 's', animationDelay: delay + 's' }}>
       <svg viewBox="0 0 30 50" width="30" height="50">
         <rect x="1" y="2" width="28" height="46" rx="8" fill="rgba(0,0,0,.3)" transform="translate(1 2)" />
         <rect x="1" y="2" width="28" height="46" rx="8" fill={c} />
