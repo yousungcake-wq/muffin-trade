@@ -10,7 +10,16 @@ import * as E from './engine';
 import { hiloCard } from './games';
 import { toast } from '../engine/store';
 
-export async function withFloats<R>(count: number, fn: (s: GameState, fs: number[], meta: E.Meta, now: number) => R): Promise<R | undefined> {
+// 연타(특히 플링코 동시 베팅) 때 같은 nonce 를 두고 경합하다 베팅이 조용히 빠지지 않도록 한 줄로 세운다
+let queue: Promise<unknown> = Promise.resolve();
+
+export function withFloats<R>(count: number, fn: (s: GameState, fs: number[], meta: E.Meta, now: number) => R): Promise<R | undefined> {
+  const run = queue.then(() => computeFloats(count, fn));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function computeFloats<R>(count: number, fn: (s: GameState, fs: number[], meta: E.Meta, now: number) => R): Promise<R | undefined> {
   await ensureFair();
   for (let attempt = 0; attempt < 3; attempt++) {
     const f = game.get().fair;

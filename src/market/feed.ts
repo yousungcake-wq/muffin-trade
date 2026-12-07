@@ -178,6 +178,8 @@ export function onKline(fn: (c: Candle, interval: string) => void) {
 let stopDetail: (() => void) | null = null;
 let detailKey = '';
 
+const IV_SEC: Record<string, number> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400, '1w': 604800 };
+
 export function watchSymbol(symbol: string, interval: string) {
   const key = symbol + '|' + interval;
   if (key === detailKey) return;
@@ -191,7 +193,42 @@ export function watchSymbol(symbol: string, interval: string) {
   }
   let trades: TradeTick[] = tape.get();
   let tradeTimer: ReturnType<typeof setTimeout> | undefined;
-  stopDetail = connect(
+  // 봉 스트림은 갱신이 드문드문이라, 체결마다 현재 봉의 종가·고가·저가를 직접 움직인다
+  const span = IV_SEC[interval];
+  let cur: Candle | null = null;
+  let candleTimer: ReturnType<typeof setTimeout> | undefined;
+  const moveCandle = (price: number, ms: number, qty: number) => {
+    if (!cur || !span) return;
+    const sec = Math.floor(ms / 1000);
+    if (sec >= cur.time + span && interval !== '1w') {
+      cur = { time: sec - (sec % span), open: price, high: price, low: price, close: price, volume: 0 };
+    }
+    if (sec < cur.time || sec >= cur.time + span) return;
+    cur.close = price;
+    if (price > cur.high) cur.high = price;
+    if (price < cur.low) cur.low = price;
+    cur.volume += qty;
+    if (!candleTimer) candleTimer = setTimeout(emitCandle, 80);
+  };
+  const emitCandle = () => {
+    candleTimer = undefined;
+    if (cur && detailKey === key) {
+      const c = cur;
+      klineListeners.forEach((f) => f({ ...c }, interval));
+    }
+  };
+  // Aster 는 체결·봉 스트림이 몇 초씩 비기도 해서, 최우선 호가 중간값(fast, 초당 수 회)으로도
+  // 현재가와 현재 봉을 움직인다. (바이너리와 같은 시세원)
+  let lastFast = 0;
+  const offFast = fast.subscribe(() => {
+    const q = fast.get()[symbol];
+    if (!q || q.t === lastFast) return;
+    lastFast = q.t;
+    const prev = lastTrade.get();
+    if (!prev || prev.symbol !== symbol || prev.price !== q.p) lastTrade.set({ symbol, price: q.p, up: prev?.symbol === symbol ? q.p >= prev.price : true });
+    moveCandle(q.p, q.t, 0);
+  });
+  const stopWs = connect(
     `${WS}/stream?streams=${sym}@depth20@100ms/${sym}@aggTrade/${sym}@kline_${interval}`,
     (msg) => {
       const d = msg.data;
@@ -207,6 +244,7 @@ export function watchSymbol(symbol: string, interval: string) {
         const prev = lastTrade.get();
         lastTrade.set({ symbol, price, up: prev ? price >= prev.price : true });
         trades = [{ id: d.a, price, qty: +d.q, time: d.T, buyerMaker: d.m }, ...trades].slice(0, 40);
+        moveCandle(price, d.T, +d.q);
         if (!tradeTimer)
           tradeTimer = setTimeout(() => {
             tradeTimer = undefined;
@@ -215,10 +253,24 @@ export function watchSymbol(symbol: string, interval: string) {
       } else if (d.e === 'kline') {
         const k = d.k;
         const c: Candle = { time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v };
+        if (cur && c.time < cur.time) return; // 체결로 이미 다음 봉을 열었으면 늦게 온 이전 봉은 무시
+        cur = { ...c };
         klineListeners.forEach((f) => f(c, interval));
       }
     },
   );
+  // 봉 스트림이 늦게 오면 cur 가 비어 있으므로 마지막 봉을 한 번 받아 둔다
+  fetchKlines(symbol, interval, 2)
+    .then((ks) => {
+      const k = ks[ks.length - 1];
+      if (detailKey === key && k && (!cur || cur.time < k.time)) cur = { ...k };
+    })
+    .catch(() => {});
+  stopDetail = () => {
+    stopWs();
+    offFast();
+    clearTimeout(candleTimer);
+  };
 }
 
 // ── 빠른 시세 (바이너리) ────────────────────────────────────────────

@@ -11,15 +11,19 @@ import { useEffect } from 'react';
 import { useGame, useMarket, useUi } from './ui';
 import { watchFast } from './market/feed';
 
-/** 바이너리 화면이거나 진행 중인 바이너리가 있으면 빠른 시세(최우선 호가) 구독 */
-function useFastFeed(page: string) {
+/**
+ * 빠른 시세(최우선 호가)는 어느 화면에 있든 계속 받는다.
+ * 선택 심볼 + 바이너리 상위 10개 + 진행 중 바이너리 심볼 → 다른 페이지에 다녀와도 틱 차트가 끊기지 않는다.
+ */
+function useFastFeed() {
   const symbol = useUi((u) => u.symbol);
   const ready = useMarket((m) => m.ready);
+  const top = useMarket((m) => m.list.slice(0, 10).slice().sort().join(','));
   const open = useGame((g) => g.binary.map((b) => b.symbol).sort().join(','));
   useEffect(() => {
     if (!ready) return;
-    watchFast([...(open ? open.split(',') : []), page === 'binary' ? symbol : '']);
-  }, [ready, open, page, symbol]);
+    watchFast([...(open ? open.split(',') : []), ...(top ? top.split(',') : []), symbol]);
+  }, [ready, open, top, symbol]);
 }
 
 function Skeleton() {
@@ -40,7 +44,7 @@ export function App() {
   const error = useMarket((m) => m.error);
   const ready = useMarket((m) => m.ready);
   const needsMarket = page === 'futures' || page === 'binary';
-  useFastFeed(page);
+  useFastFeed();
   return (
     <Shell>
       {error && needsMarket && <div className="banner">{error}</div>}

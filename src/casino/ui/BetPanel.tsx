@@ -192,7 +192,6 @@ function RuleField({
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** 수동 베팅 후 최소 잠금 시간 */
 const MIN_LOCK = 400;
-const CONCURRENT_GAP = 300;
 
 export function BetPanel({
   game,
@@ -292,15 +291,18 @@ export function BetPanel({
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const manualBet = async () => {
-    if (!onBet || pendingRef.current) return;
+    if (!onBet) return;
+    // 플링코처럼 공이 동시에 여러 개 떨어지는 게임은 잠그지 않는다 (베팅은 play.ts 큐에서 순서대로 처리)
+    if (concurrent) {
+      void onBet(amount);
+      return;
+    }
+    if (pendingRef.current) return;
     pendingRef.current = true;
     setPending(true);
     const t0 = Date.now();
     try {
-      if (concurrent) {
-        void onBet(amount);
-        await sleep(CONCURRENT_GAP);
-      } else await onBet(amount);
+      await onBet(amount);
     } finally {
       await sleep(Math.max(0, MIN_LOCK - (Date.now() - t0)));
       pendingRef.current = false;
