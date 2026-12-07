@@ -52,15 +52,6 @@ ui.subscribe(() => {
   localStorage.setItem('muffin-trade:ui', JSON.stringify({ symbol, interval }));
 });
 
-/** 모바일 '크립토' 탭이 마지막으로 연 화면 (선물 · 바이너리) */
-export function lastCrypto(): 'futures' | 'binary' {
-  return localStorage.getItem('muffin-trade:crypto') === 'binary' ? 'binary' : 'futures';
-}
-ui.subscribe(() => {
-  const p = ui.get().page;
-  if ((p === 'futures' || p === 'binary') && localStorage.getItem('muffin-trade:crypto') !== p) localStorage.setItem('muffin-trade:crypto', p);
-});
-
 window.addEventListener('hashchange', () => ui.set((u) => ({ ...u, ...parseHash(), drawer: false })));
 
 export function hrefOf(page: Page | 'casino', game?: CasinoGame | null) {

@@ -38,6 +38,12 @@
   color: var(--accent);
   font-size: 12px;
 }
+.farm-test {
+  margin-left: 8px;
+  padding: 1px 6px;
+  color: #000;
+  background: #ffd24a;
+}
 .farm-wallet {
   display: flex;
   align-items: center;
@@ -151,18 +157,9 @@
   background: #0b0d10;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--t) 50%, transparent);
 }
-.seed-item {
-  position: relative;
-  display: block;
-}
-.seed-item i {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 8px;
-  height: 8px;
-  background: #e9d9a6;
-  box-shadow: inset -2px -2px 0 #b59a5a;
+.ft svg.planted {
+  transform: scale(0.6);
+  transform-origin: 50% 90%;
 }
 
 .g-main {

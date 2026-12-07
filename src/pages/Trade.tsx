@@ -1,4 +1,3 @@
-import { CryptoSwitch } from '../components/Shell';
 import { useEffect } from 'react';
 import { Chart } from '../components/Chart';
 import { BookPanel, OrderBook } from '../components/OrderBook';
@@ -55,7 +54,6 @@ function MobileTrade() {
   const collapsed = useChartLayout((c) => c.collapsed);
   return (
     <div className="trade-mobile">
-      <CryptoSwitch />
       <SymbolBar />
       <div className="m-chart-wrap">
         <div className="m-chart-top panel" style={{ height: collapsed ? 34 : mh }}>

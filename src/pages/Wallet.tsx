@@ -103,7 +103,7 @@ export function WalletPage() {
           </div>
           <div className="rc-body">
             <b>출석 보상</b>
-            <span className="muted">매일 00:00 KST · {DAILY_REWARD.toLocaleString()} USDT + 농장 물뿌리개 3개</span>
+            <span className="muted">매일 00:00 KST · {DAILY_REWARD.toLocaleString()} USDT + 농장 물뿌리개 1개 · 2G</span>
           </div>
           <button className="btn-accent" disabled={!attend} onClick={() => act((st, t) => claimAttendance(st, t))}>
             {attend ? '받기' : fmtDuration(nextDayStart(now) - now)}
@@ -194,7 +194,7 @@ export function WalletPage() {
         <div className="rules-grid">
           <div>
             <h3>출석 보상</h3>
-            <p className="muted">매일 한국 시간 00:00에 초기화되며 {DAILY_REWARD.toLocaleString()} USDT와 농장 물뿌리개 3개를 받아요.</p>
+            <p className="muted">매일 한국 시간 00:00에 초기화되며 {DAILY_REWARD.toLocaleString()} USDT와 농장 물뿌리개 1개, 골드 2G를 받아요.</p>
             <h3>랜덤박스</h3>
             <p className="muted">
               선물 포지션·진행 중 게임·바이너리가 없고 잔고가 {BANKRUPT_THRESHOLD} USDT 이하일 때 열 수 있어요. 슬롯 {BOX_SLOTS}개, 빈 슬롯은 8시간마다 1개씩

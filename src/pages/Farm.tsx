@@ -7,6 +7,7 @@ import {
   COLS,
   CROP,
   GARDENS,
+  TEST_STAGE_MS,
   TOOLS,
   WEED_AFTER,
   bucketArea,
@@ -27,6 +28,7 @@ import {
   upgradeFert,
   useItem as applyItem,
   viewTile,
+  type Crop,
   type CropId,
   type FarmState,
   type ItemId,
@@ -36,10 +38,15 @@ import {
 import '../farm.css';
 
 function dur(ms: number): string {
-  const m = Math.max(1, Math.ceil(ms / 60000));
+  if (ms < 60_000) return `${Math.max(1, Math.ceil(ms / 1000))}초`;
+  const m = Math.ceil(ms / 60000);
   if (m < 60) return `${m}분`;
   const h = Math.floor(m / 60);
   return m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`;
+}
+/** 단계 시간. 테스트 모드면 '10초 (실제 2시간)' */
+function stageText(c: Crop): string {
+  return TEST_STAGE_MS != null ? `${dur(TEST_STAGE_MS)} (실제 ${c.hours}시간)` : `${c.hours}시간`;
 }
 const fmtU = (v: number) => (v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, '') || '0';
 
@@ -56,14 +63,14 @@ function describeTile(t: Tile, g: number, f: FarmState, now: number): string {
   const st = t.stage ?? 0;
   const head = `${c.name} ${Math.min(st, c.stages)}/${c.stages}단계`;
   if (isRipe(t)) return `${head} · 다 자랐어요! 눌러서 수확 (+${c.gold}G · +${fmtU(c.usdt * fertMult(f.gardens[g].fert))} USDT)`;
-  if (t.wetAt != null) return `${head} · ${dur(stageLeft(t, now))} 뒤 다음 단계`;
+  if (t.wetAt != null) return `${head} · ${dur(stageLeft(t, now))} 뒤 다음 단계` + (TEST_STAGE_MS != null ? ` (실제 단계 ${c.hours}시간)` : '');
   return `${head} · 물이 필요해요`;
 }
 
 function describeItem(item: ItemId, g: number, f: FarmState): string {
   if (item in TOOLS) return `${TOOLS[item as ToolId].name} · ${TOOLS[item as ToolId].desc}`;
   const c = CROP[item as CropId];
-  return `${c.name} 씨앗 · 물 ${c.stages}번 · 단계마다 ${c.hours}시간 · 수확하면 ${c.gold}G + ${fmtU(c.usdt * fertMult(f.gardens[g]?.fert ?? 0))} USDT`;
+  return `${c.name} 씨앗 · 물 ${c.stages}번 · 단계마다 ${stageText(c)} · 수확하면 ${c.gold}G + ${fmtU(c.usdt * fertMult(f.gardens[g]?.fert ?? 0))} USDT`;
 }
 
 type Sel = { g: number; slot: number } | null;
@@ -196,7 +203,10 @@ export function FarmPage() {
   return (
     <div className="farm-page">
       <div className="farm-top">
-        <p className="farm-tag">씨앗을 심고, 물을 주고, 잊어버렸다가 다시 와서 거두세요.</p>
+        <p className="farm-tag">
+          씨앗을 심고, 물을 주고, 잊어버렸다가 다시 와서 거두세요.
+          {TEST_STAGE_MS != null && <span className="farm-test"> 테스트 모드 · 모든 단계 {dur(TEST_STAGE_MS)}</span>}
+        </p>
         <div className="farm-wallet">
           <span className="fw-gold">
             <Sprite name="coin" size={24} />

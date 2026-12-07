@@ -22,8 +22,9 @@ export const STACK = 99;
 /** 빈 흙을 이만큼 놀리면 잡초가 난다 */
 export const WEED_AFTER = 48 * HOUR;
 export const START_GOLD = 20;
-/** 출석 보상으로 받는 물뿌리개 */
-export const ATTEND_CANS = 3;
+/** 출석 보상: 물뿌리개와 골드 */
+export const ATTEND_CANS = 1;
+export const ATTEND_GOLD = 2;
 
 export type CropId = 'radish' | 'carrot' | 'pumpkin' | 'frostbean' | 'snowleaf' | 'icemelon' | 'starfruit' | 'moonbloom' | 'comet';
 export type ToolId = 'can' | 'bucket' | 'hoe';
@@ -146,7 +147,12 @@ export function farmOf(s: GameState): FarmState {
 
 // ── 타일 상태 (읽기 전용 계산) ─────────────────────────────────
 
-const stageMs = (c: CropId) => CROP[c].hours * HOUR;
+/**
+ * 테스트용: 값이 있으면 모든 단계가 이 시간(ms)으로 자란다. 실제 운영 때는 null.
+ * (밸런스 수치와 화면의 '실제 시간' 표시는 CROP.hours 그대로)
+ */
+export const TEST_STAGE_MS: number | null = 10_000;
+export const stageMs = (c: CropId) => TEST_STAGE_MS ?? CROP[c].hours * HOUR;
 
 /** now 시점의 실제 상태 (저장값을 바꾸지 않음) */
 export function viewTile(t: Tile, now: number): Tile {
@@ -380,10 +386,11 @@ export function harvest(s: GameState, g: number, indices: number[], now: number)
   return r;
 }
 
-/** 출석 보상: 물뿌리개를 자리가 있는 첫 정원 가방에 넣는다. 넣은 개수 반환 */
-export function giftCans(s: GameState, now: number): number {
+/** 출석 보상: 골드 + 자리가 있는 첫 정원 가방에 물뿌리개. 넣은 물뿌리개 수 반환 */
+export function giftAttendance(s: GameState, now: number): number {
   const f = farmOf(s);
   settle(f, now);
+  f.gold += ATTEND_GOLD;
   for (const g of f.gardens) if (addItem(g.inv, 'can', ATTEND_CANS)) return ATTEND_CANS;
   return 0;
 }

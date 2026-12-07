@@ -3,7 +3,7 @@ import { act } from '../engine/store';
 import { canAttend, claimAttendance, isBankrupt } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
 import { fmtUsd } from '../lib/format';
-import { CASINO_GAMES, go, lastCrypto, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
+import { CASINO_GAMES, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
@@ -210,6 +210,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
 function BottomNav({ onMenu, badge }: { onMenu: () => void; badge: boolean }) {
   const page = useUi((u) => u.page);
+  const [crypto, setCrypto] = useState(false);
+  const pick = (p: Page) => {
+    setCrypto(false);
+    go(p);
+  };
   const item = (p: Page, label: string, Icon: (p: { size?: number }) => JSX.Element, on: boolean, dot = false) => (
     <button className={on ? 'on' : ''} onClick={() => go(p)}>
       <Icon size={20} />
@@ -218,31 +223,39 @@ function BottomNav({ onMenu, badge }: { onMenu: () => void; badge: boolean }) {
     </button>
   );
   return (
-    <nav className="bottom-nav">
+    <nav className={'bottom-nav' + (crypto ? ' picking' : '')}>
       <button onClick={onMenu}>
         <I.Menu size={20} />
         <span>메뉴</span>
       </button>
       {item('lobby', '카지노', I.Dice, page === 'lobby' || page === 'casino')}
-      {item(lastCrypto(), '크립토', I.Candles, page === 'futures' || page === 'binary')}
+      <button className={page === 'futures' || page === 'binary' || crypto ? 'on' : ''} onClick={() => setCrypto(!crypto)} aria-expanded={crypto}>
+        <I.Candles size={20} />
+        <span>크립토</span>
+      </button>
       {item('farm', '농장', I.Sprout, page === 'farm')}
       {item('wallet', '지갑', I.Wallet, page === 'wallet', badge)}
+      {crypto && (
+        <>
+          <div className="crypto-back" onClick={() => setCrypto(false)} />
+          <div className="crypto-pick">
+            <button className={page === 'futures' ? 'on' : ''} onClick={() => pick('futures')}>
+              <I.Candles size={22} />
+              <span>
+                <b>선물</b>
+                <small>레버리지 롱 · 숏</small>
+              </span>
+            </button>
+            <button className={page === 'binary' ? 'on' : ''} onClick={() => pick('binary')}>
+              <I.Binary size={22} />
+              <span>
+                <b>바이너리</b>
+                <small>정해진 시간 뒤 오를까 내릴까</small>
+              </span>
+            </button>
+          </div>
+        </>
+      )}
     </nav>
-  );
-}
-
-/** 모바일: 크립토 탭 안에서 선물 · 바이너리 전환 */
-export function CryptoSwitch() {
-  const page = useUi((u) => u.page);
-  if (!useIsMobile()) return null;
-  return (
-    <div className="seg crypto-switch">
-      <button className={page === 'futures' ? 'on' : ''} onClick={() => go('futures')}>
-        선물
-      </button>
-      <button className={page === 'binary' ? 'on' : ''} onClick={() => go('binary')}>
-        바이너리
-      </button>
-    </div>
   );
 }

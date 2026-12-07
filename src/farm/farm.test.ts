@@ -111,11 +111,12 @@ describe('farm', () => {
     expect(F.harvest(s, 1, [5], T0).usdt).toBeCloseTo(5.5 * 1.25);
   });
 
-  it('attendance gives 3 watering cans', () => {
+  it('attendance gives a watering can and gold', () => {
     const s = game();
     s.lastAttendDay = null;
     const before = s.farm!.gardens[0].inv[slotOf(s, 0, 'can')]!.n;
     G.claimAttendance(s, T0);
-    expect(s.farm!.gardens[0].inv[slotOf(s, 0, 'can')]!.n).toBe(before + F.ATTEND_CANS);
+    expect(s.farm!.gardens[0].inv[slotOf(s, 0, 'can')]!.n).toBe(before + 1);
+    expect(s.farm!.gold).toBe(F.START_GOLD + 2);
   });
 });
