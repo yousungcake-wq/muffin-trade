@@ -163,6 +163,19 @@ export const I = {
       <rect x="14.5" y="8" width="5" height="8" rx="1" />
     </svg>
   ),
+  Sprout: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M12 20v-8" />
+      <path d="M12 12c0-3.5-2.6-6-6.5-6 0 3.6 2.6 6 6.5 6z" />
+      <path d="M12 14c0-3.2 2.4-5.5 6.5-5.5 0 3.3-2.4 5.5-6.5 5.5z" />
+      <path d="M7 20h10" />
+    </svg>
+  ),
+  Droplet: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z" />
+    </svg>
+  ),
   Book: (p: P) => (
     <svg {...base(p)}>
       <path d="M5 4h14v16H5z" />

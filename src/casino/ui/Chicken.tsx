@@ -154,15 +154,26 @@ export function ChickenGame() {
     </div>
   );
 
+  const goBtn = (
+    <button className="btn-bet chicken-go" disabled={hopping} onClick={step}>
+      건너기
+      <small>다음 {fmtX(nextMult)}</small>
+    </button>
+  );
+  const cashBtn = active && (
+    <button className="btn-cash" disabled={!canCash} onClick={cashout}>
+      캐시아웃
+      <small>{canCash ? `${fmtUsd(active.amount * curMult)} USDT` : '한 칸 이상 건너세요'}</small>
+    </button>
+  );
+
   const action = active ? (
     <>
       <ProfitField amount={active.amount} multiplier={curMult} />
-      <button className="btn-ghost tall chicken-go" disabled={hopping} onClick={step}>
-        한 칸 건너기 <span className="muted">{fmtX(nextMult)}</span>
-      </button>
-      <button className="btn-bet" disabled={!canCash} onClick={cashout}>
-        {canCash ? `캐시아웃 ${fmtUsd(active.amount * curMult)}` : '한 칸 이상 건너세요'}
-      </button>
+      <div className="chicken-btns">
+        {goBtn}
+        {cashBtn}
+      </div>
     </>
   ) : (
     <button className="btn-bet" disabled={pending} onClick={() => start(amount)}>
@@ -171,20 +182,11 @@ export function ChickenGame() {
   );
 
   const bar = active ? (
-    <div className="mb-row">
-      <button className="btn-ghost mb-side chicken-go" disabled={hopping} onClick={step}>
-        건너기
-        <small>{fmtX(nextMult)}</small>
-      </button>
-      <div className="mb-main">
-        <button className="btn-bet" disabled={!canCash} onClick={cashout}>
-          {canCash ? `캐시아웃 ${fmtUsd(active.amount * curMult)}` : '건너기를 누르세요'}
-          <small>{fmtX(curMult)}</small>
-        </button>
-      </div>
+    <div className="chicken-btns row">
+      {goBtn}
+      {cashBtn}
     </div>
   ) : undefined;
-
 
   return (
     <GameLayout

@@ -6,6 +6,7 @@ import { LobbyPage } from './pages/Lobby';
 import { CasinoPage } from './pages/Casino';
 import { BinaryPage } from './pages/Binary';
 import { FairnessPage } from './pages/Fairness';
+import { FarmPage } from './pages/Farm';
 import { useEffect } from 'react';
 import { useGame, useMarket, useUi } from './ui';
 import { watchFast } from './market/feed';
@@ -47,6 +48,7 @@ export function App() {
       {page === 'casino' && <CasinoPage />}
       {page === 'futures' && (ready ? <TradePage /> : <Skeleton />)}
       {page === 'binary' && (ready ? <BinaryPage /> : <Skeleton />)}
+      {page === 'farm' && <FarmPage />}
       {page === 'wallet' && <WalletPage />}
       {page === 'fairness' && <FairnessPage />}
       <Toasts />

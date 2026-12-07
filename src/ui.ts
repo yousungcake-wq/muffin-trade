@@ -6,7 +6,7 @@ import { equityOf, inPlay, lockedInOrders, pnlOf } from './engine/game';
 import { getPrices } from './market/feed';
 import { DEFAULT_LEVERAGE } from './engine/config';
 
-export type Page = 'lobby' | 'casino' | 'futures' | 'binary' | 'wallet' | 'fairness';
+export type Page = 'lobby' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness';
 export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip';
 export const CASINO_GAMES: CasinoGame[] = ['dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno'];
 
@@ -34,7 +34,7 @@ function parseHash(): { page: Page; game: CasinoGame | null } {
   const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
   if (a === 'casino') return { page: b && (CASINO_GAMES as string[]).includes(b) ? 'casino' : 'lobby', game: (CASINO_GAMES as string[]).includes(b) ? (b as CasinoGame) : null };
   if (a === 'futures' || a === 'trade') return { page: 'futures', game: null };
-  if (a === 'binary' || a === 'wallet' || a === 'fairness') return { page: a, game: null };
+  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness') return { page: a, game: null };
   return { page: 'lobby', game: null };
 }
 
@@ -50,6 +50,15 @@ export const ui = createStore<UiState>({
 ui.subscribe(() => {
   const { symbol, interval } = ui.get();
   localStorage.setItem('muffin-trade:ui', JSON.stringify({ symbol, interval }));
+});
+
+/** 모바일 '크립토' 탭이 마지막으로 연 화면 (선물 · 바이너리) */
+export function lastCrypto(): 'futures' | 'binary' {
+  return localStorage.getItem('muffin-trade:crypto') === 'binary' ? 'binary' : 'futures';
+}
+ui.subscribe(() => {
+  const p = ui.get().page;
+  if ((p === 'futures' || p === 'binary') && localStorage.getItem('muffin-trade:crypto') !== p) localStorage.setItem('muffin-trade:crypto', p);
 });
 
 window.addEventListener('hashchange', () => ui.set((u) => ({ ...u, ...parseHash(), drawer: false })));

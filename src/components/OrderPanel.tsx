@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../lib/store';
 import { lastTrade } from '../market/feed';
 import { act } from '../engine/store';
-import { canAttend, claimAttendance, liqPrice, maxNotionalFor, placeOrder, setLeverage } from '../engine/game';
+import { canAttend, claimAttendance, liqPrice, maxMarginFor, maxNotionalFor, placeOrder, setLeverage } from '../engine/game';
 import { DAILY_REWARD, LEVERAGE_BRACKETS, MAX_LEVERAGE, MIN_NOTIONAL } from '../engine/config';
 import type { Side } from '../engine/types';
 import { fmtPrice, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
@@ -301,7 +301,7 @@ const LEV_MARKS = [1, 25, 50, 75, 100, 125];
 
 function LeverageModal({ symbol, current, onClose }: { symbol: string; current: number; onClose: () => void }) {
   const [v, setV] = useState(current);
-  const cap = maxNotionalFor(v);
+  const cap = maxMarginFor(v);
   const pct = ((v - 1) / (MAX_LEVERAGE - 1)) * 100;
   return (
     <Modal title="레버리지 조정" onClose={onClose}>
@@ -333,7 +333,7 @@ function LeverageModal({ symbol, current, onClose }: { symbol: string; current: 
         </div>
       </div>
       <div className="kv">
-        <span className="muted">현재 레버리지 최대 포지션</span>
+        <span className="muted">현재 레버리지 최대 증거금</span>
         <span>{cap === Infinity ? '제한 없음' : fmtUsd(cap, 0) + ' USDT'}</span>
       </div>
       <details className="fold">
@@ -342,7 +342,7 @@ function LeverageModal({ symbol, current, onClose }: { symbol: string; current: 
           <thead>
             <tr>
               <th>레버리지</th>
-              <th className="right">최대 포지션 (USDT)</th>
+              <th className="right">최대 증거금 (USDT)</th>
             </tr>
           </thead>
           <tbody>
@@ -353,7 +353,7 @@ function LeverageModal({ symbol, current, onClose }: { symbol: string; current: 
                   <td>
                     {lo} – {b.maxLev}x
                   </td>
-                  <td className="right">{b.maxNotional === Infinity ? '제한 없음' : b.maxNotional.toLocaleString()}</td>
+                  <td className="right">{b.maxMargin === Infinity ? '제한 없음' : b.maxMargin.toLocaleString()}</td>
                 </tr>
               );
             })}

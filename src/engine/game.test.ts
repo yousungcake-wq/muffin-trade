@@ -38,7 +38,7 @@ describe('trading', () => {
   it('enforces leverage brackets but not at 5x or below', () => {
     const s = rich(10_000_000);
     expect(() =>
-      G.placeOrder(s, { symbol: 'X', side: 'long', type: 'market', notional: 60_000, leverage: 125 }, 100, T0),
+      G.placeOrder(s, { symbol: 'X', side: 'long', type: 'market', notional: 700_000, leverage: 125 }, 100, T0),
     ).toThrow();
     G.placeOrder(s, { symbol: 'Y', side: 'long', type: 'market', notional: 50_000_000, leverage: 5 }, 100, T0);
     expect(s.positions.Y.qty).toBeCloseTo(500_000);
@@ -76,10 +76,10 @@ describe('rewards', () => {
   it('daily attendance once per KST day', () => {
     const s = G.newGame(T0, FAIR);
     G.claimAttendance(s, T0);
-    expect(s.balance).toBe(1000);
+    expect(s.balance).toBe(100);
     expect(() => G.claimAttendance(s, T0 + HOUR)).toThrow();
     G.claimAttendance(s, T0 + 13 * HOUR); // 다음날 01:00 KST
-    expect(s.balance).toBe(2000);
+    expect(s.balance).toBe(200);
   });
 
   it('boxes only when bankrupt and recharge every 8h up to 5', () => {
@@ -88,7 +88,7 @@ describe('rewards', () => {
     expect(() => G.openBox(s, T0, 0.1)).toThrow();
     s.balance = 5;
     const { amount } = G.openBox(s, T0, 0.1);
-    expect(amount).toBe(200);
+    expect(amount).toBe(20);
     expect(s.boxes).toBe(0);
     G.refillBoxes(s, T0 + 100 * HOUR);
     expect(s.boxes).toBe(5);

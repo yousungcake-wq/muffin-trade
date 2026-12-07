@@ -1,0 +1,516 @@
+/* ── 농장: 도트 정원 ─────────────────────────── */
+@font-face {
+  font-family: 'Galmuri11';
+  src: url('../node_modules/galmuri/dist/Galmuri11.woff2') format('woff2');
+  font-display: swap;
+}
+
+.farm-page {
+  --tile: 48px;
+  --gap: 6px;
+  --slot: 40px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-family: 'Galmuri11', var(--font);
+  font-size: 12px;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.farm-page svg {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.farm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.farm-tag {
+  color: var(--accent);
+  font-size: 12px;
+}
+.farm-wallet {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.fw-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffd24a;
+  font-size: 24px;
+  line-height: 1;
+}
+.fw-usdt {
+  position: relative;
+  padding-bottom: 7px;
+  color: var(--fg-2);
+}
+.fw-usdt i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+}
+.fw-usdt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  z-index: -1;
+}
+
+/* 정원 한 줄 */
+.garden {
+  --t: #a6e43c;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'inv name side' 'inv main side';
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  gap: 6px 20px;
+  padding: 10px 14px 14px 12px;
+  background: #1a1d24;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--t) 45%, transparent);
+}
+.garden.g0 {
+  background: #191e17;
+}
+.garden.g1 {
+  background: #161d27;
+}
+.garden.g2 {
+  background: #1b1726;
+}
+.garden.g2::before {
+  /* 별밤 정원: 반짝이는 별 */
+  content: '';
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  background-image: radial-gradient(1.5px 1.5px at 12% 22%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 37% 78%, #e9d8ff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 58% 14%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 81% 66%, #e9d8ff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 93% 28%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 24% 58%, #fff 99%, transparent);
+  animation: twinkle 3.2s steps(3) infinite;
+  opacity: 0.6;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* 가방 3×3 */
+.g-inv {
+  grid-area: inv;
+  display: grid;
+  grid-template-columns: repeat(3, var(--slot));
+  gap: 4px;
+}
+.g-slot {
+  position: relative;
+  width: var(--slot);
+  height: var(--slot);
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.38);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  touch-action: none;
+  cursor: grab;
+}
+.g-slot svg {
+  width: 32px;
+  height: 32px;
+}
+.g-slot:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.g-slot.on {
+  background: color-mix(in srgb, var(--t) 35%, transparent);
+}
+.g-slot.lift > * {
+  opacity: 0.3;
+}
+.g-slot b {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-weight: 400;
+  color: #fff;
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
+}
+.seed-item {
+  position: relative;
+  display: block;
+}
+.seed-item i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  background: #e9d9a6;
+  box-shadow: inset -2px -2px 0 #b59a5a;
+}
+
+.g-main {
+  grid-area: main;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+.g-name {
+  grid-area: name;
+  color: var(--t);
+  opacity: 0.85;
+}
+.g-name em {
+  font-style: normal;
+  color: var(--fg-2);
+}
+
+/* 밭 12×2 */
+.g-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, var(--tile));
+  grid-auto-rows: var(--tile);
+  gap: var(--gap);
+  touch-action: none;
+}
+.ft {
+  position: relative;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ft svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ft.k-wild {
+  outline: 2px dotted rgba(255, 255, 255, 0.13);
+  outline-offset: -4px;
+}
+.ft.k-soil {
+  background: #3d2b20;
+  box-shadow: inset 0 -4px 0 #2c1f17, inset 4px 0 0 rgba(255, 255, 255, 0.03);
+}
+.ft.k-soil.wet {
+  background: #251b19;
+  box-shadow: inset 0 -4px 0 #1a1311, inset 0 0 0 2px rgba(120, 200, 255, 0.16);
+}
+.ft.hov {
+  outline: 2px solid rgba(255, 255, 255, 0.35);
+  outline-offset: 0;
+}
+.ft.aim {
+  outline: 2px solid var(--t);
+  outline-offset: 0;
+}
+.ft.ripe svg {
+  animation: bob 1.4s steps(2) infinite;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.t-drop {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  animation: blink 1.6s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.t-float {
+  position: relative;
+  z-index: 5;
+  align-self: start;
+  justify-self: center;
+  white-space: nowrap;
+  color: #ffd24a;
+  pointer-events: none;
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
+  animation: floatup 1.4s steps(10) forwards;
+}
+@keyframes floatup {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-36px);
+    opacity: 0;
+  }
+}
+
+/* 상점 */
+.g-shop {
+  display: grid;
+  grid-template-rows: repeat(2, var(--tile));
+  grid-auto-flow: column;
+  gap: var(--gap) 18px;
+  align-items: center;
+  min-height: calc(var(--tile) * 2 + var(--gap));
+}
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #fff;
+}
+.si-price {
+  display: inline-flex;
+  align-items: center;
+  min-width: 52px;
+  justify-content: flex-end;
+  color: #ffd24a;
+}
+.si-price svg {
+  margin-right: -4px;
+}
+.si-icon {
+  display: grid;
+  place-items: center;
+  width: var(--slot);
+  height: var(--slot);
+  background: rgba(0, 0, 0, 0.38);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+.si-icon svg {
+  width: 32px;
+  height: 32px;
+}
+.shop-item:hover .si-icon {
+  background: color-mix(in srgb, var(--t) 30%, transparent);
+}
+.shop-item.poor .si-price {
+  color: #c45a5a;
+}
+.shop-side {
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.qty {
+  padding: 3px 8px;
+  color: var(--muted);
+  background: rgba(0, 0, 0, 0.3);
+}
+.qty.on {
+  color: #000;
+  background: var(--t);
+}
+.qty.danger {
+  color: #ff7b7b;
+}
+
+/* 비옥도 */
+.g-fert {
+  min-height: calc(var(--tile) * 2 + var(--gap));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--fg-2);
+}
+.fert-bar {
+  display: flex;
+  gap: 6px;
+}
+.fert-bar i {
+  width: 36px;
+  height: 12px;
+  background: rgba(0, 0, 0, 0.4);
+}
+.fert-bar i.on {
+  background: var(--t);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+.fert-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  color: #000;
+  background: var(--t);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+.fert-buy span {
+  display: inline-flex;
+  align-items: center;
+}
+.fert-buy.poor {
+  opacity: 0.5;
+}
+
+/* 오른쪽 버튼 (상점 · 비옥도) */
+.g-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 12px;
+}
+.g-btn {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  opacity: 0.9;
+}
+.g-btn svg {
+  width: 36px;
+  height: 36px;
+}
+.g-btn:hover,
+.g-btn.on {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+.g-btn.on {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--t) 60%, transparent));
+}
+
+/* 잠긴 정원 */
+.garden.locked {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  min-height: 72px;
+  color: var(--t);
+  background: #15171c;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--t) 22%, transparent);
+  font-size: 12px;
+  cursor: pointer;
+}
+.garden.locked:hover {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--t) 50%, transparent);
+}
+.garden.locked span {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.garden.locked em {
+  display: inline-flex;
+  align-items: center;
+  font-style: normal;
+  color: #ffd24a;
+}
+
+.farm-info {
+  min-height: 18px;
+  color: var(--fg-2);
+}
+.farm-stats {
+  display: flex;
+  gap: 18px;
+  color: var(--dim);
+}
+.farm-ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  transform: translate(-50%, -60%);
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.4));
+}
+
+/* 화면이 좁으면 밭 칸을 줄인다 */
+@media (max-width: 1280px) {
+  .farm-page {
+    --tile: 42px;
+  }
+}
+@media (max-width: 1023px) {
+  .farm-page {
+    --gap: 3px;
+    --slot: 36px;
+    --tile: calc((100vw - 24px - 24px - 11 * var(--gap)) / 12);
+    padding: 16px 12px 90px;
+    gap: 14px;
+  }
+  .farm-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .garden {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'name side' 'inv inv' 'main main';
+    grid-template-rows: auto;
+    gap: 8px;
+    padding: 10px 12px 12px;
+  }
+  .g-inv {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+  .g-slot {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .g-slot svg {
+    width: 80%;
+    height: 80%;
+  }
+  .g-side {
+    flex-direction: row;
+    align-self: center;
+  }
+  .g-btn,
+  .g-btn svg {
+    width: 32px;
+    height: 32px;
+  }
+  .g-shop {
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, auto);
+    gap: 8px 10px;
+  }
+  .shop-side {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    flex-direction: row;
+  }
+  .t-drop {
+    width: 16px;
+    height: 16px;
+    top: -4px;
+    right: -4px;
+  }
+  .farm-stats {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+}
+

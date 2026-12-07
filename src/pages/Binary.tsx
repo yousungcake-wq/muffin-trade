@@ -1,3 +1,4 @@
+import { CryptoSwitch } from '../components/Shell';
 import { useEffect, useMemo, useState } from 'react';
 import { BinaryChart } from '../components/BinaryChart';
 import { ChartResizer } from '../components/ChartResizer';
@@ -85,6 +86,7 @@ export function BinaryPage() {
 
   return (
     <div className="page-wide binary">
+      <CryptoSwitch />
       <div className="sym-chips">
         {top.map((s) => (
           <button key={s} className={'sym-chip' + (s === symbol ? ' on' : '')} onClick={() => selectSymbol(s)}>

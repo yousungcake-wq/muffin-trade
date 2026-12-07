@@ -1790,12 +1790,50 @@ select {
     transform: translate(-50%, 92px);
   }
 }
-.chicken-go {
+.chicken-btns {
+  display: grid;
+  gap: 8px;
+}
+.chicken-btns.row {
+  grid-template-columns: 1fr 1fr;
+}
+.chicken-btns .btn-bet,
+.btn-cash {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  font-weight: 700;
+  gap: 1px;
+  font-weight: 800;
+}
+.chicken-btns:not(.row) .chicken-go {
+  height: 72px;
+  font-size: 18px;
+}
+.chicken-btns small,
+.btn-cash small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.btn-cash {
+  height: 52px;
+  border-radius: var(--r-field);
+  background: var(--raise);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 2px var(--up);
+  transition: filter 0.12s, transform 0.06s;
+}
+.btn-cash:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+.btn-cash:disabled {
+  box-shadow: inset 0 0 0 2px var(--chip);
+  color: var(--muted);
+}
+.chicken-btns.row .btn-bet,
+.chicken-btns.row .btn-cash {
+  height: 58px;
 }
 
 /* ── Moles ─────────────────────────── */
@@ -1896,16 +1934,8 @@ select {
     transform: scale(0.82);
     height: 150px;
   }
-  .mb-side.chicken-go {
-    width: auto;
-    padding: 0 12px;
-    flex-direction: column;
-    gap: 0;
-    font-size: 13px;
-  }
-  .mb-side.chicken-go small {
-    font-size: 11px;
-    color: var(--muted);
+  .bp-extra .chicken-btns {
+    display: none;
   }
 }
 /* 치킨: 결과 창이 닭을 가리지 않게 아래쪽으로 */

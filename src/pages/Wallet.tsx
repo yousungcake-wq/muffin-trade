@@ -15,6 +15,7 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
   attendance: '출석 보상',
   box: '랜덤박스',
   migration: '개편 정산',
+  farm: '농장',
 };
 
 const ACTION: Record<string, string> = { open: '진입', add: '추가 진입', close: '종료', liquidation: '강제 청산', tp: '익절', sl: '손절' };

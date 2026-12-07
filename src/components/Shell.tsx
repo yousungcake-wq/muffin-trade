@@ -3,7 +3,7 @@ import { act } from '../engine/store';
 import { canAttend, claimAttendance, isBankrupt } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
 import { fmtUsd } from '../lib/format';
-import { CASINO_GAMES, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
+import { CASINO_GAMES, go, lastCrypto, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
@@ -40,24 +40,50 @@ function NavLink({ page, game, icon: Icon, label, badge }: { page: Page; game?: 
   );
 }
 
+type Fold = Partial<Record<'casino' | 'crypto', boolean>>;
+function useFold() {
+  const [f, setF] = useState<Fold>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('muffin-trade:nav') || '{}') as Fold;
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => localStorage.setItem('muffin-trade:nav', JSON.stringify(f)), [f]);
+  return [f, (k: keyof Fold) => setF((x) => ({ ...x, [k]: !x[k] }))] as const;
+}
+
+function Group({ title, folded, onToggle, active, children }: { title: string; folded: boolean; onToggle: () => void; active: boolean; children: ReactNode }) {
+  return (
+    <div className={'sb-group' + (folded ? ' folded' : '')}>
+      <button className={'sb-title sb-fold' + (folded && active ? ' on' : '')} onClick={onToggle} aria-expanded={!folded}>
+        <span>{title}</span>
+        <I.Chevron size={14} />
+      </button>
+      <div className="sb-items">{children}</div>
+    </div>
+  );
+}
+
 function SideNav() {
   const b = useBadges();
+  const [fold, toggle] = useFold();
+  const page = useUi((u) => u.page);
   return (
     <nav className="sb-nav">
       <div className="sb-group">
         <NavLink page="lobby" icon={I.Home} label="로비" />
+        <NavLink page="farm" icon={I.Sprout} label="농장" />
       </div>
-      <div className="sb-group">
-        <div className="sb-title">카지노</div>
+      <Group title="카지노" folded={!!fold.casino} onToggle={() => toggle('casino')} active={page === 'casino'}>
         {CASINO_GAMES.map((g) => (
           <NavLink key={g} page="casino" game={g} icon={GAME_META[g].icon} label={GAME_META[g].name} />
         ))}
-      </div>
-      <div className="sb-group">
-        <div className="sb-title">크립토</div>
+      </Group>
+      <Group title="크립토" folded={!!fold.crypto} onToggle={() => toggle('crypto')} active={page === 'futures' || page === 'binary'}>
         <NavLink page="futures" icon={I.Candles} label="선물" />
         <NavLink page="binary" icon={I.Binary} label="바이너리" />
-      </div>
+      </Group>
       <div className="sb-group">
         <NavLink page="wallet" icon={I.Wallet} label="지갑 · 보상" badge={b.any} />
         <NavLink page="fairness" icon={I.Shield} label="공정성 검증" />
@@ -198,9 +224,25 @@ function BottomNav({ onMenu, badge }: { onMenu: () => void; badge: boolean }) {
         <span>메뉴</span>
       </button>
       {item('lobby', '카지노', I.Dice, page === 'lobby' || page === 'casino')}
-      {item('futures', '선물', I.Candles, page === 'futures')}
-      {item('binary', '바이너리', I.Binary, page === 'binary')}
+      {item(lastCrypto(), '크립토', I.Candles, page === 'futures' || page === 'binary')}
+      {item('farm', '농장', I.Sprout, page === 'farm')}
       {item('wallet', '지갑', I.Wallet, page === 'wallet', badge)}
     </nav>
+  );
+}
+
+/** 모바일: 크립토 탭 안에서 선물 · 바이너리 전환 */
+export function CryptoSwitch() {
+  const page = useUi((u) => u.page);
+  if (!useIsMobile()) return null;
+  return (
+    <div className="seg crypto-switch">
+      <button className={page === 'futures' ? 'on' : ''} onClick={() => go('futures')}>
+        선물
+      </button>
+      <button className={page === 'binary' ? 'on' : ''} onClick={() => go('binary')}>
+        바이너리
+      </button>
+    </div>
   );
 }

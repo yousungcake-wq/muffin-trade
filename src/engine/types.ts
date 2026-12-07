@@ -43,7 +43,7 @@ export interface TradeRecord {
   leverage: number;
 }
 
-export type LedgerKind = 'attendance' | 'box' | 'migration';
+export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm';
 
 export interface LedgerEntry {
   id: string;
@@ -187,6 +187,8 @@ export interface GameState {
   fair: FairState;
   active: ActiveGames;
   binary: BinaryPosition[];
+  /** 농장 (처음 들어가면 생성) */
+  farm?: import('../farm/farm').FarmState;
   /** 마지막으로 가격 체크(틱)를 수행한 시각 */
   lastSeen: number;
   stats: {

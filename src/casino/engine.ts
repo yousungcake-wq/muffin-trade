@@ -2,7 +2,7 @@
  * 카지노 · 바이너리 상태 전이 (순수 함수). float 은 호출자가 공정성 시드로 미리 계산해 넘긴다.
  * 모든 함수는 GameState 복제본(draft)을 변경하며 규칙 위반 시 GameError 를 던진다.
  */
-import { BINARY_MIN, BINARY_PAYOUT, MAX_BET } from '../engine/config';
+import { BINARY_MIN, BINARY_PAYOUT, MAX_BET, MIN_BET } from '../engine/config';
 import { GameError, debit, settleBet } from '../engine/game';
 import type { BetRecord, BinaryPosition, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
 import { uid } from '../lib/rng';
@@ -16,8 +16,9 @@ export interface Meta {
 
 const fmtM = (m: number) => m.toFixed(2) + 'x';
 
-function checkAmount(amount: number, min = 0) {
-  if (!isFinite(amount) || amount < min) throw new GameError(min > 0 ? `최소 베팅은 ${min} USDT 예요.` : '베팅 금액을 확인해 주세요.');
+function checkAmount(amount: number, min = MIN_BET) {
+  if (!isFinite(amount)) throw new GameError('베팅 금액을 확인해 주세요.');
+  if (amount < min - 1e-9) throw new GameError(`최소 베팅은 ${min} USDT 예요.`);
   if (amount > MAX_BET) throw new GameError(`최대 베팅은 ${MAX_BET.toLocaleString()} USDT 예요.`);
 }
 

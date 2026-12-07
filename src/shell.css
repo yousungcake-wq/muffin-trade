@@ -67,6 +67,40 @@ body {
 .collapsed .sb-label {
   display: none;
 }
+.sb-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sb-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border-radius: 6px;
+  text-align: left;
+  transition: color 0.12s, background 0.12s;
+}
+.sb-fold:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.sb-fold svg {
+  transition: transform 0.15s;
+}
+.sb-fold.on {
+  color: var(--accent);
+}
+.sb-group.folded .sb-fold svg {
+  transform: rotate(-90deg);
+}
+.sb-group.folded .sb-items {
+  display: none;
+}
+/* 아이콘만 보이는 접힌 사이드바에서는 그룹을 항상 펼친다 */
+.collapsed .sb-group.folded .sb-items {
+  display: flex;
+}
 .sb-link {
   position: relative;
   display: flex;
@@ -750,4 +784,13 @@ a.promo:hover .promo-art {
     scroll-snap-align: start;
     min-height: 150px;
   }
+}
+
+.crypto-switch {
+  margin-bottom: 8px;
+}
+.crypto-switch button {
+  height: 34px;
+  font-weight: 600;
+  border-radius: 6px;
 }

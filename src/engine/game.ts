@@ -48,15 +48,21 @@ export function newGame(now: number, fair: GameState['fair']): GameState {
 
 // ── 계산 헬퍼 ──────────────────────────────────────────────────
 
-export function maxNotionalFor(leverage: number): number {
-  for (const b of LEVERAGE_BRACKETS) if (leverage <= b.maxLev) return b.maxNotional;
+/** 해당 레버리지에서 쓸 수 있는 최대 증거금 */
+export function maxMarginFor(leverage: number): number {
+  for (const b of LEVERAGE_BRACKETS) if (leverage <= b.maxLev) return b.maxMargin;
   return 0;
+}
+
+/** 해당 레버리지에서 잡을 수 있는 최대 명목가 (= 최대 증거금 × 레버리지) */
+export function maxNotionalFor(leverage: number): number {
+  return maxMarginFor(leverage) * leverage;
 }
 
 /** 해당 명목가에서 허용되는 최대 레버리지 */
 export function maxLeverageFor(notional: number): number {
   let best = 1;
-  for (const b of LEVERAGE_BRACKETS) if (notional <= b.maxNotional) best = Math.max(best, b.maxLev);
+  for (const b of LEVERAGE_BRACKETS) if (notional <= b.maxMargin * b.maxLev) best = Math.max(best, b.maxLev);
   return Math.min(best, MAX_LEVERAGE);
 }
 
@@ -190,7 +196,7 @@ function validateFill(s: GameState, a: FillArgs): number {
   const totalNotional = notional + (p && p.side === a.side ? p.qty * p.entry : 0);
   const cap = maxNotionalFor(lev);
   if (totalNotional > cap + EPS)
-    throw new GameError(`${lev}배에서는 최대 ${cap.toLocaleString()} USDT 포지션까지 가능해요. 레버리지를 낮춰 주세요.`);
+    throw new GameError(`${lev}배에서는 증거금 ${maxMarginFor(lev).toLocaleString()} USDT까지 쓸 수 있어요. 레버리지를 낮춰 주세요.`);
   const margin = notional / lev;
   const available = s.balance + (a.prepaid ?? 0);
   // 반대 포지션을 닫으며 돌려받는 증거금도 사용 가능하게 고려
@@ -297,7 +303,7 @@ export function placeOrder(s: GameState, input: OrderInput, last: number, now: n
       s.orders.filter((o) => o.symbol === symbol && o.side === side && !o.reduceOnly).reduce((a, o) => a + o.qty * o.price, 0);
     const cap = maxNotionalFor(lev);
     if (sameNotional + input.notional > cap + EPS)
-      throw new GameError(`${lev}배에서는 최대 ${cap.toLocaleString()} USDT 포지션까지 가능해요.`);
+      throw new GameError(`${lev}배에서는 증거금 ${maxMarginFor(lev).toLocaleString()} USDT까지 쓸 수 있어요.`);
     margin = input.notional / lev;
     if (margin > s.balance + EPS) throw new GameError('잔고가 부족해요.');
     s.balance -= margin;
