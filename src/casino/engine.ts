@@ -202,11 +202,6 @@ export function startCrash(s: GameState, inp: { amount: number; autoCashout?: nu
   return s.active.crash;
 }
 
-export function crashNow(s: GameState, now: number) {
-  const g = s.active.crash;
-  return g ? R.crashMultiplierAt(now - g.startAt) : 1;
-}
-
 /** 시간 경과 처리: 자동 캐시아웃 또는 폭발 */
 export function resolveCrash(s: GameState, now: number): BetRecord | undefined {
   const g = s.active.crash;

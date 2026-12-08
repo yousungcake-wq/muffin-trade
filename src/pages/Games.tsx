@@ -23,7 +23,7 @@ export function PageHead({ title, sub, back = true }: { title: string; sub?: str
 export function GamesPage() {
   return (
     <div className="page-wide lobby">
-      <PageHead title="카지노" sub={`MuffinX Originals ${CASINO_GAMES.length}종 · RTP 97–99%`} />
+      <PageHead title="카지노" sub={`MuffinX Originals ${CASINO_GAMES.length}종 · RTP 98–99%`} />
       <div className="games-grid">
         {CASINO_GAMES.map((g) => (
           <a key={g} className="game-tile" href={hrefOf('casino', g)} onClick={(e) => (e.preventDefault(), go('casino', g))}>

@@ -147,7 +147,7 @@ export function setLeverage(s: GameState, symbol: string, lev: number) {
 
 // ── 체결 ──────────────────────────────────────────────────────
 
-/** 포지션 일부/전체 청산. 실현손익을 잔고에 반영하고, 수익이면 부채 상환분을 뗍니다. */
+/** 포지션 일부/전체 청산. 실현손익을 잔고에 반영합니다. */
 function realize(s: GameState, now: number, symbol: string, qty: number, price: number, action: TradeAction): number {
   const p = s.positions[symbol];
   if (!p) return 0;
@@ -442,7 +442,7 @@ export function processPrices(s: GameState, prices: PriceMap, now: number): Game
   return events;
 }
 
-// ── 시간 기반 처리 (상자 충전, 대출 만기) ─────────────────────────────
+// ── 시간 기반 처리 (상자 충전) ─────────────────────────────
 
 export function refillBoxes(s: GameState, now: number) {
   while (s.nextBoxAt !== null && now >= s.nextBoxAt && s.boxes < BOX_SLOTS) {
@@ -456,7 +456,7 @@ export function processTime(s: GameState, now: number) {
   refillBoxes(s, now);
 }
 
-// ── 출석 / 부채 / 랜덤박스 ─────────────────────────────────────────
+// ── 출석 / 랜덤박스 ─────────────────────────────────────────
 
 /** 출석은 매일 22:00 KST 에 새로 받을 수 있다 (22시부터를 다음 날로 본다) */
 export const ATTEND_HOUR = 22;

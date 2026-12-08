@@ -279,5 +279,3 @@ export function call<R = unknown>(op: string, args?: unknown, local?: Local): Pr
   });
 }
 
-/** 테스트·디버그용 */
-export const _debug = { get server() { return server; }, pending };

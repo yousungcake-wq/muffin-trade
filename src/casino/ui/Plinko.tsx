@@ -171,7 +171,7 @@ export function PlinkoGame() {
           </div>
         </div>
       }
-      info={<p className="muted">공은 각 줄에서 왼쪽·오른쪽으로 반반 확률로 튀어요. 가장자리일수록 드물고 배당이 커요. 배당표는 RTP 99%가 되도록 계산됩니다.</p>}
+      info={<p className="muted">공은 각 줄에서 왼쪽·오른쪽으로 반반 확률로 튀어요. 가장자리일수록 드물고 배당이 커요. 배당표는 RTP 98–99%가 되도록 계산됩니다.</p>}
     />
   );
 }

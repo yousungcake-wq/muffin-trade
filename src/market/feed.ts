@@ -40,14 +40,6 @@ export function getPrices(): PriceMap {
   return out;
 }
 
-type Listener = () => void;
-const priceListeners = new Set<Listener>();
-/** 전체 가격 갱신(약 1초 주기) 후 호출 */
-export function onPrices(fn: Listener) {
-  priceListeners.add(fn);
-  return () => priceListeners.delete(fn);
-}
-
 function connect(url: string, onMsg: (d: any) => void, onState?: (open: boolean) => void) {
   let ws: WebSocket | null = null;
   let closed = false;
@@ -96,7 +88,6 @@ export async function startMarket() {
     for (const t of tickers) if (symbols[t.symbol]) tmap[t.symbol] = t;
     const list = Object.keys(symbols).sort((a, b) => (tmap[b]?.quoteVolume ?? 0) - (tmap[a]?.quoteVolume ?? 0));
     market.set((m) => ({ ...m, ready: true, symbols, tickers: tmap, marks, premium, list, rev: m.rev + 1 }));
-    priceListeners.forEach((f) => f());
   } catch (e) {
     market.set((m) => ({ ...m, error: '시세 서버에 연결할 수 없습니다. 잠시 후 새로고침하세요.' }));
     started = false;
@@ -124,7 +115,6 @@ export async function startMarket() {
       latency,
       rev: m.rev + 1,
     }));
-    priceListeners.forEach((f) => f());
   };
   const schedule = () => {
     if (!flushTimer) flushTimer = setTimeout(flush, 150);
@@ -316,16 +306,6 @@ function pushTick(symbol: string, t: number, p: number) {
 export function getFast(symbol: string, now = Date.now()): number | undefined {
   const q = fast.get()[symbol];
   return q && now - q.t < 5000 ? q.p : undefined;
-}
-
-/** t 시각 직전 시세 (maxAge 이내에 기록이 있을 때만) */
-export function priceAtFromTicks(symbol: string, t: number, maxAge = 3000): number | undefined {
-  const buf = buffers.get(symbol);
-  if (!buf) return undefined;
-  for (let i = buf.length - 1; i >= 0; i--) {
-    if (buf[i].t <= t) return t - buf[i].t <= maxAge ? buf[i].p : undefined;
-  }
-  return undefined;
 }
 
 const seeded = new Set<string>();

@@ -126,7 +126,7 @@ export function LobbyPage() {
     <div className="page-wide lobby">
       <Promos />
       <section>
-        <SecHead icon={<I.Dice size={18} />} title="카지노" sub="RTP 97–99% · 공정성 검증" more="games" />
+        <SecHead icon={<I.Dice size={18} />} title="카지노" sub="RTP 98–99% · 공정성 검증" more="games" />
         <div className="thumb-row">
           {CASINO_GAMES.slice(0, 7).map((g) => (
             <a key={g} className="thumb" href={hrefOf('casino', g)} onClick={(e) => (e.preventDefault(), go('casino', g))}>

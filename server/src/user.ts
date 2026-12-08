@@ -355,7 +355,7 @@ export class UserDO extends DurableObject<Env> {
     } catch {
       /* 이미 닫힘 */
     }
-    // 화면이 닫히면 모아 둔 것을 바로 저장하고, 접속 없음 기준으로 알람을 다시 잡는다
+    // 화면이 닫히면 모아 둔 것을 바로 저장하고, 타이머를 정리한다
     await this.run(async () => {
       if (!this.state) return;
       await this.flush();
