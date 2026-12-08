@@ -8,6 +8,7 @@ import { hold } from '../reveal';
 import { act, game } from '../../engine/store';
 import { useGame } from '../../ui';
 import { fmtUsd } from '../../lib/format';
+import { sfx } from '../../fx/sound';
 
 const HOP = 260;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -102,11 +103,12 @@ export function ChickenGame() {
     const snap = { ...g };
     const r = act((s, now) => stepChicken(s, now));
     if (!r) return;
-    const release = hold(r.rec?.payout ?? 0);
+    const release = hold(r.rec?.payout ?? 0, undefined, r.rec);
     setHopping(true);
     setSpot(snap.crossed + 1);
     setHopKey((k) => k + 1);
     await sleep(HOP);
+    if (!r.dead) sfx.step(snap.crossed + 1);
     release();
     if (!alive.current) return r;
     setHopping(false);

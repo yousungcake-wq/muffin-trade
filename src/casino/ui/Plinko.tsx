@@ -3,6 +3,7 @@ import { BetPanel, SelectField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
 import { playPlinko } from '../play';
 import { hold } from '../reveal';
+import { sfx } from '../../fx/sound';
 import { PLINKO_ROWS, plinkoTable, type PlinkoRisk } from '../games';
 
 interface Ball {
@@ -11,6 +12,7 @@ interface Ball {
   bucket: number;
   done: () => void;
   landed?: boolean;
+  seg?: number;
 }
 
 const ROW_MS = 115;
@@ -99,6 +101,12 @@ export function PlinkoGame() {
             b.done();
           }
         } else {
+          // 핀에 닿을 때마다 음 하나: 오른쪽으로 갈수록 높게 → 떨어지는 동안 멜로디
+          if (seg > 0 && b.seg !== seg) {
+            b.seg = seg;
+            const rights = b.path.slice(0, seg).reduce((a, d) => a + d, 0);
+            sfx.ping(rights - Math.floor(seg / 2) + 5, 0.07);
+          }
           const x0 = xAt(seg);
           const x1 = xAt(seg + 1);
           const y0 = top + (seg - 1) * dy;
@@ -119,7 +127,7 @@ export function PlinkoGame() {
   const onBet = async (amt: number) => {
     const r = await playPlinko({ amount: amt, rows, risk });
     if (!r) return undefined;
-    const release = hold(r.rec.payout, (rows + 4) * ROW_MS + 2000);
+    const release = hold(r.rec.payout, (rows + 4) * ROW_MS + 2000, r.rec);
     setInFlight((n) => n + 1);
     balls.current.push({
       path: r.path,

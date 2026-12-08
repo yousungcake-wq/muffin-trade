@@ -7,6 +7,9 @@ import { CASINO_GAMES, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type
 import { GAME_META } from '../casino/meta';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
+import { FxSettingsMenu, useRollingNumber } from '../fx/FxLayer';
+import { fxSettings } from '../fx/settings';
+import { useStore } from '../lib/store';
 
 export function useBadges() {
   const now = useNow(5000);
@@ -96,14 +99,34 @@ function SideNav() {
   );
 }
 
+function FxButton() {
+  const [open, setOpen] = useState(false);
+  const sound = useStore(fxSettings, (s) => s.sound);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [open]);
+  return (
+    <div className="fx-btn-wrap">
+      <button className="icon-btn" onPointerDown={(e) => e.stopPropagation()} onClick={() => setOpen((o) => !o)} aria-label="연출 설정" title="소리 · 진동 · 연출">
+        {sound ? <I.Volume size={18} /> : <I.Mute size={18} />}
+      </button>
+      {open && <FxSettingsMenu onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
 function Balance() {
   const bal = useGame((g) => g.balance);
   const held = useHeld();
   const shown = Math.max(0, bal - held);
+  const [rolled, up] = useRollingNumber(shown);
   return (
     <div className="hd-balance">
-      <button className="hd-bal" onClick={() => go('wallet')} title="사용 가능 잔고">
-        <span className="hd-bal-v">{fmtUsd(shown)}</span>
+      <button className={'hd-bal' + (up ? ' rolling' : '')} onClick={() => go('wallet')} title="사용 가능 잔고">
+        <span className="hd-bal-v">{fmtUsd(rolled)}</span>
         <span className="hd-coin">USDT</span>
       </button>
       <button className="hd-wallet" onClick={() => go('wallet')}>
@@ -171,6 +194,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <Balance />
           <div className="hd-right">
+            <FxButton />
             {b.attend ? (
               <button className="btn-accent sm" onClick={() => act((s, t) => claimAttendance(s, t))}>
                 <I.Gift size={16} />

@@ -3,18 +3,34 @@
  * 실제 상태는 이미 확정되어 저장됐으므로 새로고침해도 안전하다.
  */
 import { createStore, useStore } from '../lib/store';
+import type { BetRecord } from '../engine/types';
+import { betFx, claim } from '../fx/watch';
 
 export const held = createStore<Record<number, number>>({});
 let seq = 0;
 
-export function hold(amount: number, maxMs = 6000): () => void {
-  if (!(amount > 0)) return () => {};
+/**
+ * rec 를 넘기면 release 순간(결과 공개)에 승리/패배 연출이 함께 나간다.
+ */
+export function hold(amount: number, maxMs = 6000, rec?: Pick<BetRecord, 'id' | 'amount' | 'payout' | 'multiplier' | 'game'> | null): () => void {
+  if (rec) claim(rec.id);
+  const reveal = () => rec && betFx(rec);
+  if (!(amount > 0)) {
+    let fired = false;
+    if (rec) setTimeout(() => !fired && ((fired = true), reveal()), maxMs);
+    return () => {
+      if (fired) return;
+      fired = true;
+      reveal();
+    };
+  }
   const id = ++seq;
   held.set((h) => ({ ...h, [id]: amount }));
   let done = false;
   const release = () => {
     if (done) return;
     done = true;
+    reveal();
     held.set((h) => {
       const n = { ...h };
       delete n[id];

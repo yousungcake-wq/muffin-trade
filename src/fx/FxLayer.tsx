@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from '../lib/store';
+import { closeBanner, fxState } from './fx';
+import { fxSettings, setFx } from './settings';
+import { sfx } from './sound';
+
+const fmt = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 0 → to 까지 ms 동안 올라가는 숫자 (끝에서 느려짐) */
+export function useCountUp(to: number, ms: number, key: unknown, onTick?: (i: number) => void) {
+  const [v, setV] = useState(0);
+  const tickRef = useRef(onTick);
+  tickRef.current = onTick;
+  useEffect(() => {
+    let raf = 0;
+    const t0 = performance.now();
+    let n = 0;
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      setV(to * e);
+      const i = Math.floor(k * 18);
+      if (i > n) {
+        n = i;
+        tickRef.current?.(i);
+      }
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms, key]);
+  return v;
+}
+
+function WinBanner() {
+  const b = useStore(fxState, (s) => s.banner);
+  const mega = b?.tier === 4;
+  const ms = mega ? 2600 : 1500;
+  const v = useCountUp(b?.amount ?? 0, ms, b?.id, (i) => sfx.tick(Math.floor(i / 3)));
+  useEffect(() => {
+    if (!b) return;
+    const t = setTimeout(closeBanner, ms + (mega ? 2200 : 1400));
+    return () => clearTimeout(t);
+  }, [b, ms, mega]);
+  if (!b) return null;
+  return (
+    <div className={'fx-banner' + (mega ? ' mega' : '')} onPointerDown={closeBanner} key={b.id}>
+      <div className="fxb-rays" />
+      <div className="fxb-body">
+        <div className="fxb-title">{b.label ?? (mega ? 'MEGA WIN' : 'BIG WIN')}</div>
+        <div className="fxb-amt">+{fmt(v)}</div>
+        <div className="fxb-sub">
+          USDT{b.mult && b.mult > 1 ? ` · ×${b.mult >= 100 ? Math.round(b.mult).toLocaleString() : b.mult.toFixed(2)}` : ''}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Combo() {
+  const { combo, comboAt } = useStore(fxState, (s) => s);
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (combo < 2) return setShow(false);
+    setShow(true);
+    const t = setTimeout(() => setShow(false), 2200);
+    return () => clearTimeout(t);
+  }, [combo, comboAt]);
+  if (!show) return null;
+  const heat = combo >= 10 ? 'h3' : combo >= 5 ? 'h2' : 'h1';
+  return (
+    <div className={'fx-combo ' + heat} key={combo}>
+      <b>{combo}</b>
+      <span>연승</span>
+    </div>
+  );
+}
+
+export function FxLayer() {
+  return (
+    <>
+      <WinBanner />
+      <Combo />
+    </>
+  );
+}
+
+/** 상단 잔고 숫자: 오를 때 촤라락 올라가며 빛난다 */
+export function useRollingNumber(target: number) {
+  const [v, setV] = useState(target);
+  const [up, setUp] = useState(false);
+  const cur = useRef(target);
+  useEffect(() => {
+    const from = cur.current;
+    if (target <= from || fxSettings.get().lite) {
+      cur.current = target;
+      setV(target);
+      return;
+    }
+    setUp(true);
+    let raf = 0;
+    const t0 = performance.now();
+    const ms = Math.min(1400, 450 + Math.log10(1 + target - from) * 220);
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      const x = from + (target - from) * (1 - Math.pow(1 - k, 3));
+      cur.current = x;
+      setV(x);
+      if (k < 1) raf = requestAnimationFrame(step);
+      else setTimeout(() => setUp(false), 350);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return [v, up] as const;
+}
+
+/** 헤더의 연출 설정 (소리 · 진동 · 간소) */
+export function FxSettingsMenu({ onClose }: { onClose: () => void }) {
+  const s = useStore(fxSettings, (x) => x);
+  return (
+    <div className="fx-menu" onPointerDown={(e) => e.stopPropagation()}>
+      <label>
+        <input type="checkbox" checked={s.sound} onChange={(e) => setFx({ sound: e.target.checked })} /> 효과음
+      </label>
+      <label>
+        <input type="checkbox" checked={s.vibe} onChange={(e) => setFx({ vibe: e.target.checked })} /> 진동 (모바일)
+      </label>
+      <label>
+        <input type="checkbox" checked={!s.lite} onChange={(e) => setFx({ lite: !e.target.checked })} /> 화려한 연출
+      </label>
+      <button className="link-btn" onClick={onClose}>
+        닫기
+      </button>
+    </div>
+  );
+}

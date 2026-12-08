@@ -1,0 +1,167 @@
+/**
+ * 효과음 — 오디오 파일 없이 WebAudio 로 바로 합성한다.
+ * 브라우저 정책상 첫 사용자 입력(포인터·키) 이후에만 소리가 난다.
+ */
+import { fxSettings } from './settings';
+
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+
+function ac(): AudioContext | null {
+  if (!fxSettings.get().sound) return null;
+  if (!ctx) {
+    const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!C) return null;
+    ctx = new C();
+    master = ctx.createGain();
+    master.gain.value = 0.45;
+    const comp = ctx.createDynamicsCompressor();
+    master.connect(comp).connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') void ctx.resume();
+  return ctx;
+}
+
+// 첫 입력 때 오디오 잠금 해제
+if (typeof window !== 'undefined') {
+  const unlock = () => {
+    if (fxSettings.get().sound) ac();
+  };
+  window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+  window.addEventListener('keydown', unlock, { capture: true });
+}
+
+interface ToneOpts {
+  type?: OscillatorType;
+  vol?: number;
+  delay?: number;
+  attack?: number;
+  slide?: number; // 끝 주파수
+}
+
+function tone(freq: number, dur: number, o: ToneOpts = {}) {
+  const c = ac();
+  if (!c || !master) return;
+  const t = c.currentTime + (o.delay ?? 0);
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = o.type ?? 'sine';
+  osc.frequency.setValueAtTime(freq, t);
+  if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.slide), t + dur);
+  const v = o.vol ?? 0.3;
+  const a = o.attack ?? 0.005;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(master);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+let noiseBuf: AudioBuffer | null = null;
+function noise(dur: number, o: { vol?: number; delay?: number; freq?: number; q?: number; type?: BiquadFilterType } = {}) {
+  const c = ac();
+  if (!c || !master) return;
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = c.currentTime + (o.delay ?? 0);
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = c.createBiquadFilter();
+  f.type = o.type ?? 'bandpass';
+  f.frequency.value = o.freq ?? 1800;
+  f.Q.value = o.q ?? 0.8;
+  const g = c.createGain();
+  g.gain.setValueAtTime(o.vol ?? 0.3, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+}
+
+/** 반음 n 개 위 */
+const st = (base: number, n: number) => base * Math.pow(2, n / 12);
+// 메이저 펜타토닉 (도 레 미 솔 라)
+const PENTA = [0, 2, 4, 7, 9];
+const penta = (i: number, base = 523.25) => st(base, PENTA[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5));
+
+let lastPing = 0;
+
+export const sfx = {
+  tap() {
+    tone(900, 0.04, { type: 'triangle', vol: 0.12 });
+  },
+  /** 째깍 (i 가 클수록 높게) */
+  tick(i = 0) {
+    tone(st(1200, i), 0.03, { type: 'square', vol: 0.06 });
+  },
+  /** 플링코 핀 · 키노 공개 등 짧은 음 (연속 호출 제한) */
+  ping(i: number, vol = 0.12) {
+    const now = performance.now();
+    if (now - lastPing < 22) return;
+    lastPing = now;
+    tone(penta(i, 392), 0.18, { type: 'triangle', vol });
+  },
+  /** 한 칸 전진/정답: 단계가 오를수록 높아진다 */
+  step(i: number) {
+    tone(penta(i + 2), 0.14, { type: 'triangle', vol: 0.22 });
+    tone(penta(i + 4), 0.12, { type: 'sine', vol: 0.1, delay: 0.04 });
+  },
+  coin() {
+    tone(1568, 0.07, { type: 'square', vol: 0.06 });
+    tone(2093, 0.12, { type: 'square', vol: 0.05, delay: 0.05 });
+  },
+  /** 승리음. tier 1~4, combo 만큼 음정이 오른다 */
+  win(tier: number, combo = 1) {
+    const up = Math.min(12, (combo - 1) * 2);
+    const base = st(523.25, up);
+    const notes = tier <= 1 ? [0, 7] : tier === 2 ? [0, 4, 7, 12] : [0, 4, 7, 12, 16, 19];
+    notes.forEach((n, i) => tone(st(base, n), 0.22 + (tier - 1) * 0.06, { type: 'triangle', vol: 0.2, delay: i * 0.055 }));
+    if (tier >= 2) noise(0.25, { vol: 0.06, freq: 7000, delay: 0.05, type: 'highpass' });
+  },
+  chaching() {
+    noise(0.08, { vol: 0.2, freq: 3000 });
+    tone(2637, 0.25, { type: 'square', vol: 0.07, delay: 0.06 });
+    tone(3136, 0.35, { type: 'square', vol: 0.07, delay: 0.12 });
+  },
+  /** BIG / MEGA 팡파르 */
+  fanfare(mega = false) {
+    const seq = mega ? [0, 4, 7, 12, 7, 12, 16, 19, 24] : [0, 4, 7, 12, 16];
+    seq.forEach((n, i) => {
+      tone(st(392, n), 0.3, { type: 'sawtooth', vol: 0.09, delay: i * 0.09 });
+      tone(st(392, n - 12), 0.3, { type: 'triangle', vol: 0.12, delay: i * 0.09 });
+    });
+    const end = seq.length * 0.09;
+    [0, 4, 7, 12].forEach((n) => tone(st(392, n + 12), mega ? 1.4 : 0.8, { type: 'triangle', vol: 0.1, delay: end }));
+    noise(mega ? 1.6 : 0.9, { vol: 0.07, freq: 8000, delay: end, type: 'highpass' });
+  },
+  /** 패배 — 짧고 낮게 */
+  lose() {
+    tone(220, 0.16, { type: 'sine', vol: 0.1, slide: 150 });
+  },
+  boom() {
+    noise(0.7, { vol: 0.5, freq: 260, type: 'lowpass', q: 0.5 });
+    tone(110, 0.5, { type: 'sine', vol: 0.4, slide: 40 });
+  },
+  heart() {
+    tone(70, 0.12, { type: 'sine', vol: 0.4 });
+    tone(62, 0.14, { type: 'sine', vol: 0.3, delay: 0.16 });
+  },
+  /** 상자 깨기 (step 0~2) */
+  crack(step: number) {
+    noise(0.12 + step * 0.04, { vol: 0.25 + step * 0.1, freq: 2400 - step * 500, q: 1.2 });
+    tone(st(180, step * 3), 0.1, { type: 'square', vol: 0.08 });
+  },
+  /** 등급 상승 (level 1~4) */
+  rise(level: number) {
+    tone(st(330, level * 4), 0.35, { type: 'sine', vol: 0.18, slide: st(330, level * 4 + 12) });
+    tone(st(660, level * 4), 0.3, { type: 'triangle', vol: 0.06, delay: 0.05 });
+  },
+  /** 크래시 상승음: 연속 호출로 음정을 따라간다 */
+  hum(mult: number) {
+    tone(200 + Math.log2(Math.max(1, mult)) * 140, 0.12, { type: 'sine', vol: 0.05 });
+  },
+};

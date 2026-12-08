@@ -1,0 +1,557 @@
+/* ── 공통 연출 레이어 ───────────────────────────────────────── */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 200;
+  overflow: hidden;
+}
+.fx-layer > i {
+  position: absolute;
+  display: block;
+  will-change: transform, opacity;
+}
+.fx-spark {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  box-shadow: 0 0 8px currentColor;
+}
+.fx-coin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c4 0 18%, #ffd84a 30%, #e9a514 70%, #b87406 100%);
+  box-shadow: 0 0 10px rgba(255, 200, 40, 0.7), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+}
+.fx-coin::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(150, 90, 0, 0.45);
+}
+.fx-coin.rain {
+  width: 22px;
+  height: 22px;
+}
+.fx-flash {
+  inset: 0 !important;
+  width: 100%;
+  height: 100%;
+}
+.fx-pop {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--accent);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 12px rgba(166, 228, 60, 0.6);
+  white-space: nowrap;
+}
+.fx-pop.gold {
+  color: #ffd84a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 12px rgba(255, 200, 40, 0.7);
+}
+
+/* 잔고: 코인이 박힐 때 툭, 오를 때 빛남 */
+.hd-bal {
+  transition: box-shadow 0.25s, color 0.25s;
+}
+.hd-bal.rolling .hd-bal-v {
+  color: var(--accent);
+  text-shadow: 0 0 12px rgba(166, 228, 60, 0.7);
+}
+.hd-bal.fx-pulse {
+  animation: fx-bal-pulse 0.45s ease-out;
+}
+@keyframes fx-bal-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 216, 74, 0.6);
+  }
+  30% {
+    transform: scale(1.08);
+    box-shadow: 0 0 18px 4px rgba(255, 216, 74, 0.55);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 216, 74, 0);
+  }
+}
+
+/* BIG / MEGA WIN */
+.fx-banner {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0) 70%);
+  animation: fx-fade 0.25s ease-out;
+}
+.fx-banner.mega {
+  background: radial-gradient(circle, rgba(40, 20, 0, 0.75), rgba(0, 0, 0, 0.55) 75%);
+}
+.fxb-rays {
+  position: absolute;
+  width: 140vmax;
+  height: 140vmax;
+  left: 50%;
+  top: 50%;
+  margin: -70vmax 0 0 -70vmax;
+  background: repeating-conic-gradient(from 0deg, rgba(166, 228, 60, 0.16) 0 8deg, transparent 8deg 20deg);
+  mask: radial-gradient(circle, #000 0, transparent 55%);
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 55%);
+  animation: fx-spin 9s linear infinite;
+}
+.mega .fxb-rays {
+  background: repeating-conic-gradient(from 0deg, rgba(255, 200, 40, 0.28) 0 8deg, transparent 8deg 18deg);
+  animation-duration: 5s;
+}
+.fxb-body {
+  position: relative;
+  text-align: center;
+  animation: fx-slam 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.fxb-title {
+  font-size: clamp(34px, 9vw, 72px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  -webkit-text-stroke: 2px #13200a;
+  text-shadow: 0 5px 0 #13200a, 0 0 30px rgba(166, 228, 60, 0.8);
+  animation: fx-throb 0.6s ease-in-out infinite alternate;
+}
+.mega .fxb-title {
+  font-size: clamp(42px, 12vw, 104px);
+  background: linear-gradient(180deg, #fff6c4, #ffd84a 45%, #e9900c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 2px #4a2600;
+  text-shadow: none;
+  filter: drop-shadow(0 6px 0 #4a2600) drop-shadow(0 0 28px rgba(255, 190, 40, 0.9));
+}
+.fxb-amt {
+  margin-top: 6px;
+  font-size: clamp(28px, 7vw, 56px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 255, 255, 0.5);
+}
+.fxb-sub {
+  margin-top: 2px;
+  font-weight: 700;
+  color: var(--fg-2);
+  font-size: 16px;
+}
+@keyframes fx-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes fx-slam {
+  0% {
+    transform: scale(3);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes fx-throb {
+  to {
+    transform: scale(1.06);
+  }
+}
+
+/* 연승 배지 */
+.fx-combo {
+  position: fixed;
+  right: 18px;
+  top: calc(var(--hd) + 14px);
+  z-index: 180;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2a3c4b, #172430);
+  border: 1px solid rgba(166, 228, 60, 0.5);
+  pointer-events: none;
+  animation: fx-combo-in 0.4s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+.fx-combo b {
+  font-size: 24px;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--accent);
+}
+.fx-combo span {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--fg-2);
+}
+.fx-combo.h2 {
+  border-color: #ffb020;
+  box-shadow: 0 0 18px rgba(255, 176, 32, 0.5);
+}
+.fx-combo.h2 b {
+  color: #ffc940;
+}
+.fx-combo.h3 {
+  border-color: #ff5a3c;
+  box-shadow: 0 0 26px rgba(255, 90, 60, 0.7);
+  animation: fx-combo-in 0.4s cubic-bezier(0.2, 1.8, 0.4, 1), fx-burn 0.5s ease-in-out infinite alternate;
+}
+.fx-combo.h3 b {
+  color: #ff7a4a;
+}
+@keyframes fx-combo-in {
+  from {
+    transform: scale(0.3) rotate(-12deg);
+    opacity: 0;
+  }
+}
+@keyframes fx-burn {
+  to {
+    box-shadow: 0 0 36px rgba(255, 140, 40, 0.9);
+  }
+}
+
+/* 설정 메뉴 */
+.fx-btn-wrap {
+  position: relative;
+}
+.fx-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  display: grid;
+  gap: 10px;
+  min-width: 180px;
+  padding: 14px;
+  border-radius: var(--r-panel);
+  background: var(--raise);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  font-size: 14px;
+}
+.fx-menu label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.fx-menu .link-btn {
+  justify-self: end;
+}
+
+@media (max-width: 760px) {
+  .fx-combo {
+    right: 10px;
+    top: calc(var(--hd) + 8px);
+  }
+}
+
+/* ── 랜덤박스 개봉 ───────────────────────────────────────────── */
+.box-open {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c) 22%, #0b141c) 0, rgba(6, 10, 14, 0.985) 65%);
+  animation: fx-fade 0.25s ease-out;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: background 0.4s;
+}
+.bo-rays {
+  position: absolute;
+  width: 160vmax;
+  height: 160vmax;
+  left: 50%;
+  top: 45%;
+  margin: -80vmax 0 0 -80vmax;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 30%, transparent) 0 7deg, transparent 7deg 18deg);
+  mask: radial-gradient(circle, #000 0, transparent 45%);
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 45%);
+  opacity: 0;
+  transition: opacity 0.4s;
+  animation: fx-spin 12s linear infinite;
+  pointer-events: none;
+}
+.box-open.opened .bo-rays {
+  opacity: 1;
+  animation-duration: 6s;
+}
+.bo-stage {
+  position: relative;
+  width: min(320px, 80vw);
+  height: min(320px, 80vw);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.bo-box {
+  position: relative;
+  width: 58%;
+  aspect-ratio: 1 / 0.95;
+}
+.bo-box.drop {
+  animation: bo-drop 0.65s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.bo-box.tap {
+  animation: bo-idle 1.1s ease-in-out infinite;
+}
+.bo-box.tap.t1 {
+  animation: bo-hit 0.25s ease-out, bo-idle 0.8s 0.25s ease-in-out infinite;
+}
+.bo-box.tap.t2 {
+  animation: bo-hit 0.25s ease-out, bo-idle 0.5s 0.25s ease-in-out infinite;
+}
+.bo-box.tap.t3 {
+  animation: bo-hit 0.25s ease-out, bo-rattle 0.08s 0.25s linear infinite;
+}
+.bo-glow {
+  position: absolute;
+  inset: -40%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0, transparent 60%);
+  opacity: 0.25;
+  transition: opacity 0.3s;
+  filter: blur(6px);
+}
+.t1 .bo-glow {
+  opacity: 0.45;
+}
+.t2 .bo-glow {
+  opacity: 0.7;
+}
+.t3 .bo-glow {
+  opacity: 1;
+}
+.bo-body {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 0;
+  height: 68%;
+  border-radius: 6px 6px 10px 10px;
+  background: linear-gradient(90deg, transparent 43%, #ffd84a 43% 57%, transparent 57%), linear-gradient(180deg, #3a5568, #22384a);
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.25), 0 10px 24px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.bo-lid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14%;
+  height: 22%;
+  z-index: 2;
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent 42%, #ffe27a 42% 58%, transparent 58%), linear-gradient(180deg, #4d6c82, #34506a);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+}
+.bo-lid::before,
+.bo-lid::after {
+  content: '';
+  position: absolute;
+  top: -58%;
+  width: 30%;
+  height: 70%;
+  border: 6px solid #ffd84a;
+  border-radius: 50% 50% 10% 50%;
+}
+.bo-lid::before {
+  left: 20%;
+  transform: rotate(-20deg);
+}
+.bo-lid::after {
+  right: 20%;
+  transform: scaleX(-1) rotate(-20deg);
+}
+.bo-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bo-cracks path {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 8px var(--c));
+  stroke-dasharray: 120;
+  animation: bo-crack 0.25s ease-out both;
+}
+.bo-box.burst .bo-lid,
+.bo-box.done .bo-lid {
+  animation: bo-lid-off 0.6s cubic-bezier(0.2, 0.8, 0.4, 1) forwards;
+}
+.bo-box.burst .bo-body,
+.bo-box.done .bo-body {
+  animation: bo-body-off 0.6s ease-in forwards;
+}
+.bo-box.burst .bo-glow,
+.bo-box.done .bo-glow {
+  opacity: 1;
+  animation: bo-glow-burst 0.7s ease-out forwards;
+}
+.bo-result {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+  animation: fx-slam 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.bo-amt {
+  font-size: clamp(48px, 14vw, 84px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 0 24px var(--c), 0 0 48px var(--c);
+}
+.lv4 .bo-amt {
+  background: linear-gradient(90deg, #ff5fd2, #ffd84a, #7fd3ff, #a6e43c, #ff5fd2);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px #ff5fd2);
+  animation: fx-slam 0.5s cubic-bezier(0.2, 1.6, 0.4, 1), bo-rainbow 1.2s linear infinite;
+}
+.bo-unit {
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--fg-2);
+  letter-spacing: 0.1em;
+}
+.bo-foot {
+  position: relative;
+  min-height: 110px;
+  padding-bottom: max(28px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.bo-hint {
+  color: var(--fg-2);
+  font-weight: 600;
+  animation: fx-throb 0.8s ease-in-out infinite alternate;
+}
+.bo-actions {
+  display: flex;
+  gap: 10px;
+  animation: fx-fade 0.3s;
+}
+.bo-actions button {
+  min-width: 130px;
+  height: 46px;
+  font-size: 15px;
+}
+.bo-actions .btn-ghost {
+  border-radius: var(--r-field);
+  background: var(--chip);
+  color: var(--fg);
+  font-weight: 600;
+}
+@keyframes bo-drop {
+  0% {
+    transform: translateY(-120%) scale(0.6) rotate(-10deg);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(4%) scale(1.05, 0.92);
+    opacity: 1;
+  }
+}
+@keyframes bo-idle {
+  50% {
+    transform: translateY(-4%) rotate(1.5deg);
+  }
+}
+@keyframes bo-hit {
+  0% {
+    transform: scale(0.88, 1.08) rotate(-4deg);
+  }
+  50% {
+    transform: scale(1.08, 0.94) rotate(3deg);
+  }
+}
+@keyframes bo-rattle {
+  0% {
+    transform: translate(-2px, 1px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate(2px, -1px) rotate(1.5deg);
+  }
+}
+@keyframes bo-crack {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes bo-lid-off {
+  to {
+    transform: translateY(-260%) rotate(-38deg);
+    opacity: 0;
+  }
+}
+@keyframes bo-body-off {
+  to {
+    transform: translateY(40%) scale(0.7);
+    opacity: 0;
+  }
+}
+@keyframes bo-glow-burst {
+  0% {
+    transform: scale(0.6);
+  }
+  40% {
+    transform: scale(1.8);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes bo-rainbow {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+/* 크래시: 배수가 오를수록 달아오르는 판 */
+.crash-canvas::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--heat, 0);
+  background: radial-gradient(ellipse at 80% 20%, rgba(255, 120, 40, 0.38), transparent 60%), radial-gradient(ellipse at 50% 120%, rgba(255, 60, 60, 0.3), transparent 60%);
+  transition: opacity 0.3s;
+}

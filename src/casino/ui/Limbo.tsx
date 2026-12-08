@@ -4,6 +4,7 @@ import { GameLayout, RecentStrip } from './Layout';
 import { playLimbo } from '../play';
 import { hold } from '../reveal';
 import { LIMBO_MAX } from '../games';
+import { sfx } from '../../fx/sound';
 
 const ANIM = 350;
 
@@ -23,16 +24,24 @@ export function LimboGame() {
     localStorage.setItem('muffin-trade:limbo:t', targetText);
     const r = await playLimbo({ amount: amt, target });
     if (!r) return undefined;
-    const release = hold(r.rec.payout);
+    const release = hold(r.rec.payout, undefined, r.rec);
     const my = ++gen.current;
     cancelAnimationFrame(raf.current);
     setRes(null);
     await new Promise<void>((done) => {
       const t0 = performance.now();
+      let ticks = 0;
       const step = (t: number) => {
         const k = Math.min(1, (t - t0) / ANIM);
         const e = 1 - (1 - k) ** 3;
-        setShown(Math.exp(Math.log(r.result) * e));
+        const v = Math.exp(Math.log(r.result) * e);
+        setShown(v);
+        // 배수가 오르는 동안 점점 높아지는 틱
+        const n = Math.floor(Math.log2(v) * 3);
+        if (n > ticks) {
+          ticks = n;
+          sfx.tick(Math.min(24, n));
+        }
         if (my !== gen.current) return done();
         if (k < 1) raf.current = requestAnimationFrame(step);
         else done();

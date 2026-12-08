@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
 import { act, exportSave, resetGame } from '../engine/store';
-import { boxesOpenedToday, canAttend, claimAttendance, isBankrupt, openBox } from '../engine/game';
+import { boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, openBox } from '../engine/game';
 import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, DAILY_REWARD } from '../engine/config';
 import type { LedgerKind, TradeRecord } from '../engine/types';
 import { fmtDuration, nextDayStart } from '../lib/time';
 import { fmtDateTime, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
 import { secureRandom } from '../lib/rng';
 import { go, useAccount, useGame, useNow } from '../ui';
-import { Empty, Modal, Tabs } from '../components/Common';
+import { Empty, Tabs } from '../components/Common';
 import { BetTable } from '../components/Bets';
 import { I } from '../components/Icons';
+import { BoxOpen } from '../fx/BoxOpen';
+import { hold } from '../casino/reveal';
 
 const LEDGER_LABEL: Record<LedgerKind, string> = {
   attendance: '출석 보상',
@@ -70,13 +72,16 @@ export function WalletPage() {
   const bankrupt = isBankrupt(s);
   const openedToday = boxesOpenedToday(s, now);
   const dayDone = openedToday >= BOX_DAILY;
-  const [prize, setPrize] = useState<number | null>(null);
+  const [prize, setPrize] = useState<{ amount: number; tier: number; release: () => void; n: number } | null>(null);
   const [tab, setTab] = useState<'bets' | 'trades' | 'rewards'>('bets');
   const bets = useMemo(() => s.bets.slice(0, 100), [s.bets]);
 
   const doOpenBox = () => {
-    const r = act((st, t) => openBox(st, t, secureRandom()));
-    if (r) setPrize(r.amount);
+    const r = act((st, t) => openBox(st, t, secureRandom()), true);
+    if (!r) return;
+    // 연출이 끝날 때까지 잔고에 미리 보이지 않게
+    const release = hold(r.amount, 30_000);
+    setPrize({ amount: r.amount, tier: Math.max(0, BOX_TABLE.findIndex((b) => b.amount === r.amount)), release, n: Date.now() });
   };
 
   const backup = () => {
@@ -235,19 +240,18 @@ export function WalletPage() {
         </div>
       </section>
 
-      {prize !== null && (
-        <Modal title="랜덤박스" onClose={() => setPrize(null)}>
-          <div className="prize">
-            <div className="prize-icon">
-              <I.Gift size={40} />
-            </div>
-            <div className={'prize-amount' + (prize >= 5000 ? ' jackpot' : '')}>+{prize.toLocaleString()} USDT</div>
-            <p className="muted small">사용 가능 잔고에 추가됐어요.</p>
-            <button className="btn-accent" onClick={() => (setPrize(null), go('lobby'))}>
-              플레이하러 가기
-            </button>
-          </div>
-        </Modal>
+      {prize && (
+        <BoxOpen
+          key={prize.n}
+          prize={prize.amount}
+          tier={prize.tier}
+          release={prize.release}
+          onClose={() => {
+            prize.release();
+            setPrize(null);
+          }}
+          onNext={canOpenBox(s, now) ? () => (prize.release(), doOpenBox()) : undefined}
+        />
       )}
     </div>
   );

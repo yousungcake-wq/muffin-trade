@@ -9,6 +9,7 @@ import { act, game } from '../../engine/store';
 import { useGame } from '../../ui';
 import { I, MuffinShape } from '../../components/Icons';
 import { fmtUsd } from '../../lib/format';
+import { sfx } from '../../fx/sound';
 
 const SPIN = 650;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -61,11 +62,12 @@ export function FlipGame() {
     if (!g || spinning) return;
     const r = act((s, now) => pickFlip(s, side, now));
     if (!r) return;
-    const release = hold(r.rec?.payout ?? 0);
+    const release = hold(r.rec?.payout ?? 0, undefined, r.rec);
     setSpinning(true);
     setFace(r.coin);
     setSpinKey((k) => k + 1);
     await sleep(SPIN);
+    if (r.correct && !r.rec) sfx.step(game.get().active.flip?.picks.length ?? 1);
     release();
     if (!alive.current) return r;
     setSpinning(false);

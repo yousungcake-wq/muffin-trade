@@ -63,7 +63,7 @@ export function MolesGame() {
   const onBet = async (amt: number) => {
     const r = await playMoles({ amount: amt, moles, picks });
     if (!r) return undefined;
-    const release = hold(r.rec.payout);
+    const release = hold(r.rec.payout, undefined, r.rec);
     const my = ++gen.current;
     setRes(null);
     setUp([]);

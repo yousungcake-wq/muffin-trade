@@ -8,7 +8,7 @@ import { Empty } from '../components/Common';
 import { BetTable } from '../components/Bets';
 import { createPortal } from 'react-dom';
 import { AmountField, MiniAmount, useBetAmount } from '../casino/ui/BetPanel';
-import { act } from '../engine/store';
+import { act, game } from '../engine/store';
 import { openBinary } from '../casino/engine';
 import { BINARY_DURATIONS, BINARY_PAYOUT } from '../engine/config';
 import { fmtPrice, fmtUsd } from '../lib/format';
@@ -17,6 +17,7 @@ import { selectSymbol, useGame, useIsMobile, useMarket, useNow, useUi } from '..
 import { fast, getFast, watchSymbol } from '../market/feed';
 import { useStore } from '../lib/store';
 import type { BinaryPosition } from '../engine/types';
+import { sfx } from '../fx/sound';
 
 /** 바이너리 현재가: 최우선 호가 중간값(초당 10회 안팎), 없으면 최종 체결가 */
 function usePrice(symbol: string) {
@@ -71,6 +72,21 @@ export function BinaryPage() {
   const bets = useGame((g) => g.bets);
   const history = useMemo(() => bets.filter((b) => b.game === 'binary').slice(0, 30), [bets]);
   const top = list.slice(0, 10);
+
+  // 만기 5초 전부터 째깍, 3초 전부터 심장 박동
+  useEffect(() => {
+    let last = -1;
+    const id = setInterval(() => {
+      const now = Date.now();
+      const left = Math.min(...game.get().binary.map((b) => b.expiresAt - now).filter((x) => x > 0), Infinity);
+      const sec = Math.ceil(left / 1000);
+      if (sec > 5 || sec === last) return;
+      last = sec;
+      sfx.tick(6 - sec);
+      if (sec <= 3) sfx.heart();
+    }, 100);
+    return () => clearInterval(id);
+  }, []);
   const d = BINARY_DURATIONS.find((x) => x.key === dur) ?? BINARY_DURATIONS[0];
 
   const mobile = useIsMobile();

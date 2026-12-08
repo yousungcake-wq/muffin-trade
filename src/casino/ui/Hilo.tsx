@@ -9,6 +9,7 @@ import { useGame } from '../../ui';
 import type { HiloCard, HiloGuess } from '../../engine/types';
 import { I } from '../../components/Icons';
 import { fmtUsd } from '../../lib/format';
+import { sfx } from '../../fx/sound';
 
 const SUITS = ['♠', '♥', '♦', '♣'];
 
@@ -43,6 +44,8 @@ export function HiloGame() {
     setPending(true);
     const r = await guessHilo(g);
     setPending(false);
+    // 연속 정답일수록 높은 음 (끝난 판은 공통 승패 연출이 맡음)
+    if (r && !r.rec) sfx.step(r.guesses.length);
     if (r?.rec) setEnded({ cards: r.cards, guesses: r.guesses, payout: r.rec.payout, mult: r.rec.multiplier });
   };
 

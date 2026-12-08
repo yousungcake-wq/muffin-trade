@@ -5,6 +5,8 @@ import { playKeno } from '../play';
 import { hold } from '../reveal';
 import { KENO_MAX_PICKS, KENO_NUMBERS, kenoProbs, kenoTable, type KenoRisk } from '../games';
 import { I } from '../../components/Icons';
+import { sfx } from '../../fx/sound';
+import { sparks } from '../../fx/fx';
 
 const RISKS: { value: KenoRisk; label: string }[] = [
   { value: 'classic', label: '클래식' },
@@ -54,14 +56,21 @@ export function KenoGame() {
   const onBet = async (amt: number) => {
     const r = await playKeno({ amount: amt, picks, risk });
     if (!r) return undefined;
-    const release = hold(r.rec.payout);
+    const release = hold(r.rec.payout, undefined, r.rec);
     const my = ++gen.current;
     setDrawing(true);
     setDrawn([]);
+    let got = 0;
     for (let i = 1; i <= r.drawn.length; i++) {
       await new Promise((res) => setTimeout(res, STEP));
       if (!alive.current || my !== gen.current) break;
       setDrawn(r.drawn.slice(0, i));
+      // 맞힌 번호는 맞힐수록 높은 음 + 반짝, 빗나간 번호는 짧은 틱
+      const n = r.drawn[i - 1];
+      if (picks.includes(n)) {
+        sfx.step(got++);
+        sparks(document.querySelectorAll('.kn')[n - 1], 8, ['#a6e43c', '#ffd84a', '#fff'], 40);
+      } else sfx.tick(-6);
     }
     release();
     if (my === gen.current) setDrawing(false);

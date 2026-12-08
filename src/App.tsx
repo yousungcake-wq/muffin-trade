@@ -1,5 +1,6 @@
 import { Shell } from './components/Shell';
 import { Toasts } from './components/Common';
+import { FxLayer } from './fx/FxLayer';
 import { TradePage } from './pages/Trade';
 import { WalletPage } from './pages/Wallet';
 import { LobbyPage } from './pages/Lobby';
@@ -56,6 +57,7 @@ export function App() {
       {page === 'wallet' && <WalletPage />}
       {page === 'fairness' && <FairnessPage />}
       <Toasts />
+      <FxLayer />
     </Shell>
   );
 }

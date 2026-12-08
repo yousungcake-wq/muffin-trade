@@ -8,6 +8,7 @@ import { act, game } from '../../engine/store';
 import { useGame } from '../../ui';
 import { fmtUsd } from '../../lib/format';
 import type { BetRecord } from '../../engine/types';
+import { sfx } from '../../fx/sound';
 
 export function CrashGame() {
   const [amount, amountText, setAmount] = useBetAmount('crash');
@@ -48,6 +49,8 @@ export function CrashGame() {
   // 애니메이션
   useEffect(() => {
     let raf = 0;
+    let lastHum = 0;
+    let lastBeat = 0;
     const draw = () => {
       raf = requestAnimationFrame(draw);
       const s = game.get();
@@ -77,6 +80,21 @@ export function CrashGame() {
         }
       }
       setView((v) => (v.m === m && v.phase === phase && v.cashed === cashed ? v : { m, phase, cashed, crashAt }));
+      // 오를수록 높아지는 상승음 + 2배부터 빨라지는 심장 박동 + 달아오르는 화면 (내가 탄 판만)
+      const t = performance.now();
+      const heat = phase === 'run' ? Math.min(1, Math.log10(m) / 1.3) : 0;
+      wrap.current?.style.setProperty('--heat', heat.toFixed(3));
+      if (phase === 'run' && g) {
+        if (t - lastHum > 170) {
+          lastHum = t;
+          sfx.hum(m);
+        }
+        const gap = Math.max(380, 1100 - (m - 2) * 120);
+        if (m >= 2 && t - lastBeat > gap) {
+          lastBeat = t;
+          sfx.heart();
+        }
+      }
       paint(elapsed, phase, g?.autoCashout, cashed);
     };
     const paint = (elapsed: number, phase: string, auto?: number, cashed?: number) => {

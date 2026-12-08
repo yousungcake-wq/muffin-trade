@@ -8,6 +8,8 @@ import { act, game } from '../../engine/store';
 import { useGame } from '../../ui';
 import { I } from '../../components/Icons';
 import { fmtUsd } from '../../lib/format';
+import { sfx } from '../../fx/sound';
+import { popText, sparks, vibrate } from '../../fx/fx';
 
 interface Ended {
   layout: number[];
@@ -49,6 +51,16 @@ export function MinesGame() {
     const g = game.get().active.mines;
     if (!g || pending) return;
     const r = act((s, now) => revealMine(s, tile, now));
+    if (r && !r.hit) {
+      // 보석: 열수록 음이 오르고, 많이 열면 심장 박동
+      const n = g.revealed.length + 1;
+      const el = document.querySelectorAll('.mines-grid .tile')[tile];
+      sfx.step(n);
+      sparks(el, 6 + Math.min(n, 10), ['#7fd3ff', '#a6e43c', '#fff'], 40 + n * 3);
+      popText(el, minesMultiplier(g.mines, n).toFixed(2) + '×');
+      vibrate(12);
+      if (n >= 3 && !r.rec) setTimeout(() => sfx.heart(), 220);
+    }
     if (r?.rec) finish(g.layout, [...g.revealed, tile], r.hit ? tile : null, r.rec.payout, r.rec.multiplier);
     return r;
   };

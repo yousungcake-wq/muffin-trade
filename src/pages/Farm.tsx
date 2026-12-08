@@ -1,3 +1,5 @@
+import { coinsToBalance, sparks, vibrate } from '../fx/fx';
+import { sfx } from '../fx/sound';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { act, game } from '../engine/store';
 import { fmtUsd } from '../lib/format';
@@ -128,7 +130,14 @@ export function FarmPage() {
     if (isRipe(t)) {
       const crop = t.crop!;
       const r = act((s, n) => harvest(s, g, [i], n), !first);
-      if (r) float({ g, i, crop, gold: r.gold, usdt: r.usdt });
+      if (r) {
+        float({ g, i, crop, gold: r.gold, usdt: r.usdt });
+        const el = document.querySelector(`[data-g="${g}"][data-i="${i}"]`);
+        sfx.chaching();
+        sparks(el, 10, ['#ffd84a', '#a6e43c', '#fff'], 50);
+        if (r.usdt > 0) coinsToBalance(el, 4);
+        vibrate(15);
+      }
       return r ? 'used' : 'none';
     }
     if (item && item.g === g) {

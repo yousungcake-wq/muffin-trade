@@ -5,6 +5,7 @@ import { playDice } from '../play';
 import { hold } from '../reveal';
 import * as R from '../games';
 import { I } from '../../components/Icons';
+import { sfx } from '../../fx/sound';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -37,8 +38,9 @@ export function DiceGame() {
   const onBet = async (amt: number) => {
     const r = await playDice({ amount: amt, target, over });
     if (!r) return undefined;
-    const release = hold(r.rec.payout);
+    const release = hold(r.rec.payout, undefined, r.rec);
     setLast({ roll: r.roll, win: r.win, n: ++n.current });
+    sfx.tap();
     await new Promise((res) => setTimeout(res, 200));
     release();
     return r.rec;
