@@ -3,6 +3,8 @@ import { PageHead } from './Games';
 import { I } from '../components/Icons';
 import { useStore } from '../lib/store';
 import { openExternal } from '../native';
+import { useGame } from '../ui';
+import { WATCH_GAP, WATCH_REWARD, WATCH_STEPS, WATCH_STEP_SEC, watchToday } from '../engine/game';
 import {
   blockedCount,
   blockedLog,
@@ -206,6 +208,7 @@ function Home() {
           <I.ChevronRight size={18} />
         </button>
       )}
+      <WatchCard />
       <h3>바로가기</h3>
       <div className="bro-quick">
         {QUICK.map((q) => (
@@ -233,6 +236,48 @@ function Home() {
         </>
       )}
       <Tips />
+    </div>
+  );
+}
+
+/** 오늘 영상 시청 보너스 진행 (10·20·30분에 10 USDT) */
+export function WatchCard({ compact }: { compact?: boolean }) {
+  const w = useGame((g) => g.watch);
+  const playing = useStore(panel, (s) => s.playing && s.hasVideo && s.mode !== 'hidden');
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => force((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [playing]);
+  const now = Date.now();
+  const t = watchToday({ watch: w } as Parameters<typeof watchToday>[0], now);
+  const full = WATCH_STEP_SEC * WATCH_STEPS;
+  // 서버 기록 + 마지막 신호 뒤 지난 시간 (화면 표시용 추정)
+  const live = playing && t.at ? Math.min(WATCH_GAP, (now - t.at) / 1000) : 0;
+  const sec = Math.min(full, t.sec + live);
+  const done = t.paid >= WATCH_STEPS;
+  const mm = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+  const nextAt = WATCH_STEP_SEC * (t.paid + 1);
+  return (
+    <div className={'bro-watch' + (compact ? ' compact' : '') + (playing ? ' on' : '') + (done ? ' done' : '')}>
+      <div className="bw-top">
+        <b>영상 시청 보너스</b>
+        <span>{done ? '오늘 30 USDT 모두 받았어요' : playing ? `시청 중 · 다음 보너스까지 ${mm(Math.max(0, nextAt - sec))}` : '영상을 틀면 시간이 쌓여요'}</span>
+      </div>
+      <div className="bw-bar">
+        <i style={{ width: (sec / full) * 100 + '%' }} />
+        {Array.from({ length: WATCH_STEPS }, (_, k) => (
+          <em key={k} className={t.paid > k ? 'got' : ''} style={{ left: ((k + 1) / WATCH_STEPS) * 100 + '%' }}>
+            +{WATCH_REWARD}
+          </em>
+        ))}
+      </div>
+      {!compact && (
+        <small className="muted">
+          오늘 {mm(sec)} 시청 · 어떤 사이트든 영상이 재생되면 10분마다 {WATCH_REWARD} USDT (하루 최대 {WATCH_REWARD * WATCH_STEPS} USDT, 00:00 KST 초기화)
+        </small>
+      )}
     </div>
   );
 }

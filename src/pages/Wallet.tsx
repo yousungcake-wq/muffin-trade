@@ -19,6 +19,7 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
   moneybox: '머니박스',
   migration: '개편 정산',
   farm: '농장',
+  watch: '영상 시청',
 };
 
 const ACTION: Record<string, string> = { open: '진입', add: '추가 진입', close: '종료', liquidation: '강제 청산', tp: '익절', sl: '손절' };

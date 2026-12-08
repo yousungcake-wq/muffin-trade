@@ -129,6 +129,7 @@ export const OPS: Record<string, Op> = {
   // ── 지갑 ──
   claimAttendance: (s, _a, { now }) => G.claimAttendance(s, now),
   openBox: (s, _a, { now }) => G.openBox(s, now, secureRandom()),
+  watchTick: (s, _a, { now }) => G.watchTick(s, now),
 
   // ── 즉시 결과 카지노 ──
   dice(s, a, { now }) {

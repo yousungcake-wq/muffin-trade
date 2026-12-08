@@ -474,6 +474,40 @@ export function claimAttendance(s: GameState, now: number): GameEvent {
   };
 }
 
+// ── 영상 시청 보너스 ──────────────────────────────────────────
+// 브라우저에서 영상이 재생되는 동안 화면이 30초마다 신호를 보낸다. 서버는 신호 사이 시간을
+// (최대 WATCH_GAP 까지) 오늘 시청 시간으로 더하고, 10·20·30분에 10 USDT 씩 준다.
+
+export const WATCH_STEP_SEC = 600;
+export const WATCH_REWARD = 10;
+export const WATCH_STEPS = 3;
+/** 신호 하나로 인정하는 최대 시간 (초). 이보다 오래 끊겼다 오면 0 부터 다시 잰다 */
+export const WATCH_GAP = 35;
+export const WATCH_TICK_MS = 30_000;
+
+export function watchToday(s: GameState, now: number) {
+  const day = dayKey(now);
+  return s.watch?.day === day ? s.watch : { day, sec: 0, paid: 0, at: 0 };
+}
+
+/** 재생 중 신호. 시청 시간을 더하고 단계에 닿으면 보너스 지급 */
+export function watchTick(s: GameState, now: number): GameEvent | { sec: number; paid: number } {
+  const w = { ...watchToday(s, now) };
+  const gap = (now - w.at) / 1000;
+  if (w.at && gap > 0 && gap <= WATCH_GAP + 10) w.sec = Math.min(WATCH_STEP_SEC * WATCH_STEPS, w.sec + Math.min(gap, WATCH_GAP));
+  w.at = now;
+  let paid = 0;
+  while (w.paid < WATCH_STEPS && w.sec >= WATCH_STEP_SEC * (w.paid + 1)) {
+    w.paid++;
+    paid += WATCH_REWARD;
+    s.balance += WATCH_REWARD;
+    ledger(s, now, 'watch', WATCH_REWARD, `영상 시청 ${w.paid * 10}분 보너스`);
+  }
+  s.watch = w;
+  if (paid) return { kind: 'success', text: `영상 시청 ${w.paid * 10}분 보너스 +${paid} USDT${w.paid >= WATCH_STEPS ? ' · 오늘 보너스를 모두 받았어요' : ''}` };
+  return { sec: w.sec, paid: w.paid };
+}
+
 export function boxesOpenedToday(s: GameState, now: number) {
   return s.boxDay === dayKey(now) ? (s.boxDayCount ?? 0) : 0;
 }
