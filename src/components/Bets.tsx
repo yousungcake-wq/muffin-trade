@@ -18,6 +18,9 @@ export const GAME_NAME: Record<GameId, string> = {
   chicken: 'Chicken',
   moles: 'Moles',
   flip: 'Flip',
+  viper: 'Viper',
+  balloon: 'Balloon',
+  slot: 'Muffin Blast',
   binary: '바이너리',
 };
 

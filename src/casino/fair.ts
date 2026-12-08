@@ -33,10 +33,15 @@ function hmacKey(serverSeed: string) {
   return k;
 }
 
-export async function floats(serverSeed: string, clientSeed: string, nonce: number, count: number): Promise<number[]> {
+export function floats(serverSeed: string, clientSeed: string, nonce: number, count: number): Promise<number[]> {
+  return floatsAt(serverSeed, clientSeed, nonce, 0, count);
+}
+
+/** round startRound 부터 count 개 (슬롯처럼 스핀마다 다른 구간을 쓰는 게임용) */
+export async function floatsAt(serverSeed: string, clientSeed: string, nonce: number, startRound: number, count: number): Promise<number[]> {
   const key = await hmacKey(serverSeed);
   const out: number[] = [];
-  for (let round = 0; out.length < count; round++) {
+  for (let round = startRound; out.length < count; round++) {
     const bytes = new Uint8Array(await subtle.sign('HMAC', key, enc.encode(`${clientSeed}:${nonce}:${round}`)));
     for (let i = 0; i < 32 && out.length < count; i += 4) {
       out.push(bytes[i] / 256 + bytes[i + 1] / 256 ** 2 + bytes[i + 2] / 256 ** 3 + bytes[i + 3] / 256 ** 4);

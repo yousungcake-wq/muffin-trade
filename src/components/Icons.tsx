@@ -104,6 +104,27 @@ export const I = {
       <path d="M12 9.5v5" />
     </svg>
   ),
+  Snake: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M5 19c0-3 3-4 7-4s7-1 7-4-3-4-7-4-6-1-6-3" />
+      <path d="M6 4h3.5" />
+      <path d="M17.5 19H5" />
+    </svg>
+  ),
+  Balloon: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M12 16c-3.6 0-6-3.2-6-6.5a6 6 0 0 1 12 0c0 3.3-2.4 6.5-6 6.5Z" />
+      <path d="m11 16 1 1.5 1-1.5M12 17.5c0 2-1.5 2-1.5 4" />
+      <path d="M9.2 8.5a3 3 0 0 1 2-2" />
+    </svg>
+  ),
+  Slot: (p: P) => (
+    <svg {...base(p)}>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M9 5v14M15 5v14" />
+      <path d="M5.2 12h1.6M11.2 12h1.6M17.2 12h1.6" />
+    </svg>
+  ),
   Binary: (p: P) => (
     <svg {...base(p)}>
       <path d="M3 17 9 11l4 4 8-8" />

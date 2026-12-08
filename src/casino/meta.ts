@@ -13,5 +13,8 @@ export const GAME_META: Record<CasinoGame, { name: string; desc: string; icon: I
   chicken: { name: 'Chicken', desc: '차를 피해 한 칸씩 건너요. 멀리 갈수록 배당이 커져요.', icon: I.Chicken, hue: ['#ffcf3f', '#c2560f'] },
   moles: { name: 'Moles', desc: '두더지가 나올 구멍을 골라 내리쳐요.', icon: I.Mole, hue: ['#8bd450', '#3d7a1c'] },
   flip: { name: 'Flip', desc: '앞면일까 뒷면일까. 맞힐 때마다 두 배.', icon: I.Coin, hue: ['#5b8cff', '#2a2f9e'] },
+  viper: { name: 'Viper', desc: '주사위를 굴려 보드를 돌아요. 뱀을 피해 배율을 쌓아요.', icon: I.Snake, hue: ['#2fd18b', '#0d5b4a'] },
+  balloon: { name: 'Balloon', desc: '펌프할수록 커지는 배율. 터지기 전에 내려요.', icon: I.Balloon, hue: ['#ff5fa2', '#8e1f63'] },
+  slot: { name: 'Muffin Blast', desc: '8개 이상 모이면 터지는 스캐터 슬롯. 배율 폭탄과 프리스핀.', icon: I.Slot, hue: ['#ff7a3d', '#7a1fa8'] },
   crash: { name: 'Crash', desc: '올라가는 배당, 터지기 전에 내려요.', icon: I.Rocket, hue: ['#f2b544', '#9a5b0d'] },
 };

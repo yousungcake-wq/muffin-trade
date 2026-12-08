@@ -8,8 +8,8 @@ import { DEFAULT_LEVERAGE } from './engine/config';
 
 /** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
 export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser';
-export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip';
-export const CASINO_GAMES: CasinoGame[] = ['dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno'];
+export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot';
+export const CASINO_GAMES: CasinoGame[] = ['slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno'];
 
 interface UiState {
   page: Page;

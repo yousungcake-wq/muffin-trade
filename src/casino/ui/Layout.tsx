@@ -4,7 +4,7 @@ import { GAME_META } from '../meta';
 import { I } from '../../components/Icons';
 import type { BetRecord } from '../../engine/types';
 
-export function GameLayout({ game, panel, stage, info }: { game: CasinoGame; panel: ReactNode; stage: ReactNode; info?: ReactNode }) {
+export function GameLayout({ game, panel, stage, info, rtp = 99 }: { game: CasinoGame; panel: ReactNode; stage: ReactNode; info?: ReactNode; rtp?: number }) {
   const m = GAME_META[game];
   return (
     <div className="game">
@@ -19,7 +19,7 @@ export function GameLayout({ game, panel, stage, info }: { game: CasinoGame; pan
           <span className="muted hide-sm">MuffinX Originals</span>
         </div>
         <div className="gf-right">
-          <span className="chip">RTP 99%</span>
+          <span className="chip">RTP {rtp}%</span>
           <button className="link-btn" onClick={() => go('fairness')}>
             <I.Shield size={14} /> 공정성
           </button>

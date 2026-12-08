@@ -3,9 +3,10 @@
  * 서버는 요청을 한 줄로 처리하므로 연타해도 nonce 가 겹치지 않는다.
  */
 import { send } from '../engine/store';
-import type { BetRecord, ChickenRound, CrashRound, FlipRound, HiloCard, HiloGuess, HiloRound, MinesRound } from '../engine/types';
+import type { BalloonRound, BetRecord, ChickenRound, CrashRound, FlipRound, HiloCard, HiloGuess, HiloRound, MinesRound, ViperRound } from '../engine/types';
+import type { SlotResult } from './slot';
 import type * as E from './engine';
-import type { ChickenLevel, KenoRisk, PlinkoRisk } from './games';
+import type { BalloonLevel, ChickenLevel, KenoRisk, PlinkoRisk, ViperLevel } from './games';
 
 type R<F extends (...a: never[]) => unknown> = ReturnType<F>;
 
@@ -34,6 +35,16 @@ export const cashoutChicken = () => send<{ rec: BetRecord; death: number }>('cas
 export const startFlip = (amount: number) => send<FlipRound>('startFlip', { amount });
 export const pickFlip = (side: number) => send<{ coin: number; correct: boolean; rec?: BetRecord }>('pickFlip', side);
 export const cashoutFlip = () => send<{ rec: BetRecord }>('cashoutFlip');
+
+export const startViper = (inp: { amount: number; level: ViperLevel }) => send<ViperRound>('startViper', inp);
+export const rollViper = () => send<{ dice: [number, number]; pos: number; prod: number; dead: boolean; rec?: BetRecord; all?: number[] }>('rollViper');
+export const cashoutViper = () => send<{ rec: BetRecord; all: number[] }>('cashoutViper');
+
+export const startBalloon = (inp: { amount: number; level: BalloonLevel }) => send<BalloonRound>('startBalloon', inp);
+export const pumpBalloon = () => send<{ popped: boolean; pumps: number; rec?: BetRecord; pop?: number }>('pumpBalloon');
+export const cashoutBalloon = () => send<{ rec: BetRecord; pop: number }>('cashoutBalloon');
+
+export const playSlot = (inp: { amount: number; buy: boolean }) => send<{ rec: BetRecord; res: SlotResult }>('slot', inp);
 
 /** 시드 교체 (진행 중인 게임이 있으면 서버가 거절) */
 export const rotateSeed = (clientSeed?: string) => send('rotateSeed', clientSeed?.trim() || undefined);

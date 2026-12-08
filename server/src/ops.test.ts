@@ -41,6 +41,34 @@ describe('server ops', () => {
     expect(r.layout).toHaveLength(24);
   });
 
+  it('바이퍼 · 풍선: 남은 주사위와 터지는 펌프는 끝날 때까지 가려진다', async () => {
+    const s = await fresh();
+    const v = (await run(s, 'startViper', { amount: 1, level: 'easy' })) as { dice: number[] };
+    expect(v.dice).toEqual([]);
+    expect(s.active.viper!.dice).toHaveLength(200);
+    const r = (await run(s, 'rollViper')) as { dice: number[]; rec?: unknown; all?: number[] };
+    expect(viewState(s).active.viper?.dice.length ?? 0).toBeLessThanOrEqual(2);
+    if (!r.rec) {
+      const c = (await run(s, 'cashoutViper')) as { all: number[] };
+      expect(c.all).toHaveLength(200);
+    } else expect(r.all).toHaveLength(200);
+    const b = (await run(s, 'startBalloon', { amount: 1, level: 'medium' })) as { pop: number };
+    expect(b.pop).toBe(-1);
+    expect(viewState(s).active.balloon!.pop).toBe(-1);
+    expect(s.active.balloon!.pop).toBeGreaterThanOrEqual(0);
+  });
+
+  it('슬롯: 구매는 100배를 받고 nonce 를 하나 쓴다', async () => {
+    const s = await fresh(1000);
+    const n = s.fair.nonce;
+    const r = (await run(s, 'slot', { amount: 1, buy: true })) as { rec: { amount: number; payout: number }; res: { free: unknown[] } };
+    expect(r.rec.amount).toBe(100);
+    expect(r.res.free.length).toBeGreaterThanOrEqual(10);
+    expect(s.fair.nonce).toBe(n + 1);
+    expect(s.balance).toBeCloseTo(900 + r.rec.payout, 6);
+    await expect(run(s, 'slot', { amount: 100, buy: true })).rejects.toThrow();
+  });
+
   it('잘못된 인자는 거절한다', async () => {
     const s = await fresh();
     await expect(run(s, 'dice', { amount: '1', target: 50, over: true })).rejects.toThrow();

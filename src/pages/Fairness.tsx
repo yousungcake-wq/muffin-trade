@@ -17,6 +17,9 @@ const GAMES: { value: VerifyGame; label: string }[] = [
   { value: 'chicken', label: 'Chicken' },
   { value: 'moles', label: 'Moles' },
   { value: 'flip', label: 'Flip' },
+  { value: 'viper', label: 'Viper' },
+  { value: 'balloon', label: 'Balloon' },
+  { value: 'slot', label: 'Muffin Blast' },
 ];
 
 function Copy({ text }: { text: string }) {

@@ -7,6 +7,7 @@ import { GameError, debit, settleBet } from '../engine/game';
 import type { BetRecord, BinaryPosition, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
 import { uid } from '../lib/rng';
 import * as R from './games';
+import * as S from './slot';
 
 export interface Meta {
   nonce: number;
@@ -386,4 +387,131 @@ function finishFlip(s: GameState, mult: number, now: number): BetRecord {
     clientSeed: g.clientSeed,
     serverSeedHash: g.serverSeedHash,
   });
+}
+
+// ── Viper ────────────────────────────────────────────────────
+
+export function startViper(s: GameState, inp: { amount: number; level: R.ViperLevel }, fs: number[], meta: Meta, now: number) {
+  busy(s, 'viper');
+  checkAmount(inp.amount);
+  if (!R.VIPER[inp.level]) throw new GameError('난이도를 골라 주세요.');
+  debit(s, inp.amount);
+  const dice: number[] = [];
+  for (let i = 0; i < R.VIPER_ROLLS; i++) dice.push(...R.viperDice(fs, i));
+  s.active.viper = { amount: inp.amount, level: inp.level, dice, rolls: 0, pos: 0, prod: 1, ...meta, startedAt: now };
+  return s.active.viper;
+}
+
+/** 주사위 굴림. 뱀이면 rec(0배), 최대 굴림에 닿으면 자동 정산 */
+export function rollViper(s: GameState, now: number): { dice: [number, number]; pos: number; prod: number; dead: boolean; rec?: BetRecord } {
+  const g = s.active.viper;
+  if (!g) throw new GameError('진행 중인 바이퍼 게임이 없어요.');
+  const i = g.rolls;
+  const dice: [number, number] = [g.dice[2 * i], g.dice[2 * i + 1]];
+  const board = R.viperBoard(g.level);
+  g.rolls++;
+  g.pos = (g.pos + dice[0] + dice[1]) % R.VIPER_TILES;
+  g.prod = Math.round(g.prod * board[g.pos] * 1e9) / 1e9;
+  const out = { dice, pos: g.pos, prod: g.prod, dead: g.prod === 0 };
+  if (out.dead) return { ...out, rec: finishViper(s, 0, now) };
+  if (g.rolls >= R.VIPER_ROLLS) return { ...out, rec: finishViper(s, R.viperMultiplier(g.prod), now) };
+  return out;
+}
+
+export function cashoutViper(s: GameState, now: number): BetRecord {
+  const g = s.active.viper;
+  if (!g) throw new GameError('진행 중인 바이퍼 게임이 없어요.');
+  if (!g.rolls) throw new GameError('한 번 이상 굴려야 캐시아웃할 수 있어요.');
+  return finishViper(s, R.viperMultiplier(g.prod), now);
+}
+
+function finishViper(s: GameState, mult: number, now: number): BetRecord {
+  const g = s.active.viper!;
+  delete s.active.viper;
+  return settleBet(s, {
+    time: now,
+    game: 'viper',
+    amount: g.amount,
+    multiplier: mult,
+    detail: `${R.VIPER[g.level].label} · ${g.rolls}번 굴림 · ${mult ? fmtM(mult) : '뱀'}`,
+    result: mult || undefined,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
+}
+
+// ── Balloon ──────────────────────────────────────────────────
+
+export function startBalloon(s: GameState, inp: { amount: number; level: R.BalloonLevel }, fs: number[], meta: Meta, now: number) {
+  busy(s, 'balloon');
+  checkAmount(inp.amount);
+  if (!R.BALLOON[inp.level]) throw new GameError('난이도를 골라 주세요.');
+  debit(s, inp.amount);
+  s.active.balloon = { amount: inp.amount, level: inp.level, pop: R.balloonPop(fs, inp.level), pumps: 0, ...meta, startedAt: now };
+  return s.active.balloon;
+}
+
+/** 펌프 한 번. 터지면 rec(0배), 최대치에 닿으면 자동 정산 */
+export function pumpBalloon(s: GameState, now: number): { popped: boolean; pumps: number; rec?: BetRecord } {
+  const g = s.active.balloon;
+  if (!g) throw new GameError('진행 중인 풍선 게임이 없어요.');
+  if (g.pop === g.pumps) return { popped: true, pumps: g.pumps, rec: finishBalloon(s, 0, now) };
+  g.pumps++;
+  if (g.pumps >= R.balloonMax(g.level)) return { popped: false, pumps: g.pumps, rec: finishBalloon(s, R.balloonMultiplier(g.level, g.pumps), now) };
+  return { popped: false, pumps: g.pumps };
+}
+
+export function cashoutBalloon(s: GameState, now: number): BetRecord {
+  const g = s.active.balloon;
+  if (!g) throw new GameError('진행 중인 풍선 게임이 없어요.');
+  if (!g.pumps) throw new GameError('한 번 이상 펌프해야 캐시아웃할 수 있어요.');
+  return finishBalloon(s, R.balloonMultiplier(g.level, g.pumps), now);
+}
+
+function finishBalloon(s: GameState, mult: number, now: number): BetRecord {
+  const g = s.active.balloon!;
+  delete s.active.balloon;
+  return settleBet(s, {
+    time: now,
+    game: 'balloon',
+    amount: g.amount,
+    multiplier: mult,
+    detail: `${R.BALLOON[g.level].label} · ${g.pumps}번 펌프 · ${mult ? fmtM(mult) : '펑'}`,
+    result: mult || undefined,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
+}
+
+// ── Muffin Blast (슬롯) ──────────────────────────────────────
+
+/** 슬롯 비용 검사 (결과 계산 전에 서버가 먼저 부른다) */
+export function checkSlot(s: GameState, inp: { amount: number; buy: boolean }) {
+  checkAmount(inp.amount);
+  const cost = inp.buy ? Math.round(inp.amount * S.BUY_COST * 100) / 100 : inp.amount;
+  if (cost > MAX_BET) throw new GameError(`보너스 구매 비용은 최대 ${MAX_BET.toLocaleString()} USDT 예요.`);
+  if (cost > s.balance + 1e-9) throw new GameError('잔고가 부족해요.');
+  return cost;
+}
+
+/** 결과(res)는 서버가 시드로 미리 계산해 넘긴다. 기록 금액 = 실제 비용, 배당 = 당첨 / 비용 */
+export function betSlot(s: GameState, inp: { amount: number; buy: boolean }, res: S.SlotResult, meta: Meta, now: number) {
+  const cost = checkSlot(s, inp);
+  debit(s, cost);
+  const payout = Math.floor(inp.amount * res.win * 1e8) / 1e8;
+  const fsN = res.free.length;
+  const rec = settleBet(s, {
+    time: now,
+    game: 'slot',
+    amount: cost,
+    multiplier: Math.floor((payout / cost) * 1e4) / 1e4,
+    payout,
+    detail: `${inp.buy ? '보너스 구매 · ' : ''}${fsN ? `프리스핀 ${fsN}회 · ` : ''}${res.win ? fmtM(res.win) : '꽝'}${res.capped ? ' (최대)' : ''}`,
+    // 구매는 비용(100×) 대비 배수가 의미 있으므로 결과값을 따로 두지 않는다
+    result: inp.buy ? undefined : res.win || undefined,
+    ...meta,
+  });
+  return { rec, res };
 }

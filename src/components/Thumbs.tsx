@@ -186,6 +186,59 @@ const ART: Record<CasinoGame, JSX.Element> = {
       </g>
     </g>
   ),
+  viper: (
+    <g>
+      {[0, 1, 2, 3].map((r) =>
+        [0, 1, 2, 3].map((c) =>
+          r === 0 || r === 3 || c === 0 || c === 3 ? (
+            <rect key={r + '-' + c} x={-52 + c * 26} y={-56 + r * 26} width="23" height="23" rx="5" fill={(r + c) % 2 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.12)'} />
+          ) : null,
+        ),
+      )}
+      <path d="M-34 30c10-14 22 6 32-8s20-2 26-18" stroke="#ffd257" strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path d="M-34 30c10-14 22 6 32-8s20-2 26-18" stroke="#1b8a5a" strokeWidth="3" fill="none" strokeLinecap="round" strokeDasharray="2 6" />
+      <circle cx="25" cy="3" r="9" fill="#ffd257" />
+      <circle cx="28" cy="0" r="2.2" fill="#1b2a3a" />
+      <path d="M33 6l6 3-6 1" stroke="#ff4d6d" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <g transform="translate(-6 -10) rotate(-12)">
+        <rect x="-11" y="-11" width="22" height="22" rx="5" fill={W} />
+        {pip(-5, -5)}
+        {pip(5, 5)}
+      </g>
+    </g>
+  ),
+  balloon: (
+    <g>
+      <ellipse cx="2" cy="4" rx="38" ry="44" fill={S} />
+      <ellipse cx="0" cy="0" rx="38" ry="44" fill="#ff5fa2" />
+      <ellipse cx="-14" cy="-18" rx="9" ry="14" fill="#fff" opacity=".35" transform="rotate(-24 -14 -18)" />
+      <path d="M-5 44h10l-5 7z" fill="#d93d83" />
+      <path d="M0 51c-6 8 6 10 0 18" stroke={W} strokeWidth="2" fill="none" />
+      <text y="10" textAnchor="middle" className="thumb-big" fill="#fff">
+        ×24
+      </text>
+      <path d="M44-30l8-6M46-14h10M-44-30l-8-6" stroke={W} strokeWidth="3" strokeLinecap="round" />
+    </g>
+  ),
+  slot: (
+    <g>
+      <rect x="-56" y="-46" width="112" height="92" rx="12" fill="rgba(0,0,0,.25)" />
+      {[0, 1, 2].map((c) =>
+        [0, 1, 2].map((r) => (
+          <rect key={c + '-' + r} x={-50 + c * 34} y={-40 + r * 28} width="30" height="24" rx="6" fill="rgba(255,255,255,.16)" />
+        )),
+      )}
+      <text x="-35" y="-21" textAnchor="middle" fontSize="18">🧁</text>
+      <text x="-1" y="-21" textAnchor="middle" fontSize="18">🍩</text>
+      <text x="33" y="-21" textAnchor="middle" fontSize="18">🍰</text>
+      <text x="-35" y="7" textAnchor="middle" fontSize="18">🍪</text>
+      <text x="33" y="7" textAnchor="middle" fontSize="18">🧁</text>
+      <text x="-1" y="35" textAnchor="middle" fontSize="18">🧁</text>
+      <circle cx="-1" cy="1" r="15" fill="#ffd257" stroke="#fff" strokeWidth="3" />
+      <text x="-1" y="6" textAnchor="middle" fontSize="12" fontWeight="800" fill="#7a1fa8">×50</text>
+      <path d="M-62-52l10 8M62-52l-10 8M-62 52l10-8M62 52l-10-8" stroke="#ffd257" strokeWidth="3" strokeLinecap="round" />
+    </g>
+  ),
   crash: (
     <g>
       <path d="M-55 45h110M-55 45v-95" stroke="rgba(255,255,255,.3)" strokeWidth="2" />

@@ -1,7 +1,8 @@
-import { floats, sha256 } from './fair';
+import { floats, floatsAt, sha256 } from './fair';
+import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from './slot';
 import * as R from './games';
 
-export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip';
+export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot';
 
 export interface VerifyOpts {
   mines: number;
@@ -60,6 +61,33 @@ export async function verify(game: VerifyGame, serverSeed: string, clientSeed: s
         .sort((a, b) => a - b)
         .join(', ')}`;
       break;
+    case 'viper': {
+      const all = await floats(serverSeed, clientSeed, nonce, R.VIPER_ROLLS * 2);
+      const d = Array.from({ length: 12 }, (_, i) => R.viperDice(all, i));
+      result =
+        `주사위 ${d.map(([a, b]) => `${a}+${b}`).join(' ')} … · ` +
+        R.VIPER_LEVELS.map((l) => {
+          const w = R.viperWalk(l, d.flat(), d.length);
+          const n = w.dead ? w.path.length : d.length;
+          return `${R.VIPER[l].label} ${w.dead ? n + '번째 굴림에 뱀' : n + '번 생존'}`;
+        }).join(' · ');
+      break;
+    }
+    case 'balloon':
+      result =
+        '터지는 펌프 ' +
+        R.BALLOON_LEVELS.map((l) => {
+          const p = R.balloonPop(fs, l);
+          return `${R.BALLOON[l].label} ${p >= R.balloonMax(l) ? '없음' : p + 1 + '번째'}`;
+        }).join(' · ');
+      break;
+    case 'slot': {
+      const run = (buy: boolean) => playSlot(buy, (j) => floatsAt(serverSeed, clientSeed, nonce, j * SPIN_ROUNDS, SPIN_FLOATS));
+      const [a, b] = await Promise.all([run(false), run(true)]);
+      const fmt = (r: Awaited<ReturnType<typeof run>>) => `${r.win.toFixed(2)}×${r.free.length ? ` (프리스핀 ${r.free.length}회)` : ''}`;
+      result = `일반 스핀 ${fmt(a)} · 보너스 구매였다면 ${fmt(b)} (구매 비용 100× 기준)`;
+      break;
+    }
     case 'flip':
       result = `동전 순서 ${fs
         .slice(0, R.FLIP_MAX)

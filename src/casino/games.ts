@@ -286,3 +286,78 @@ export const flipCoin = (f: number) => (f < 0.5 ? 0 : 1);
 export function flipMultiplier(wins: number): number {
   return wins <= 0 ? 1 : floorTo(RTP * 2 ** wins, 2);
 }
+
+// ── Viper (뱀 보드) ─────────────────────────────────────────
+// 12칸 원형 보드. 6칸 무늬를 두 번 반복한다 (0번 칸 = 출발, 배율 1).
+// 주사위 두 개의 합을 6으로 나눈 나머지는 균등(각 6/36)하므로, 어느 칸에 있든
+// 다음 칸 배율의 기댓값 = 무늬 평균 = 1. 그래서 언제 멈춰도 RTP 는 정확히 99%.
+// 배율 0 = 뱀 (그 판 끝).
+
+export type ViperLevel = 'easy' | 'medium' | 'hard' | 'expert';
+export const VIPER_TILES = 12;
+/** 한 판 최대 굴림 (닿으면 자동 캐시아웃) */
+export const VIPER_ROLLS = 100;
+export const VIPER: Record<ViperLevel, { pattern: number[]; label: string }> = {
+  easy: { pattern: [1, 1.2, 1.1, 0, 1.3, 1.4], label: '쉬움' },
+  medium: { pattern: [1, 1.5, 0, 1.3, 0, 2.2], label: '보통' },
+  hard: { pattern: [1, 2, 0, 3, 0, 0], label: '어려움' },
+  expert: { pattern: [1, 0, 0, 5, 0, 0], label: '극한' },
+};
+export const VIPER_LEVELS = Object.keys(VIPER) as ViperLevel[];
+
+export function viperBoard(level: ViperLevel): number[] {
+  const p = VIPER[level].pattern;
+  return [...p, ...p];
+}
+
+/** 굴림 i 의 주사위 두 개 (float 2i, 2i+1) */
+export function viperDice(fs: number[], i: number): [number, number] {
+  return [1 + Math.floor(fs[2 * i] * 6), 1 + Math.floor(fs[2 * i + 1] * 6)];
+}
+
+/** 미리 정해진 주사위로 굴림 n번을 진행: 위치·누적 배율(RTP 적용 전)·뱀에 물렸는지 */
+export function viperWalk(level: ViperLevel, dice: number[], n: number): { pos: number; prod: number; dead: boolean; path: number[] } {
+  const board = viperBoard(level);
+  let pos = 0;
+  let prod = 1;
+  const path: number[] = [];
+  for (let i = 0; i < n; i++) {
+    pos = (pos + dice[2 * i] + dice[2 * i + 1]) % VIPER_TILES;
+    path.push(pos);
+    prod *= board[pos];
+    if (board[pos] === 0) return { pos, prod: 0, dead: true, path };
+  }
+  return { pos, prod, dead: false, path };
+}
+
+export function viperMultiplier(prod: number): number {
+  return prod <= 0 ? 0 : floorTo(RTP * prod, 2);
+}
+
+// ── Balloon (풍선 펌프) ─────────────────────────────────────
+// 25칸 중 핀 p개. 펌프 한 번 = 남은 칸 하나를 고르는 것과 같다 (마인과 같은 수학).
+
+export type BalloonLevel = 'easy' | 'medium' | 'hard' | 'expert';
+export const BALLOON_SLOTS = 25;
+export const BALLOON: Record<BalloonLevel, { pins: number; label: string }> = {
+  easy: { pins: 1, label: '쉬움' },
+  medium: { pins: 3, label: '보통' },
+  hard: { pins: 5, label: '어려움' },
+  expert: { pins: 10, label: '극한' },
+};
+export const BALLOON_LEVELS = Object.keys(BALLOON) as BalloonLevel[];
+
+export const balloonMax = (level: BalloonLevel) => BALLOON_SLOTS - BALLOON[level].pins;
+
+/** 몇 번째 펌프(0부터)에서 터지는지. 끝까지 안 터지면 balloonMax */
+export function balloonPop(fs: number[], level: BalloonLevel): number {
+  const { pins } = BALLOON[level];
+  for (let i = 0; i < balloonMax(level); i++) if (fs[i] < pins / (BALLOON_SLOTS - i)) return i;
+  return balloonMax(level);
+}
+
+export function balloonMultiplier(level: BalloonLevel, pumps: number): number {
+  if (pumps <= 0) return 1;
+  const { pins } = BALLOON[level];
+  return floorTo((RTP * choose(BALLOON_SLOTS, pumps)) / choose(BALLOON_SLOTS - pins, pumps), 2);
+}

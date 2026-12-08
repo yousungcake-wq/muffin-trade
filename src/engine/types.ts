@@ -55,7 +55,7 @@ export interface LedgerEntry {
 
 // ── 카지노 ──────────────────────────────────────────────────
 
-export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'binary';
+export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'binary';
 
 export interface BetRecord {
   id: string;
@@ -148,12 +148,41 @@ export interface FlipRound {
   startedAt: number;
 }
 
+export interface ViperRound {
+  amount: number;
+  level: 'easy' | 'medium' | 'hard' | 'expert';
+  /** 미리 정해진 주사위 (굴림마다 2개). UI에는 굴린 것까지만 노출 */
+  dice: number[];
+  rolls: number;
+  pos: number;
+  /** 누적 배율 (RTP 적용 전) */
+  prod: number;
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
+export interface BalloonRound {
+  amount: number;
+  level: 'easy' | 'medium' | 'hard' | 'expert';
+  /** 터지는 펌프 (UI에는 끝날 때까지 노출하지 않음) */
+  pop: number;
+  pumps: number;
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
 export interface ActiveGames {
   mines?: MinesRound;
   hilo?: HiloRound;
   crash?: CrashRound;
   chicken?: ChickenRound;
   flip?: FlipRound;
+  viper?: ViperRound;
+  balloon?: BalloonRound;
 }
 
 // ── 바이너리 ─────────────────────────────────────────────────

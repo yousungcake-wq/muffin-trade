@@ -6,8 +6,9 @@ import * as G from '../../src/engine/game';
 import { GameError } from '../../src/engine/game';
 import * as C from '../../src/casino/engine';
 import * as F from '../../src/farm/farm';
-import { floats, rotate } from '../../src/casino/fair';
-import { CHICKEN, hiloCard, type ChickenLevel, type KenoRisk, type PlinkoRisk } from '../../src/casino/games';
+import { floats, floatsAt, rotate } from '../../src/casino/fair';
+import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from '../../src/casino/slot';
+import { BALLOON_LEVELS, CHICKEN, VIPER_LEVELS, VIPER_ROLLS, hiloCard, type ChickenLevel, type KenoRisk, type PlinkoRisk } from '../../src/casino/games';
 import { BINARY_DURATIONS, MAX_LEVERAGE } from '../../src/engine/config';
 import { secureRandom } from '../../src/lib/rng';
 import type { FairState, GameState, HiloGuess, Side } from '../../src/engine/types';
@@ -219,6 +220,50 @@ export const OPS: Record<string, Op> = {
   },
   pickFlip: (s, a, { now }) => C.pickFlip(s, int(a, '면'), now),
   cashoutFlip: (s, _a, { now }) => ({ rec: C.cashoutFlip(s, now) }),
+
+  async startViper(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), level: oneOf(o.level, VIPER_LEVELS, '난이도') };
+    return hideRound(await withFloats(s, VIPER_ROLLS * 2, (fs, m) => C.startViper(s, inp, fs, m, now)));
+  },
+  rollViper(s, _a, { now }) {
+    const g = s.active.viper;
+    const r = C.rollViper(s, now);
+    // 끝나면 남은 주사위도 공개 (검증용)
+    return r.rec ? { ...r, all: g!.dice } : r;
+  },
+  cashoutViper(s, _a, { now }) {
+    const g = s.active.viper;
+    const rec = C.cashoutViper(s, now);
+    return { rec, all: g!.dice };
+  },
+
+  async startBalloon(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), level: oneOf(o.level, BALLOON_LEVELS, '난이도') };
+    return hideRound(await withFloats(s, 24, (fs, m) => C.startBalloon(s, inp, fs, m, now)));
+  },
+  pumpBalloon(s, _a, { now }) {
+    const g = s.active.balloon;
+    const r = C.pumpBalloon(s, now);
+    return r.rec ? { ...r, pop: g!.pop } : r;
+  },
+  cashoutBalloon(s, _a, { now }) {
+    const g = s.active.balloon;
+    const rec = C.cashoutBalloon(s, now);
+    return { rec, pop: g!.pop };
+  },
+
+  async slot(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), buy: !!o.buy };
+    C.checkSlot(s, inp);
+    const f = s.fair;
+    const meta = { nonce: f.nonce, clientSeed: f.clientSeed, serverSeedHash: f.serverSeedHash };
+    const res = await playSlot(inp.buy, (j) => floatsAt(f.serverSeed, f.clientSeed, f.nonce, j * SPIN_ROUNDS, SPIN_FLOATS));
+    s.fair.nonce++;
+    return C.betSlot(s, inp, res, meta, now);
+  },
 
   async rotateSeed(s, a) {
     if (Object.values(s.active).some(Boolean)) throw new GameError('진행 중인 게임을 끝낸 뒤 시드를 바꿀 수 있어요.');
