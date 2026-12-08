@@ -11,6 +11,9 @@ import { FarmPage } from './pages/Farm';
 import { useEffect } from 'react';
 import { useGame, useMarket, useUi } from './ui';
 import { watchFast } from './market/feed';
+import { GamesPage } from './pages/Games';
+import { MarketsPage } from './pages/Markets';
+import { BrowserPage } from './pages/Browser';
 
 /**
  * 빠른 시세(최우선 호가)는 어느 화면에 있든 계속 받는다.
@@ -44,12 +47,15 @@ export function App() {
   const page = useUi((u) => u.page);
   const error = useMarket((m) => m.error);
   const ready = useMarket((m) => m.ready);
-  const needsMarket = page === 'futures' || page === 'binary';
+  const needsMarket = page === 'futures' || page === 'binary' || page === 'markets';
   useFastFeed();
   return (
     <Shell>
       {error && needsMarket && <div className="banner">{error}</div>}
       {page === 'lobby' && <LobbyPage />}
+      {page === 'games' && <GamesPage />}
+      {page === 'markets' && (ready ? <MarketsPage /> : <Skeleton />)}
+      {page === 'browser' && <BrowserPage />}
       {page === 'casino' && <CasinoPage />}
       {page === 'futures' && (ready ? <TradePage /> : <Skeleton />)}
       {page === 'binary' && (ready ? <BinaryPage /> : <Skeleton />)}

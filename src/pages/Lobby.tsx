@@ -1,4 +1,4 @@
-import { CASINO_GAMES, go, hrefOf, useGame, useMarket, useNow } from '../ui';
+import { CASINO_GAMES, go, hrefOf, useGame, useMarket, useNow, type Page } from '../ui';
 import { GameThumb } from '../components/Thumbs';
 import { MyBets } from '../components/Bets';
 import { I } from '../components/Icons';
@@ -77,7 +77,7 @@ function Promos() {
   );
 }
 
-function CryptoCard({ page, title, desc, symbol }: { page: 'futures' | 'binary'; title: string; desc: string; symbol: string }) {
+export function CryptoCard({ page, title, desc, symbol }: { page: 'futures' | 'binary'; title: string; desc: string; symbol: string }) {
   const t = useMarket((m) => m.tickers[symbol]);
   return (
     <a className="crypto-card" href={hrefOf(page)} onClick={(e) => (e.preventDefault(), go(page))}>
@@ -104,19 +104,31 @@ function CryptoCard({ page, title, desc, symbol }: { page: 'futures' | 'binary';
   );
 }
 
+/** 섹션 머리: 제목 + 오른쪽 '전체보기 ›' */
+export function SecHead({ icon, title, sub, more }: { icon: JSX.Element; title: string; sub?: string; more?: Page }) {
+  return (
+    <div className="sec-head">
+      <h2>
+        {icon} {title}
+        {sub && <span className="muted sec-sub">{sub}</span>}
+      </h2>
+      {more && (
+        <a className="sec-more" href={hrefOf(more)} onClick={(e) => (e.preventDefault(), go(more))}>
+          전체보기 <I.ChevronRight size={14} />
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function LobbyPage() {
   return (
     <div className="page-wide lobby">
       <Promos />
       <section>
-        <div className="sec-head">
-          <h2>
-            <I.Star size={18} /> MuffinX Originals
-          </h2>
-          <span className="muted">RTP 99% · 공정성 검증</span>
-        </div>
+        <SecHead icon={<I.Dice size={18} />} title="카지노" sub="RTP 99% · 공정성 검증" more="games" />
         <div className="thumb-row">
-          {CASINO_GAMES.map((g) => (
+          {CASINO_GAMES.slice(0, 7).map((g) => (
             <a key={g} className="thumb" href={hrefOf('casino', g)} onClick={(e) => (e.preventDefault(), go('casino', g))}>
               <GameThumb game={g} />
             </a>
@@ -124,12 +136,7 @@ export function LobbyPage() {
         </div>
       </section>
       <section>
-        <div className="sec-head">
-          <h2>
-            <I.Chart size={18} /> 크립토
-          </h2>
-          <span className="muted">Aster 실시간 시세</span>
-        </div>
+        <SecHead icon={<I.Candles size={18} />} title="크립토" sub="Aster 실시간 시세" more="markets" />
         <div className="crypto-row">
           <CryptoCard page="futures" symbol="BTCUSDT" title="무기한 선물" desc="최대 125배 · 수수료 없음 · 정확한 청산" />
           <CryptoCard page="binary" symbol="ETHUSDT" title="바이너리" desc="1분~1시간 상승/하락 예측 · 1.95배" />

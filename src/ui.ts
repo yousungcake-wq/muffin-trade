@@ -6,7 +6,8 @@ import { equityOf, inPlay, lockedInOrders, pnlOf } from './engine/game';
 import { getPrices } from './market/feed';
 import { DEFAULT_LEVERAGE } from './engine/config';
 
-export type Page = 'lobby' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness';
+/** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
+export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser';
 export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip';
 export const CASINO_GAMES: CasinoGame[] = ['dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno'];
 
@@ -32,9 +33,10 @@ const saved = (() => {
 
 function parseHash(): { page: Page; game: CasinoGame | null } {
   const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  if (a === 'casino') return { page: b && (CASINO_GAMES as string[]).includes(b) ? 'casino' : 'lobby', game: (CASINO_GAMES as string[]).includes(b) ? (b as CasinoGame) : null };
+  if (a === 'casino') return (CASINO_GAMES as string[]).includes(b) ? { page: 'casino', game: b as CasinoGame } : { page: 'games', game: null };
+  if (a === 'crypto') return { page: 'markets', game: null };
   if (a === 'futures' || a === 'trade') return { page: 'futures', game: null };
-  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness') return { page: a, game: null };
+  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness' || a === 'browser') return { page: a, game: null };
   return { page: 'lobby', game: null };
 }
 
@@ -54,17 +56,22 @@ ui.subscribe(() => {
 
 window.addEventListener('hashchange', () => ui.set((u) => ({ ...u, ...parseHash(), drawer: false })));
 
-export function hrefOf(page: Page | 'casino', game?: CasinoGame | null) {
+export function hrefOf(page: Page, game?: CasinoGame | null) {
   if (page === 'casino' && game) return '#/casino/' + game;
-  if (page === 'lobby' || page === 'casino') return '#/';
+  if (page === 'casino' || page === 'games') return '#/casino';
+  if (page === 'markets') return '#/crypto';
+  if (page === 'lobby') return '#/';
   return '#/' + page;
 }
 
-/** 페이지 이동. 'casino' 단독은 로비 */
+/** 홈 아래에 있는 화면들 (하단 메뉴에서 '홈'이 켜짐) */
+export const HOME_PAGES: Page[] = ['lobby', 'games', 'markets', 'casino', 'futures', 'binary'];
+
+/** 페이지 이동. 'casino' 단독은 카지노 전체보기 */
 export function go(page: Page, game?: CasinoGame) {
   const href = hrefOf(page, game);
   if (location.hash !== href) location.hash = href.slice(1);
-  ui.set((u) => ({ ...u, page: page === 'casino' && !game ? 'lobby' : page, game: game ?? null, drawer: false }));
+  ui.set((u) => ({ ...u, page: page === 'casino' && !game ? 'games' : page, game: game ?? null, drawer: false }));
   window.scrollTo(0, 0);
 }
 

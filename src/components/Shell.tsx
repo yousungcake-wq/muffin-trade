@@ -3,7 +3,7 @@ import { act } from '../engine/store';
 import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
 import { fmtUsd } from '../lib/format';
-import { CASINO_GAMES, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
+import { CASINO_GAMES, HOME_PAGES, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
@@ -75,15 +75,18 @@ function SideNav() {
   return (
     <nav className="sb-nav">
       <div className="sb-group">
-        <NavLink page="lobby" icon={I.Home} label="로비" />
+        <NavLink page="lobby" icon={I.Home} label="홈" />
+        <NavLink page="browser" icon={I.Globe} label="브라우저" />
         <NavLink page="farm" icon={I.Sprout} label="농장" />
       </div>
-      <Group title="카지노" folded={!!fold.casino} onToggle={() => toggle('casino')} active={page === 'casino'}>
+      <Group title="카지노" folded={!!fold.casino} onToggle={() => toggle('casino')} active={page === 'casino' || page === 'games'}>
+        <NavLink page="games" icon={I.Menu} label="전체보기" />
         {CASINO_GAMES.map((g) => (
           <NavLink key={g} page="casino" game={g} icon={GAME_META[g].icon} label={GAME_META[g].name} />
         ))}
       </Group>
-      <Group title="크립토" folded={!!fold.crypto} onToggle={() => toggle('crypto')} active={page === 'futures' || page === 'binary'}>
+      <Group title="크립토" folded={!!fold.crypto} onToggle={() => toggle('crypto')} active={page === 'futures' || page === 'binary' || page === 'markets'}>
+        <NavLink page="markets" icon={I.Chart} label="전체보기" />
         <NavLink page="futures" icon={I.Candles} label="선물" />
         <NavLink page="binary" icon={I.Binary} label="바이너리" />
       </Group>
@@ -234,11 +237,6 @@ export function Shell({ children }: { children: ReactNode }) {
 
 function BottomNav({ onMenu, badge }: { onMenu: () => void; badge: boolean }) {
   const page = useUi((u) => u.page);
-  const [crypto, setCrypto] = useState(false);
-  const pick = (p: Page) => {
-    setCrypto(false);
-    go(p);
-  };
   const item = (p: Page, label: string, Icon: (p: { size?: number }) => JSX.Element, on: boolean, dot = false) => (
     <button className={on ? 'on' : ''} onClick={() => go(p)}>
       <Icon size={20} />
@@ -247,39 +245,15 @@ function BottomNav({ onMenu, badge }: { onMenu: () => void; badge: boolean }) {
     </button>
   );
   return (
-    <nav className={'bottom-nav' + (crypto ? ' picking' : '')}>
+    <nav className="bottom-nav">
       <button onClick={onMenu}>
         <I.Menu size={20} />
         <span>메뉴</span>
       </button>
-      {item('lobby', '카지노', I.Dice, page === 'lobby' || page === 'casino')}
-      <button className={page === 'futures' || page === 'binary' || crypto ? 'on' : ''} onClick={() => setCrypto(!crypto)} aria-expanded={crypto}>
-        <I.Candles size={20} />
-        <span>크립토</span>
-      </button>
+      {item('lobby', '홈', I.Home, HOME_PAGES.includes(page))}
+      {item('browser', '브라우저', I.Globe, page === 'browser')}
       {item('farm', '농장', I.Sprout, page === 'farm')}
       {item('wallet', '지갑', I.Wallet, page === 'wallet', badge)}
-      {crypto && (
-        <>
-          <div className="crypto-back" onClick={() => setCrypto(false)} />
-          <div className="crypto-pick">
-            <button className={page === 'futures' ? 'on' : ''} onClick={() => pick('futures')}>
-              <I.Candles size={22} />
-              <span>
-                <b>선물</b>
-                <small>레버리지 롱 · 숏</small>
-              </span>
-            </button>
-            <button className={page === 'binary' ? 'on' : ''} onClick={() => pick('binary')}>
-              <I.Binary size={22} />
-              <span>
-                <b>바이너리</b>
-                <small>정해진 시간 뒤 오를까 내릴까</small>
-              </span>
-            </button>
-          </div>
-        </>
-      )}
     </nav>
   );
 }

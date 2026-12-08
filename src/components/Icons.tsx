@@ -294,6 +294,22 @@ export const I = {
       <path d="M1.5 3.5h7L5 7.5z" fill="currentColor" />
     </svg>
   ),
+  ChevronRight: (p: P) => (
+    <svg {...base(p)}>
+      <path d="m10 7 5 5-5 5" />
+    </svg>
+  ),
+  ChevronLeft: (p: P) => (
+    <svg {...base(p)}>
+      <path d="m14 7-5 5 5 5" />
+    </svg>
+  ),
+  Globe: (p: P) => (
+    <svg {...base(p)}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z" />
+    </svg>
+  ),
   Chevron: (p: P) => (
     <svg {...base(p)}>
       <path d="m7 10 5 5 5-5" />

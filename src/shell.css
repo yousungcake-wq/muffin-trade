@@ -786,62 +786,178 @@ a.promo:hover .promo-art {
   }
 }
 
-.bottom-nav.picking {
-  z-index: 70;
+
+/* ── 홈 섹션 · 전체보기 ─────────────────────────────── */
+.sec-head {
+  align-items: center;
 }
-.crypto-back {
-  position: fixed;
-  inset: 0;
-  bottom: calc(60px + env(safe-area-inset-bottom));
-  z-index: -1;
-  background: rgba(0, 0, 0, 0.45);
+.sec-sub {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 400;
 }
-.crypto-pick {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: calc(100% + 10px);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border-radius: var(--r-panel);
-  background: var(--panel);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  animation: pick-in 0.14s ease-out;
+.sec-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px 6px 10px;
+  border-radius: var(--r-chip);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-2);
+  white-space: nowrap;
 }
-@keyframes pick-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-.bottom-nav .crypto-pick button {
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: 14px;
-  height: 58px;
-  padding: 0 14px;
-  border-radius: var(--r-field);
-  background: var(--raise);
-  color: var(--fg);
-  text-align: left;
-}
-.bottom-nav .crypto-pick button.on {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-.bottom-nav .crypto-pick button svg {
+.sec-more:hover {
   color: var(--accent);
 }
-.crypto-pick span {
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.page-head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+.page-head .muted {
+  font-size: 13px;
+}
+.ph-back {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-field);
+  background: var(--panel);
+  color: var(--fg-2);
+}
+.ph-back:hover {
+  color: var(--fg);
+  background: var(--raise);
+}
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px 12px;
+  margin-bottom: 24px;
+}
+.game-tile {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
 }
-.crypto-pick b {
-  font-size: 15px;
-}
-.crypto-pick small {
+.gt-desc {
   font-size: 12px;
-  color: var(--muted);
+  line-height: 1.45;
+}
+.mk-card {
+  margin-top: 12px;
+}
+.mk-list {
+  display: flex;
+  flex-direction: column;
+}
+.mk-row {
+  display: grid;
+  grid-template-columns: 22px 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 6px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  border-radius: var(--r-field);
+}
+.mk-row:hover {
+  background: var(--hover);
+}
+.mk-rank {
+  font-size: 12px;
+  text-align: center;
+}
+.mk-sym,
+.mk-price {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.mk-price {
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.mk-sym small,
+.mk-price small {
+  font-size: 12px;
+}
+.mk-go {
+  display: flex;
+  gap: 6px;
+}
+.mk-more {
+  display: block;
+  margin: 10px auto 0;
+}
+.browser-soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  text-align: center;
+}
+.browser-soon > b {
+  font-size: 17px;
+}
+.browser-soon p {
+  max-width: 440px;
+}
+.bs-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: var(--raise);
+  color: var(--accent);
+}
+.bs-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--fg-2);
+}
+.bs-list li::before {
+  content: '·';
+  margin-right: 6px;
+  color: var(--accent);
+}
+@media (max-width: 1023px) {
+  .games-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 10px;
+  }
+  .sec-sub {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .gt-desc {
+    display: none;
+  }
+  .mk-row {
+    gap: 8px;
+    padding: 10px 2px;
+  }
+  .mk-go {
+    gap: 4px;
+  }
+  .mk-go .pill {
+    padding: 0 8px;
+    font-size: 12px;
+  }
 }
