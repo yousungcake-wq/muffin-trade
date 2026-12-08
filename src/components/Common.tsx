@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
-import { toasts } from '../engine/store';
+import { dismissToast, toasts } from '../engine/store';
 import { I } from './Icons';
 
 export function Modal({ title, onClose, children, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -33,7 +33,7 @@ export function Toasts() {
       {list.map((t) => {
         const Icon = TOAST_ICON[t.kind];
         return (
-          <div key={t.id} className={'toast ' + t.kind}>
+          <div key={t.id} className={'toast ' + t.kind} role="button" title="눌러서 닫기" onClick={() => dismissToast(t.id)}>
             <Icon size={16} />
             <span>{t.text}</span>
           </div>

@@ -55,7 +55,7 @@ export interface LedgerEntry {
 
 // ── 카지노 ──────────────────────────────────────────────────
 
-export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'binary';
+export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'binary';
 
 export interface BetRecord {
   id: string;
@@ -175,6 +175,39 @@ export interface BalloonRound {
   startedAt: number;
 }
 
+/** DEADLOCK 한 발 (by: 쏜 쪽, at: 맞은 쪽 · p 플레이어 / d 딜러) */
+export interface DlShot {
+  by: 'p' | 'd';
+  at: 'p' | 'd';
+  live: boolean;
+}
+
+export interface DeadlockRound {
+  amount: number;
+  /** 미리 정해진 탄창 (판마다 [공포탄 float, 실탄 위치 float]). UI에는 끝날 때까지 노출하지 않음 */
+  chambers: number[];
+  /** 몇 번째 판 (0부터) */
+  round: number;
+  /** 이번 판 시작 공포탄 수 (공개) */
+  blanks: number;
+  /** 이번 판 남은 공포탄 */
+  left: number;
+  /** 이번 판에 쏜 발 수 */
+  fired: number;
+  /** 누적 배수 (RTP 적용 전) */
+  mult: number;
+  /** turn: 내 턴 · won: 딜러를 쓰러뜨림 (다음 판 또는 캐시아웃) */
+  phase: 'turn' | 'won';
+  kills: number;
+  shots: number;
+  /** 이번 판에 쏜 기록 */
+  log: DlShot[];
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
 export interface ActiveGames {
   mines?: MinesRound;
   hilo?: HiloRound;
@@ -183,6 +216,7 @@ export interface ActiveGames {
   flip?: FlipRound;
   viper?: ViperRound;
   balloon?: BalloonRound;
+  deadlock?: DeadlockRound;
 }
 
 // ── 바이너리 ─────────────────────────────────────────────────
@@ -228,6 +262,8 @@ export interface GameState {
   /** 오늘(KST) 브라우저 영상 시청 시간 · 받은 보너스 단계 · 마지막 신호 시각 */
   /** 야간 보너스를 받은 날 (KST) */
   nightDay?: string;
+  /** DEADLOCK 을 한 날 (KST 날짜) — 하루 한 번 */
+  deadlockDay?: string;
   watch?: { day: string; sec: number; paid: number; at: number };
   /** 마지막으로 가격 체크(틱)를 수행한 시각 */
   lastSeen: number;

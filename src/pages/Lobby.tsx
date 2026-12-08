@@ -1,4 +1,4 @@
-import { CASINO_GAMES, go, hrefOf, useGame, useMarket, useNow, type Page } from '../ui';
+import { useCasinoGames, go, hrefOf, useGame, useMarket, useNow, type Page } from '../ui';
 import { GameThumb } from '../components/Thumbs';
 import { MyBets } from '../components/Bets';
 import { I } from '../components/Icons';
@@ -122,13 +122,14 @@ export function SecHead({ icon, title, sub, more }: { icon: JSX.Element; title: 
 }
 
 export function LobbyPage() {
+  const games = useCasinoGames();
   return (
     <div className="page-wide lobby">
       <Promos />
       <section>
         <SecHead icon={<I.Dice size={18} />} title="카지노" sub="RTP 98–99% · 공정성 검증" more="games" />
         <div className="thumb-row">
-          {CASINO_GAMES.slice(0, 7).map((g) => (
+          {games.slice(0, 7).map((g) => (
             <a key={g} className="thumb" href={hrefOf('casino', g)} onClick={(e) => (e.preventDefault(), go('casino', g))}>
               <GameThumb game={g} />
             </a>

@@ -387,3 +387,34 @@ export function balloonMultiplier(level: BalloonLevel, pumps: number): number {
   const { pins } = BALLOON[level];
   return floorTo((RTP * choose(BALLOON_SLOTS, pumps)) / choose(BALLOON_SLOTS - pins, pumps), 2);
 }
+
+// ── DEADLOCK (새벽 1–4시, 하루 한 번) ───────────────────────────
+// 탄창: 공포탄 4·5·6발 중 하나 + 실탄 1발. 내 턴에 나를 쏘거나 딜러를 쏜다.
+// 모든 행동은 '공정한 내기'(다음 배수의 기댓값 = 지금 배수)라서 언제 캐시아웃해도 RTP 는 99%.
+//  - 나를 쏨, 공포탄(남은 공포탄 b): ×(b+1)/b            실탄이면 사망
+//  - 딜러를 쏨, 실탄: ×(b+1 − 0.8·(b−1))                  딜러 사망 → 다음 판 또는 캐시아웃
+//    공포탄: ×0.8, 이어서 딜러가 나를 쏨 (살 확률 (b−1)/b)
+//    검산: 1/(b+1)·k + b/(b+1)·(b−1)/b·0.8 = 1
+// 하우스 엣지 1% 는 캐시아웃 때 한 번만. 지급 상한 10,000× — 넘으면 딜러가 사라지고 자동 정산.
+export const DL_BLANKS = [4, 5, 6] as const;
+export const DL_MISS = 0.8;
+export const DL_CAP = 10_000;
+/** 미리 정해 두는 판 수 (한 판을 살아서 넘길 확률이 0.6 아래라 사실상 닿지 않는다) */
+export const DL_ROUNDS = 100;
+/** 열리는 시간 (KST, 시) */
+export const DL_FROM = 1;
+export const DL_TO = 4;
+
+/** r번째 판의 탄창: 공포탄 수, 실탄 위치(0부터, 쏜 순서) */
+export function dlChamber(fs: number[], r: number): { blanks: number; live: number } {
+  const blanks = DL_BLANKS[Math.min(2, Math.floor(fs[2 * r] * 3))];
+  return { blanks, live: Math.min(blanks, Math.floor(fs[2 * r + 1] * (blanks + 1))) };
+}
+/** 남은 공포탄 b 일 때 나를 쏴서 살면 곱해지는 배수 */
+export const dlSelf = (b: number) => (b + 1) / b;
+/** 남은 공포탄 b 일 때 딜러를 쏴서 실탄이면 곱해지는 배수 */
+export const dlKill = (b: number) => (b <= 0 ? 1 : b + 1 - DL_MISS * (b - 1));
+/** 캐시아웃 배당: 0.99 × 누적 배수 (내림), 상한 10,000 */
+export const dlPay = (m: number) => Math.min(DL_CAP, Math.floor(RTP * m * 100 + 1e-9) / 100);
+/** 지금 배수로 상한에 닿았나 (딜러가 사라짐) */
+export const dlCapped = (m: number) => RTP * m >= DL_CAP;

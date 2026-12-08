@@ -3,7 +3,7 @@
 **가상 머니 소셜 카지노 + 실시세 암호화폐 거래 + 농장 게임.** 실제 돈은 오가지 않습니다.
 
 - 🌐 https://muffin.tarte.eat · 📱 안드로이드 앱(APK, [Releases](https://github.com/yousungcake-wq/muffin-trade/releases))
-- **카지노** — MuffinX Originals 13종: SLOT · Viper · Balloon · Dice · Mines · Chicken · Limbo · Crash · Flip · HiLo · Plinko · Moles · Keno.
+- **카지노** — MuffinX Originals 14종: DEADLOCK (새벽 1–4시 한정) · SLOT · Viper · Balloon · Dice · Mines · Chicken · Limbo · Crash · Flip · HiLo · Plinko · Moles · Keno.
   모든 게임·옵션 RTP 98–99% (테스트로 검증), Provably Fair
 - **크립토** — USDT 무기한 선물 (최대 125배 · 수수료 0% · 정확한 청산가), 바이너리 (1분~1시간 · 적중 1.97배)
 - **농장** — 시간으로만 자라는 작물, 이론상 최대 하루 약 70 USDT
@@ -18,7 +18,7 @@
 | 문서 | 내용 |
 | --- | --- |
 | [`docs/RULES.md`](docs/RULES.md) | 지갑 · 보상 · 선물 · 바이너리 규칙과 수치 |
-| [`docs/GAMES.md`](docs/GAMES.md) | 카지노 13종 규칙 · 배당 · 공정성 |
+| [`docs/GAMES.md`](docs/GAMES.md) | 카지노 14종 규칙 · 배당 · 공정성 |
 | [`docs/FARM.md`](docs/FARM.md) | 농장 규칙 · 경제 |
 | [`docs/SERVER.md`](docs/SERVER.md) | 서버 구조 · 저장 정보 · 무료 한도 · 초대키 · 배포 |
 | [`docs/BROWSER.md`](docs/BROWSER.md) | 안드로이드 인앱 브라우저 |

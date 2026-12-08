@@ -16,6 +16,10 @@ export interface Toast extends GameEvent {
 }
 export const toasts = createStore<Toast[]>([]);
 let toastId = 0;
+/** 토스트를 누르면 바로 닫는다 */
+export function dismissToast(id: number) {
+  toasts.set((t) => t.filter((x) => x.id !== id));
+}
 export function toast(ev: GameEvent) {
   const id = ++toastId;
   toasts.set((t) => [...t.slice(-4), { ...ev, id }]);

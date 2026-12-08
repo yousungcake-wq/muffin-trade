@@ -1,4 +1,4 @@
-import { CASINO_GAMES, go, hrefOf } from '../ui';
+import { go, hrefOf, useCasinoGames } from '../ui';
 import { GAME_META } from '../casino/meta';
 import { GameThumb } from '../components/Thumbs';
 import { MyBets } from '../components/Bets';
@@ -21,11 +21,12 @@ export function PageHead({ title, sub, back = true }: { title: string; sub?: str
 
 /** 카지노 전체보기 */
 export function GamesPage() {
+  const games = useCasinoGames();
   return (
     <div className="page-wide lobby">
-      <PageHead title="카지노" sub={`MuffinX Originals ${CASINO_GAMES.length}종 · RTP 98–99%`} />
+      <PageHead title="카지노" sub={`MuffinX Originals ${games.length}종 · RTP 98–99%`} />
       <div className="games-grid">
-        {CASINO_GAMES.map((g) => (
+        {games.map((g) => (
           <a key={g} className="game-tile" href={hrefOf('casino', g)} onClick={(e) => (e.preventDefault(), go('casino', g))}>
             <div className="thumb">
               <GameThumb game={g} />

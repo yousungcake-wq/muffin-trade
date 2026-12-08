@@ -16,5 +16,6 @@ export const GAME_META: Record<CasinoGame, { name: string; desc: string; icon: I
   viper: { name: 'Viper', desc: '주사위를 굴려 보드를 돌아요. 뱀을 피해 배율을 쌓아요.', icon: I.Snake, hue: ['#2fd18b', '#0d5b4a'] },
   balloon: { name: 'Balloon', desc: '펌프할수록 커지는 배율. 터지기 전에 내려요.', icon: I.Balloon, hue: ['#ff5fa2', '#8e1f63'] },
   slot: { name: 'SLOT', desc: '8개 이상 모이면 터지는 스캐터 슬롯. 배율 폭탄과 프리스핀.', icon: I.Slot, hue: ['#ff7a3d', '#7a1fa8'] },
+  deadlock: { name: 'DEADLOCK', desc: '새벽 1–4시, 하루 한 번. 리볼버 한 자루, 실탄 한 발. 최대 10,000×.', icon: I.Cylinder, hue: ['#ff1f3d', '#12020a'] },
   crash: { name: 'Crash', desc: '올라가는 배당, 터지기 전에 내려요.', icon: I.Rocket, hue: ['#f2b544', '#9a5b0d'] },
 };

@@ -3,7 +3,7 @@
  * 서버는 요청을 한 줄로 처리하므로 연타해도 nonce 가 겹치지 않는다.
  */
 import { send } from '../engine/store';
-import type { BalloonRound, BetRecord, ChickenRound, CrashRound, FlipRound, HiloCard, HiloGuess, HiloRound, MinesRound, ViperRound } from '../engine/types';
+import type { BalloonRound, BetRecord, ChickenRound, CrashRound, DeadlockRound, FlipRound, HiloCard, HiloGuess, HiloRound, MinesRound, ViperRound } from '../engine/types';
 import type { SlotResult } from './slot';
 import type * as E from './engine';
 import type { BalloonLevel, ChickenLevel, KenoRisk, PlinkoRisk, ViperLevel } from './games';
@@ -48,3 +48,9 @@ export const playSlot = (inp: { amount: number; buy: boolean }) => send<{ rec: B
 
 /** 시드 교체 (진행 중인 게임이 있으면 서버가 거절) */
 export const rotateSeed = (clientSeed?: string) => send('rotateSeed', clientSeed?.trim() || undefined);
+
+// DEADLOCK: 탄창(실탄 위치)은 끝날 때 all 로 공개
+export const startDeadlock = (inp: { amount: number }) => send<DeadlockRound>('startDeadlock', inp);
+export const shootDeadlock = (target: 'self' | 'dealer') => send<E.DlResult & { all?: number[] }>('shootDeadlock', target);
+export const nextDeadlock = () => send<{ blanks: number; rec?: BetRecord; all?: number[] }>('nextDeadlock');
+export const cashoutDeadlock = () => send<{ rec: BetRecord; all: number[] }>('cashoutDeadlock');

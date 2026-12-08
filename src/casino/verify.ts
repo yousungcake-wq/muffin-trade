@@ -2,7 +2,7 @@ import { floats, floatsAt, sha256 } from './fair';
 import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from './slot';
 import * as R from './games';
 
-export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot';
+export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock';
 
 export interface VerifyOpts {
   mines: number;
@@ -71,6 +71,17 @@ export async function verify(game: VerifyGame, serverSeed: string, clientSeed: s
           const n = w.dead ? w.path.length : d.length;
           return `${R.VIPER[l].label} ${w.dead ? n + '번째 굴림에 뱀' : n + '번 생존'}`;
         }).join(' · ');
+      break;
+    }
+    case 'deadlock': {
+      const all = await floats(serverSeed, clientSeed, nonce, R.DL_ROUNDS * 2);
+      result =
+        '탄창 (판마다 공포탄 수 · 실탄 위치) ' +
+        Array.from({ length: 8 }, (_, r) => {
+          const c = R.dlChamber(all, r);
+          return `${r + 1}판 ${c.blanks}발 · ${c.live + 1}번째`;
+        }).join(' / ') +
+        ' …';
       break;
     }
     case 'balloon':

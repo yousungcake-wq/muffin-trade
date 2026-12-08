@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react';
 import { createStore, useStore } from './lib/store';
 import { game } from './engine/store';
 import { market } from './market/feed';
-import { equityOf, inPlay, lockedInOrders, pnlOf } from './engine/game';
+import { equityOf, inPlay, kstHour, lockedInOrders, pnlOf } from './engine/game';
+import { DL_FROM, DL_TO } from './casino/games';
 import { getPrices } from './market/feed';
 import { DEFAULT_LEVERAGE } from './engine/config';
 import type { GameState } from './engine/types';
 
 /** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
 export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records' | 'invite';
-export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot';
-export const CASINO_GAMES: CasinoGame[] = ['slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno'];
+export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock';
+export const CASINO_GAMES: CasinoGame[] = ['slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno', 'deadlock'];
 
 interface UiState {
   page: Page;
@@ -111,6 +112,20 @@ export function useNow(ms = 1000) {
     return () => clearInterval(t);
   }, [ms]);
   return now;
+}
+
+/** DEADLOCK 은 새벽 1–4시(KST)에만 (또는 진행 중일 때만) 목록에 뜬다 */
+export function dlVisible(now: number, s: GameState = game.get()) {
+  const h = kstHour(now);
+  return (h >= DL_FROM && h < DL_TO) || !!s.active.deadlock;
+}
+
+/** 지금 목록에 보일 게임 (DEADLOCK 이 열려 있으면 맨 앞) */
+export function useCasinoGames(): CasinoGame[] {
+  const now = useNow(15_000);
+  const on = useGame((g) => dlVisible(now, g));
+  const rest = CASINO_GAMES.filter((g) => g !== 'deadlock');
+  return on ? ['deadlock', ...rest] : rest;
 }
 
 /** 계정 요약: 총 자산 · 증거금 · 미실현 손익 · 게임 진행 중 */

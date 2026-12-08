@@ -33,7 +33,7 @@ export const BOX_SLOTS = 3;
 export const BOX_RECHARGE = 20 * MINUTE;
 export const BOX_START = 2;
 /** 머니박스: 잔고의 0.01 USDT 아래 끝전이 모이고, 이만큼 차면 보너스로 지급 */
-export const MONEY_BOX_GOAL = 100;
+export const MONEY_BOX_GOAL = 20;
 
 /** 하루(KST)에 열 수 있는 랜덤박스 수 */
 export const BOX_DAILY = 5;

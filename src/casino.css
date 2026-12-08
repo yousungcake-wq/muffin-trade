@@ -2728,3 +2728,771 @@ select {
 .vp-die.landed {
   animation: vp-land 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
 }
+
+/* ── DEADLOCK ─────────────────────────
+   다른 게임과 일부러 정반대: 검정·핏빛 빨강·크롬·금. 네온 글로우, 글리치, 스캔라인. */
+.dl-stage {
+  --dl-red: #ff1f3d;
+  --dl-gold: #ffd257;
+  --danger: 0;
+  min-height: 520px;
+  overflow: hidden;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 18px 16px 22px;
+  background: radial-gradient(120% 80% at 50% 30%, #2a0008 0%, #0b0004 55%, #000 100%);
+  color: #f4f4f6;
+  isolation: isolate;
+  font-family: inherit;
+}
+.dl-stage > * {
+  position: relative;
+  z-index: 2;
+}
+.dl-rays,
+.dl-grid,
+.dl-vig,
+.dl-scan {
+  position: absolute !important;
+  inset: 0;
+  pointer-events: none;
+}
+.dl-rays {
+  z-index: 0 !important;
+  inset: -50% !important;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 31, 61, 0.16) 0deg 7deg, transparent 7deg 22deg);
+  animation: dl-rot calc(40s - var(--danger) * 30s) linear infinite;
+  mask-image: radial-gradient(circle, #000 0%, transparent 62%);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 62%);
+}
+.dl-grid {
+  z-index: 0 !important;
+  background:
+    linear-gradient(rgba(255, 31, 61, 0.09) 1px, transparent 1px) 0 0 / 100% 28px,
+    linear-gradient(90deg, rgba(255, 31, 61, 0.09) 1px, transparent 1px) 0 0 / 28px 100%;
+  transform: perspective(300px) rotateX(58deg) translateY(38%) scale(1.6);
+  transform-origin: 50% 100%;
+  animation: dl-floor 1.2s linear infinite;
+  opacity: 0.8;
+}
+.dl-vig {
+  z-index: 1 !important;
+  box-shadow: inset 0 0 120px 40px rgba(0, 0, 0, 0.9), inset 0 0 60px 10px rgba(255, 31, 61, calc(0.15 + var(--danger) * 0.5));
+  animation: dl-beat calc(1.1s - var(--danger) * 0.65s) ease-out infinite;
+}
+.dl-scan {
+  z-index: 6 !important;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+}
+.dl-stage.tense .dl-vig {
+  animation-duration: 0.38s;
+  box-shadow: inset 0 0 160px 70px rgba(0, 0, 0, 0.95), inset 0 0 90px 20px rgba(255, 31, 61, 0.75);
+}
+.dl-stage.tense > .dl-mult,
+.dl-stage.tense > .dl-dealer,
+.dl-stage.tense > .dl-cyl {
+  filter: saturate(0.3) contrast(1.3);
+  transition: filter 0.6s;
+}
+.dl-stage.tense .dl-rays {
+  animation-duration: 3s;
+}
+.dl-stage.dead > :not(.dl-end):not(.dl-banner) {
+  filter: grayscale(0.85) contrast(1.2);
+  transition: filter 1.4s 0.4s;
+}
+.dl-stage.dead .dl-vig {
+  animation: none;
+  box-shadow: inset 0 0 200px 80px rgba(120, 0, 10, 0.9);
+}
+@keyframes dl-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dl-floor {
+  to {
+    background-position: 0 28px, 0 0;
+  }
+}
+@keyframes dl-beat {
+  0% {
+    opacity: 1;
+  }
+  12% {
+    opacity: 0.55;
+  }
+  24% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.7;
+  }
+}
+
+/* 글리치 문자 (빨강/청록 색수차) */
+.glitch {
+  position: relative;
+  display: inline-block;
+}
+.glitch::before,
+.glitch::after {
+  content: attr(data-t);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.glitch::before {
+  color: #00f0ff;
+  transform: translate(-2px, 0);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+  animation: dl-glitch 2.4s steps(1) infinite;
+}
+.glitch::after {
+  color: #ff1f3d;
+  transform: translate(2px, 0);
+  mix-blend-mode: screen;
+  opacity: 0.8;
+  animation: dl-glitch 1.9s steps(1) infinite reverse;
+}
+@keyframes dl-glitch {
+  0%,
+  86%,
+  100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate(0, 0);
+  }
+  88% {
+    clip-path: inset(10% 0 60% 0);
+    transform: translate(-5px, 1px);
+  }
+  91% {
+    clip-path: inset(55% 0 20% 0);
+    transform: translate(5px, -1px);
+  }
+  94% {
+    clip-path: inset(30% 0 40% 0);
+    transform: translate(-3px, 0);
+  }
+}
+
+/* HUD */
+.dl-hud {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.dl-tag {
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 31, 61, 0.6);
+  background: rgba(255, 31, 61, 0.08);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  padding-inline: 14px;
+}
+.dl-tag.kill {
+  color: var(--dl-gold);
+  border-color: rgba(255, 210, 87, 0.6);
+  background: rgba(255, 210, 87, 0.08);
+}
+
+/* 딜러 */
+.dl-dealer {
+  width: 150px;
+  height: 138px;
+  transition: transform 0.3s, opacity 0.6s, filter 0.3s;
+}
+.dl-dealer svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 18px rgba(255, 31, 61, 0.5));
+  animation: dl-sway 3.2s ease-in-out infinite;
+}
+.dl-eye {
+  animation: dl-eye 2.6s ease-in-out infinite;
+}
+.dl-dealer.firing .dl-eye,
+.dl-dealer.aimed .dl-eye {
+  animation-duration: 0.25s;
+}
+.dl-dealer.aimed {
+  transform: scale(1.08);
+}
+.dl-dealer.down svg {
+  animation: dl-fall 0.7s cubic-bezier(0.6, -0.4, 0.8, 0.6) forwards;
+}
+.dl-dealer.gone svg {
+  animation: dl-gone 1.6s ease-in forwards;
+}
+.dl-reticle {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
+  border: 2px solid var(--dl-red);
+  border-radius: 50%;
+  box-shadow: 0 0 14px var(--dl-red), inset 0 0 14px var(--dl-red);
+  animation: dl-lock 0.4s ease-out;
+}
+.dl-reticle::before,
+.dl-reticle::after {
+  content: '';
+  position: absolute;
+  background: var(--dl-red);
+  left: 50%;
+  top: -14px;
+  bottom: -14px;
+  width: 2px;
+  transform: translateX(-50%);
+}
+.dl-reticle::after {
+  top: 50%;
+  left: -14px;
+  right: -14px;
+  width: auto;
+  height: 2px;
+  transform: translateY(-50%);
+}
+.dl-stamp {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  padding: 4px 12px;
+  border: 3px solid var(--dl-gold);
+  color: var(--dl-gold);
+  font-weight: 900;
+  font-size: 20px;
+  letter-spacing: 0.14em;
+  text-shadow: 0 0 12px rgba(255, 210, 87, 0.8);
+  animation: dl-stamp 0.35s cubic-bezier(0.2, 2, 0.4, 1) 0.3s both;
+  white-space: nowrap;
+}
+@keyframes dl-sway {
+  50% {
+    transform: translateY(3px) rotate(-1deg);
+  }
+}
+@keyframes dl-eye {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes dl-fall {
+  20% {
+    transform: translateX(-6px) rotate(-6deg);
+  }
+  to {
+    transform: translateY(24px) rotate(16deg) scale(0.9);
+    opacity: 0.35;
+    filter: grayscale(1);
+  }
+}
+@keyframes dl-gone {
+  30% {
+    transform: scaleX(1.4) scaleY(0.6);
+    filter: brightness(3) blur(1px);
+  }
+  to {
+    transform: scaleX(0.05) scaleY(2.4);
+    opacity: 0;
+    filter: brightness(6) blur(6px);
+  }
+}
+@keyframes dl-lock {
+  from {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes dl-stamp {
+  from {
+    transform: translate(-50%, -50%) rotate(-12deg) scale(3);
+    opacity: 0;
+  }
+}
+
+/* 배율 */
+.dl-mult {
+  font-size: clamp(48px, 11vw, 92px);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 0 10px #fff, 0 0 26px var(--dl-red), 0 0 60px var(--dl-red), 0 6px 0 #5a0010;
+}
+.dl-mult.up {
+  animation: dl-slam 0.45s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+.dl-mult.down {
+  animation: dl-sink 0.5s ease-out;
+  color: #ffb3bd;
+}
+@keyframes dl-slam {
+  from {
+    transform: scale(1.9);
+    filter: brightness(2.5);
+  }
+}
+@keyframes dl-sink {
+  30% {
+    transform: translateY(10px) scale(0.86);
+    filter: hue-rotate(-20deg) brightness(0.6);
+  }
+}
+
+/* 상한까지 진행 바 */
+.dl-cap {
+  width: min(360px, 90%);
+  height: 18px;
+  position: relative;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 210, 87, 0.35);
+  overflow: hidden;
+}
+.dl-cap-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #7a0012, var(--dl-red), var(--dl-gold));
+  box-shadow: 0 0 16px var(--dl-red);
+  transition: width 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.dl-cap span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* 실린더 · 탄 */
+.dl-cyl {
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 0 14px rgba(255, 31, 61, 0.45));
+}
+.dl-cyl svg {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.9s cubic-bezier(0.15, 0.9, 0.25, 1.05);
+}
+.dl-shells {
+  display: flex;
+  gap: 6px;
+}
+.dl-shells i {
+  width: 12px;
+  height: 30px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, #ffe08a 0 30%, #b8872a 30% 36%, #e8e8ec 36% 100%);
+  box-shadow: 0 0 8px rgba(255, 210, 87, 0.4);
+}
+.dl-shells i.spent {
+  background: #1a1b20;
+  box-shadow: inset 0 0 0 1px #3a3d45;
+  opacity: 0.6;
+}
+
+/* 총구 */
+.dl-barrel {
+  position: absolute !important;
+  z-index: 4 !important;
+  pointer-events: none;
+}
+.dl-barrel.me {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: dl-barrel-in 0.45s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+.dl-barrel.me svg {
+  width: min(70%, 380px);
+  filter: drop-shadow(0 0 30px #000);
+  transition: transform 1.2s ease-in;
+}
+.dl-barrel.me.tense svg {
+  transform: scale(1.35);
+}
+.dl-barrel.up {
+  bottom: -2%;
+  left: 50%;
+  width: 92px;
+  margin-left: -46px;
+  filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.35));
+  animation: dl-raise 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.dl-barrel.up.tense {
+  animation: dl-raise 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both, dl-tremble 0.08s linear 0.4s infinite;
+}
+.dl-muzzle-glow {
+  animation: dl-eye 0.3s ease-in-out infinite;
+}
+@keyframes dl-barrel-in {
+  from {
+    transform: scale(0.2) rotate(-40deg);
+    opacity: 0;
+  }
+}
+@keyframes dl-raise {
+  from {
+    transform: translateY(120%) rotate(30deg);
+  }
+}
+@keyframes dl-tremble {
+  50% {
+    translate: 1px -1px;
+  }
+}
+
+/* 섬광 · 충격파 · 금 */
+.dl-flash {
+  position: absolute !important;
+  inset: 0;
+  z-index: 7 !important;
+  pointer-events: none;
+}
+.dl-flash.bang {
+  background: radial-gradient(circle, #fff 0%, #ffe9a8 25%, #ff5a1f 55%, transparent 80%);
+  animation: dl-bang 0.6s ease-out forwards;
+}
+.dl-flash.click {
+  background: rgba(255, 255, 255, 0.12);
+  animation: dl-bang 0.18s ease-out forwards;
+}
+@keyframes dl-bang {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.dl-ring {
+  position: absolute !important;
+  z-index: 7 !important;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  border: 6px solid #fff;
+  pointer-events: none;
+  animation: dl-ring 0.6s ease-out forwards;
+}
+@keyframes dl-ring {
+  to {
+    transform: scale(22);
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+.dl-cracks {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5 !important;
+  pointer-events: none;
+  animation: dl-crack 0.25s steps(3) both;
+}
+@keyframes dl-crack {
+  from {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
+/* 큰 글자 배너 */
+.dl-banner {
+  position: absolute !important;
+  z-index: 8 !important;
+  left: 0;
+  right: 0;
+  top: 42%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  animation: dl-banner 1.5s cubic-bezier(0.2, 1.4, 0.3, 1) forwards;
+}
+.dl-banner b {
+  font-size: clamp(34px, 8vw, 64px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  font-style: italic;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 0 14px var(--dl-red), 0 0 40px var(--dl-red);
+}
+.dl-banner span {
+  padding: 3px 12px;
+  background: #000;
+  border: 1px solid var(--dl-red);
+  font-weight: 800;
+  font-size: 13px;
+}
+.dl-banner.kill b,
+.dl-banner.cash b,
+.dl-banner.vanish b {
+  color: var(--dl-gold);
+  text-shadow: 0 0 14px #ff9b1f, 0 0 40px #ff5a1f, 0 4px 0 #6a3a00;
+}
+.dl-banner.vanish b {
+  font-size: clamp(26px, 6.5vw, 52px);
+}
+.dl-banner.vanish,
+.dl-banner.dead,
+.dl-banner.cash {
+  animation-name: dl-banner-stay;
+}
+.dl-banner.miss b {
+  color: #ff9aa8;
+}
+.dl-banner.intro b {
+  font-size: clamp(26px, 6vw, 44px);
+}
+.dl-banner.dead b {
+  color: var(--dl-red);
+  text-shadow: 0 0 20px #000, 0 0 30px var(--dl-red);
+}
+@keyframes dl-banner {
+  0% {
+    transform: scale(2.6) skewX(-12deg);
+    opacity: 0;
+  }
+  14% {
+    transform: scale(1) skewX(-6deg);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+@keyframes dl-banner-stay {
+  0% {
+    transform: scale(2.6) skewX(-12deg);
+    opacity: 0;
+  }
+  14%,
+  100% {
+    transform: scale(1) skewX(-6deg);
+    opacity: 1;
+  }
+}
+
+/* 결과 */
+.dl-end {
+  position: absolute !important;
+  z-index: 9 !important;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 12px 22px;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid var(--dl-red);
+  box-shadow: 0 0 30px rgba(255, 31, 61, 0.4);
+  animation: pop 0.3s ease;
+  text-align: center;
+}
+.dl-end b {
+  font-size: 30px;
+  font-weight: 900;
+}
+.dl-end.cash b,
+.dl-end.vanish b {
+  color: var(--dl-gold);
+  text-shadow: 0 0 18px #ff9b1f;
+}
+.dl-end.dead b {
+  color: var(--dl-red);
+}
+.dl-end small {
+  color: #a9adb6;
+  font-size: 11px;
+}
+
+/* 잠김 화면 */
+.dl-stage.locked {
+  justify-content: center;
+}
+.dl-lock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.dl-title {
+  font-size: clamp(46px, 12vw, 96px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 0 12px #fff, 0 0 30px var(--dl-red), 0 0 80px var(--dl-red), 0 6px 0 #5a0010;
+}
+.dl-lock-sub {
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #ffb3bd;
+}
+.dl-count {
+  font-size: clamp(34px, 8vw, 56px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--dl-gold);
+  text-shadow: 0 0 18px #ff9b1f;
+  padding: 6px 18px;
+  border: 1px solid rgba(255, 210, 87, 0.4);
+  background: rgba(0, 0, 0, 0.5);
+}
+.dl-lock-foot {
+  font-size: 12px;
+  color: #8d929c;
+  letter-spacing: 0.08em;
+}
+
+/* 패널 버튼 */
+.dl-rules {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-2);
+  line-height: 1.45;
+}
+.dl-rules b {
+  color: var(--fg);
+  margin-right: 4px;
+}
+.dl-actions {
+  display: grid;
+  gap: 8px;
+}
+.dl-actions.row {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.dl-btn {
+  min-height: 62px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 4px;
+  color: #fff;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  transition: transform 0.06s, filter 0.12s;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.dl-btn b {
+  font-size: 16px;
+}
+.dl-btn small {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+.dl-btn:hover:not(:disabled) {
+  filter: brightness(1.18);
+}
+.dl-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.dl-btn:disabled {
+  filter: grayscale(0.8) brightness(0.55);
+  cursor: not-allowed;
+}
+.dl-btn.enter,
+.dl-btn.dealer {
+  background: linear-gradient(180deg, #ff3b55, #a3001a);
+  box-shadow: 0 0 22px rgba(255, 31, 61, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.dl-btn.enter:not(:disabled) {
+  animation: dl-pulse 1.1s ease-in-out infinite;
+}
+.dl-btn.self {
+  background: linear-gradient(180deg, #3a3d46, #121318);
+  box-shadow: inset 0 0 0 2px #ff1f3d, 0 0 14px rgba(255, 31, 61, 0.3);
+}
+.dl-btn.next {
+  background: linear-gradient(180deg, #ff3b55, #a3001a);
+  box-shadow: 0 0 22px rgba(255, 31, 61, 0.55);
+}
+.dl-btn.cash {
+  background: linear-gradient(180deg, #ffe08a, #c98a12);
+  color: #2a1600;
+  text-shadow: none;
+  box-shadow: 0 0 22px rgba(255, 210, 87, 0.5);
+}
+@keyframes dl-pulse {
+  50% {
+    box-shadow: 0 0 40px rgba(255, 31, 61, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+}
+@media (max-width: 1023px) {
+  .dl-stage {
+    min-height: 470px;
+  }
+  .bp-extra .dl-actions,
+  .bet-panel .dl-rules {
+    display: none;
+  }
+  .m-betbar .dl-btn {
+    min-height: 56px;
+    padding: 6px 4px;
+  }
+  .m-betbar .dl-btn b {
+    font-size: 14px;
+  }
+  .m-betbar .dl-btn small {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .dl-dealer {
+    width: 120px;
+    height: 110px;
+  }
+  .dl-cyl {
+    width: 90px;
+    height: 90px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-rays,
+  .dl-grid,
+  .glitch::before,
+  .glitch::after {
+    animation: none;
+  }
+}

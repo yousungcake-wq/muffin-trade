@@ -4,7 +4,7 @@ import { send } from '../engine/store';
 import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
 import { fmtUsd } from '../lib/format';
-import { CASINO_GAMES, HOME_PAGES, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
+import { HOME_PAGES, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
@@ -73,6 +73,7 @@ function SideNav() {
   const b = useBadges();
   const [fold, toggle] = useFold();
   const page = useUi((u) => u.page);
+  const games = useCasinoGames();
   return (
     <nav className="sb-nav">
       <div className="sb-group">
@@ -82,7 +83,7 @@ function SideNav() {
       </div>
       <Group title="카지노" folded={!!fold.casino} onToggle={() => toggle('casino')} active={page === 'casino' || page === 'games'}>
         <NavLink page="games" icon={I.Menu} label="전체보기" />
-        {CASINO_GAMES.map((g) => (
+        {games.map((g) => (
           <NavLink key={g} page="casino" game={g} icon={GAME_META[g].icon} label={GAME_META[g].name} />
         ))}
       </Group>

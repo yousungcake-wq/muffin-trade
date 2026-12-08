@@ -57,7 +57,7 @@ interface ToneOpts {
   slide?: number; // 끝 주파수
 }
 
-function tone(freq: number, dur: number, o: ToneOpts = {}) {
+export function tone(freq: number, dur: number, o: ToneOpts = {}) {
   const c = ac();
   if (!c || !master) return;
   const t = c.currentTime + (o.delay ?? 0);
@@ -77,7 +77,7 @@ function tone(freq: number, dur: number, o: ToneOpts = {}) {
 }
 
 let noiseBuf: AudioBuffer | null = null;
-function noise(dur: number, o: { vol?: number; delay?: number; freq?: number; q?: number; type?: BiquadFilterType } = {}) {
+export function noise(dur: number, o: { vol?: number; delay?: number; freq?: number; q?: number; type?: BiquadFilterType } = {}) {
   const c = ac();
   if (!c || !master || !noiseBuf) return;
   const t = c.currentTime + (o.delay ?? 0);

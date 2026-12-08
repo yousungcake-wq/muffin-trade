@@ -19,6 +19,7 @@ export const GAME_NAME: Record<GameId, string> = {
   moles: 'Moles',
   flip: 'Flip',
   viper: 'Viper',
+  deadlock: 'DEADLOCK',
   balloon: 'Balloon',
   slot: 'SLOT',
   binary: '바이너리',

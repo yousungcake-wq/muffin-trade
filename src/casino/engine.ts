@@ -3,8 +3,9 @@
  * 모든 함수는 GameState 복제본(draft)을 변경하며 규칙 위반 시 GameError 를 던진다.
  */
 import { BINARY_MIN, BINARY_PAYOUT, MAX_BET, MIN_BET } from '../engine/config';
-import { GameError, debit, settleBet } from '../engine/game';
-import type { BetRecord, BinaryPosition, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
+import { GameError, debit, kstHour, settleBet } from '../engine/game';
+import { dayKey } from '../lib/time';
+import type { BetRecord, BinaryPosition, DlShot, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
 import { uid } from '../lib/rng';
 import * as R from './games';
 import * as S from './slot';
@@ -508,4 +509,138 @@ export function betSlot(s: GameState, inp: { amount: number; buy: boolean }, res
     ...meta,
   });
   return { rec, res };
+}
+
+// ── DEADLOCK ─────────────────────────────────────────────────
+
+/** 지금 시작할 수 있나: 새벽 1–4시(KST) 이고 오늘 아직 안 했을 때 */
+export function deadlockOpen(s: GameState, now: number): { open: boolean; played: boolean; inWindow: boolean } {
+  const h = kstHour(now);
+  const inWindow = h >= R.DL_FROM && h < R.DL_TO;
+  const played = s.deadlockDay === dayKey(now);
+  return { open: inWindow && !played, played, inWindow };
+}
+
+export function startDeadlock(s: GameState, inp: { amount: number }, fs: number[], meta: Meta, now: number) {
+  busy(s, 'deadlock');
+  const o = deadlockOpen(s, now);
+  if (!o.inWindow) throw new GameError(`DEADLOCK 은 새벽 ${R.DL_FROM}시부터 ${R.DL_TO}시까지만 열려요.`);
+  if (o.played) throw new GameError('오늘의 DEADLOCK 은 끝났어요. 내일 새벽에 다시 열려요.');
+  checkAmount(inp.amount);
+  debit(s, inp.amount);
+  s.deadlockDay = dayKey(now);
+  const ch = R.dlChamber(fs, 0);
+  s.active.deadlock = {
+    amount: inp.amount,
+    chambers: fs.slice(0, R.DL_ROUNDS * 2),
+    round: 0,
+    blanks: ch.blanks,
+    left: ch.blanks,
+    fired: 0,
+    mult: 1,
+    phase: 'turn',
+    kills: 0,
+    shots: 0,
+    log: [],
+    ...meta,
+    startedAt: now,
+  };
+  return s.active.deadlock;
+}
+
+export interface DlResult {
+  shots: DlShot[];
+  mult: number;
+  phase: 'turn' | 'won';
+  left: number;
+  dead: boolean;
+  /** 상한에 닿아 딜러가 사라짐 (자동 정산) */
+  vanished: boolean;
+  rec?: BetRecord;
+}
+
+const r9 = (x: number) => Math.round(x * 1e12) / 1e12;
+
+/** 내 턴: 나를 쏘거나 딜러를 쏜다. 딜러를 쏴서 빗나가면 딜러가 곧바로 나를 쏜다 */
+export function shootDeadlock(s: GameState, target: 'self' | 'dealer', now: number): DlResult {
+  const g = s.active.deadlock;
+  if (!g) throw new GameError('진행 중인 DEADLOCK 이 없어요.');
+  if (g.phase !== 'turn') throw new GameError('다음 판으로 넘어가거나 캐시아웃하세요.');
+  if (target === 'self' && g.left === 0) throw new GameError('남은 건 실탄뿐이에요. 딜러를 쏘세요.');
+  const live = R.dlChamber(g.chambers, g.round).live;
+  const shots: DlShot[] = [];
+  const fire = (by: 'p' | 'd', at: 'p' | 'd') => {
+    const hit = g.fired === live;
+    g.fired++;
+    g.shots++;
+    const sh = { by, at, live: hit };
+    shots.push(sh);
+    g.log.push(sh);
+    return hit;
+  };
+  const out = (dead: boolean): DlResult => {
+    if (dead) return { shots, mult: g.mult, phase: g.phase, left: g.left, dead, vanished: false, rec: finishDeadlock(s, 0, now, 'dead') };
+    if (R.dlCapped(g.mult)) return { shots, mult: g.mult, phase: g.phase, left: g.left, dead, vanished: true, rec: finishDeadlock(s, R.DL_CAP, now, 'vanish') };
+    return { shots, mult: g.mult, phase: g.phase, left: g.left, dead, vanished: false };
+  };
+
+  const b = g.left;
+  if (target === 'self') {
+    if (fire('p', 'p')) return out(true);
+    g.mult = r9(g.mult * R.dlSelf(b));
+    g.left--;
+    return out(false);
+  }
+  if (fire('p', 'd')) {
+    g.mult = r9(g.mult * R.dlKill(b));
+    g.kills++;
+    g.phase = 'won';
+    return out(false);
+  }
+  g.mult = r9(g.mult * R.DL_MISS);
+  g.left--;
+  // 딜러 차례: 무조건 나를 쏜다
+  if (fire('d', 'p')) return out(true);
+  g.left--;
+  return out(false);
+}
+
+/** 딜러를 쓰러뜨린 뒤 다음 판 (새 탄창) */
+export function nextDeadlock(s: GameState, now: number): { blanks: number; rec?: BetRecord } {
+  const g = s.active.deadlock;
+  if (!g) throw new GameError('진행 중인 DEADLOCK 이 없어요.');
+  if (g.phase !== 'won') throw new GameError('딜러를 먼저 쓰러뜨려야 해요.');
+  if (g.round + 1 >= R.DL_ROUNDS) return { blanks: 0, rec: finishDeadlock(s, R.dlPay(g.mult), now, 'cash') };
+  g.round++;
+  const ch = R.dlChamber(g.chambers, g.round);
+  g.blanks = ch.blanks;
+  g.left = ch.blanks;
+  g.fired = 0;
+  g.log = [];
+  g.phase = 'turn';
+  return { blanks: g.blanks };
+}
+
+export function cashoutDeadlock(s: GameState, now: number): BetRecord {
+  const g = s.active.deadlock;
+  if (!g) throw new GameError('진행 중인 DEADLOCK 이 없어요.');
+  if (!g.shots) throw new GameError('한 발 이상 쏴야 캐시아웃할 수 있어요.');
+  return finishDeadlock(s, R.dlPay(g.mult), now, 'cash');
+}
+
+function finishDeadlock(s: GameState, mult: number, now: number, how: 'dead' | 'cash' | 'vanish'): BetRecord {
+  const g = s.active.deadlock!;
+  delete s.active.deadlock;
+  const what = how === 'dead' ? '사망' : how === 'vanish' ? '딜러가 사라졌다 · ' + fmtM(mult) : fmtM(mult);
+  return settleBet(s, {
+    time: now,
+    game: 'deadlock',
+    amount: g.amount,
+    multiplier: mult,
+    detail: `${g.kills}킬 · ${g.shots}발 · ${what}`,
+    result: mult || undefined,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
 }

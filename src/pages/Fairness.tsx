@@ -20,6 +20,7 @@ const GAMES: { value: VerifyGame; label: string }[] = [
   { value: 'viper', label: 'Viper' },
   { value: 'balloon', label: 'Balloon' },
   { value: 'slot', label: 'SLOT' },
+  { value: 'deadlock', label: 'DEADLOCK' },
 ];
 
 function Copy({ text }: { text: string }) {

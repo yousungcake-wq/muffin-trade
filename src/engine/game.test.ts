@@ -123,11 +123,11 @@ describe('rewards', () => {
     s.balance = 9.999999999;
     G.settleCents(s, T0);
     expect(s.balance).toBe(10);
-    s.moneyBox = 99.999;
+    s.moneyBox = 19.999;
     s.balance = 1.0055;
     const ev = G.settleCents(s, T0);
     expect(ev?.kind).toBe('success');
-    expect(s.balance).toBeCloseTo(101, 9);
+    expect(s.balance).toBeCloseTo(21, 9);
     expect(s.moneyBox).toBeCloseTo(0.0045, 9);
     expect(s.ledger[0].kind).toBe('moneybox');
     // 0.01 아래 베팅은 불가

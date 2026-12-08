@@ -8,7 +8,7 @@ import * as C from '../../src/casino/engine';
 import * as F from '../../src/farm/farm';
 import { floats, floatsAt, rotate } from '../../src/casino/fair';
 import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from '../../src/casino/slot';
-import { BALLOON_LEVELS, CHICKEN, VIPER_LEVELS, VIPER_ROLLS, hiloCard, type ChickenLevel, type KenoRisk, type PlinkoRisk } from '../../src/casino/games';
+import { BALLOON_LEVELS, CHICKEN, DL_ROUNDS, VIPER_LEVELS, VIPER_ROLLS, hiloCard, type ChickenLevel, type KenoRisk, type PlinkoRisk } from '../../src/casino/games';
 import { BINARY_DURATIONS, MAX_LEVERAGE } from '../../src/engine/config';
 import { secureRandom } from '../../src/lib/rng';
 import type { FairState, GameState, HiloGuess, Side } from '../../src/engine/types';
@@ -255,6 +255,27 @@ export const OPS: Record<string, Op> = {
     const g = s.active.balloon;
     const rec = C.cashoutBalloon(s, now);
     return { rec, pop: g!.pop };
+  },
+
+  async startDeadlock(s, a, { now }) {
+    const inp = { amount: num(obj(a).amount, '금액') };
+    return hideRound(await withFloats(s, DL_ROUNDS * 2, (fs, m) => C.startDeadlock(s, inp, fs, m, now)));
+  },
+  shootDeadlock(s, a, { now }) {
+    const g = s.active.deadlock;
+    const r = C.shootDeadlock(s, oneOf(a, ['self', 'dealer'] as const, '대상'), now);
+    // 끝나면 탄창 전체 공개 (검증용)
+    return r.rec ? { ...r, all: g!.chambers } : r;
+  },
+  nextDeadlock(s, _a, { now }) {
+    const g = s.active.deadlock;
+    const r = C.nextDeadlock(s, now);
+    return r.rec ? { ...r, all: g!.chambers } : r;
+  },
+  cashoutDeadlock(s, _a, { now }) {
+    const g = s.active.deadlock;
+    const rec = C.cashoutDeadlock(s, now);
+    return { rec, all: g!.chambers };
   },
 
   async slot(s, a, { now }) {

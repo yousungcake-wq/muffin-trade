@@ -111,6 +111,18 @@ export const I = {
       <path d="M17.5 19H5" />
     </svg>
   ),
+  Cylinder: (p: P) => (
+    <svg {...base(p)}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="1.2" />
+      <circle cx="12" cy="6.6" r="1.9" />
+      <circle cx="16.7" cy="9.3" r="1.9" />
+      <circle cx="16.7" cy="14.7" r="1.9" />
+      <circle cx="12" cy="17.4" r="1.9" />
+      <circle cx="7.3" cy="14.7" r="1.9" />
+      <circle cx="7.3" cy="9.3" r="1.9" />
+    </svg>
+  ),
   Balloon: (p: P) => (
     <svg {...base(p)}>
       <path d="M12 16c-3.6 0-6-3.2-6-6.5a6 6 0 0 1 12 0c0 3.3-2.4 6.5-6 6.5Z" />

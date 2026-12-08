@@ -103,7 +103,9 @@ export function equityOf(s: GameState, prices: PriceMap): number {
 
 export function inPlay(s: GameState): number {
   const a = s.active;
-  return (a.mines?.amount ?? 0) + (a.hilo?.amount ?? 0) + (a.crash?.amount ?? 0) + s.binary.reduce((x, b) => x + b.amount, 0);
+  // 진행 중인 모든 게임의 판돈 (지뢰·하이로·크래시·치킨·바이퍼·풍선·DEADLOCK …)
+  const games = Object.values(a).reduce((x, g) => x + ((g as { amount?: number } | undefined)?.amount ?? 0), 0);
+  return games + s.binary.reduce((x, b) => x + b.amount, 0);
 }
 
 export function isBankrupt(s: GameState): boolean {

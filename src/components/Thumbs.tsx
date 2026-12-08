@@ -239,6 +239,22 @@ const ART: Record<CasinoGame, JSX.Element> = {
       <path d="M-62-52l10 8M62-52l-10 8M-62 52l10-8M62 52l-10-8" stroke="#ffd257" strokeWidth="3" strokeLinecap="round" />
     </g>
   ),
+  deadlock: (
+    <g>
+      <circle r="62" fill="none" stroke="#ff1f3d" strokeWidth="1.5" strokeDasharray="3 5" opacity=".7" />
+      <path d="M-70 0h22M48 0h22M0-70v22M0 48v22" stroke="#ff1f3d" strokeWidth="2.5" />
+      <circle r="42" fill="#1a1a1f" stroke="#d9dde4" strokeWidth="4" />
+      <circle r="42" fill="none" stroke="#ff1f3d" strokeWidth="1.5" opacity=".5" transform="scale(1.12)" />
+      {[0, 1, 2, 3, 4, 5].map((i) => {
+        const a = (i * Math.PI) / 3 - Math.PI / 2;
+        return <circle key={i} cx={Math.cos(a) * 24} cy={Math.sin(a) * 24} r="10" fill={i === 0 ? '#ff1f3d' : '#050507'} stroke={i === 0 ? '#ffd0d6' : '#5a5f6a'} strokeWidth="2" />;
+      })}
+      <circle r="6" fill="#d9dde4" />
+      <text y="70" textAnchor="middle" fontSize="15" fontWeight="900" fill="#ffd257" letterSpacing="1">
+        10,000×
+      </text>
+    </g>
+  ),
   crash: (
     <g>
       <path d="M-55 45h110M-55 45v-95" stroke="rgba(255,255,255,.3)" strokeWidth="2" />
