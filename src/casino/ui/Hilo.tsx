@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { BetPanel, ProfitField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
-import { guessHilo, startHilo } from '../play';
-import { cashoutHilo } from '../engine';
+import { cashoutHilo, guessHilo, startHilo } from '../play';
 import { RANK_LABEL, hiloOptions, hiloStepMultiplier } from '../games';
-import { act, game } from '../../engine/store';
+import { game } from '../../engine/store';
 import { useGame } from '../../ui';
 import type { HiloCard, HiloGuess } from '../../engine/types';
 import { I } from '../../components/Icons';
@@ -49,11 +48,13 @@ export function HiloGame() {
     if (r?.rec) setEnded({ cards: r.cards, guesses: r.guesses, payout: r.rec.payout, mult: r.rec.multiplier });
   };
 
-  const cashout = () => {
+  const cashout = async () => {
     const g = game.get().active.hilo;
-    if (!g) return;
-    const rec = act((s, now) => cashoutHilo(s, now));
-    if (rec) setEnded({ cards: g.cards, guesses: g.guesses, payout: rec.payout, mult: rec.multiplier });
+    if (!g || pending) return;
+    setPending(true);
+    const r = await cashoutHilo();
+    setPending(false);
+    if (r) setEnded({ cards: g.cards, guesses: g.guesses, payout: r.rec.payout, mult: r.rec.multiplier });
   };
 
   const cards = active?.cards ?? ended?.cards ?? [];

@@ -1,0 +1,425 @@
+/**
+ * 유저 한 명의 모든 것을 가진 Durable Object (아이디 → idFromName).
+ * 보관: 계정(비밀번호 해시) · 세션 · 화면 설정 · 게임 상태 전체(선물/카지노/바이너리/상자/머니박스/농장/기록/통계)
+ *
+ * 요청은 한 줄로 세워(run) 하나씩 처리한다 → nonce 경합·이중 지급이 생기지 않는다.
+ */
+import { DurableObject } from 'cloudflare:workers';
+import { GameError, newGame, settleCents } from '../../src/engine/game';
+import { newFair } from '../../src/casino/fair';
+import type { GameEvent, GameState } from '../../src/engine/types';
+import { PREFS_MAX_BYTES, isPrefKey, makePatch, type ReqMsg, type ServerMsg, type Sync } from '../../src/net/protocol';
+import { hashPassword, newToken, sha256, verifyPassword, type PasswordHash } from './auth';
+import { market } from './market';
+import { FUTURES_OPS, OPS } from './ops';
+import { advanceBinary, advanceFutures, advanceSync, hasFutures, nextWake } from './tick';
+import { viewState } from './view';
+
+export interface Env {
+  USER: DurableObjectNamespace<UserDO>;
+  LIMIT: DurableObjectNamespace<LimiterDO>;
+}
+
+interface Auth {
+  username: string;
+  pw: PasswordHash;
+  createdAt: number;
+  fails: number;
+  lockUntil: number;
+}
+interface Session {
+  created: number;
+  used: number;
+  ua?: string;
+}
+
+export type AuthResult = { ok: true; token: string; username: string; prefs: Record<string, string> } | { ok: false; status: number; error: string };
+export type Simple = { ok: true } | { ok: false; status: number; error: string };
+
+const MAX_SESSIONS = 20;
+const MAX_SOCKETS = 6;
+const LOCK_AFTER = 10;
+const LOCK_MS = 10 * 60_000;
+/** 초당 요청 한도 (토큰 버킷) */
+const RATE = 25;
+const BURST = 60;
+const STATE_KEYS = ['core', 'bets', 'trades', 'ledger', 'farm'] as const;
+const fail = (status: number, error: string) => ({ ok: false as const, status, error });
+
+export class UserDO extends DurableObject<Env> {
+  private auth: Auth | null = null;
+  private sessions: Record<string, Session> = {};
+  private prefs: Record<string, string> = {};
+  private state: GameState | null = null;
+  /** 저장소에 마지막으로 쓴 값 (바뀐 부분만 다시 쓴다) */
+  private saved = new Map<string, string>();
+  private seenSavedAt = 0;
+  /** 접속 중인 화면들이 가진 상태 사본 (변경분 계산 기준) */
+  private lastView: GameState | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+  private bucket = { tokens: BURST, at: Date.now() };
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    ctx.blockConcurrencyWhile(() => this.load());
+  }
+
+  // ── 저장 ──────────────────────────────────────────────────────
+  private async load() {
+    const m = await this.ctx.storage.get<unknown>(['auth', 'sessions', 'prefs', ...STATE_KEYS]);
+    for (const [k, v] of m) this.saved.set(k, JSON.stringify(v));
+    this.auth = (m.get('auth') as Auth) ?? null;
+    this.sessions = (m.get('sessions') as Record<string, Session>) ?? {};
+    this.prefs = (m.get('prefs') as Record<string, string>) ?? {};
+    const core = m.get('core') as Omit<GameState, 'bets' | 'trades' | 'ledger' | 'farm'> | undefined;
+    if (core) {
+      const s = { ...core, bets: m.get('bets') ?? [], trades: m.get('trades') ?? [], ledger: m.get('ledger') ?? [] } as GameState;
+      const farm = m.get('farm');
+      if (farm) s.farm = farm as GameState['farm'];
+      this.state = s;
+    }
+    this.seenSavedAt = Date.now();
+  }
+
+  private async persist() {
+    const out: Record<string, unknown> = {};
+    const put = (k: string, v: unknown, cmp = JSON.stringify(v)) => {
+      if (this.saved.get(k) === cmp) return;
+      out[k] = v ?? null;
+      this.saved.set(k, cmp);
+    };
+    put('auth', this.auth);
+    put('sessions', this.sessions);
+    put('prefs', this.prefs);
+    if (this.state) {
+      const { bets, trades, ledger, farm, ...core } = this.state;
+      // lastSeen(가격 확인 시각)만 바뀐 경우는 1분에 한 번만 쓴다
+      const now = Date.now();
+      const coreCmp = JSON.stringify({ ...core, lastSeen: 0 });
+      if (this.saved.get('core:cmp') !== coreCmp || now - this.seenSavedAt > 60_000) {
+        out.core = core;
+        this.saved.set('core:cmp', coreCmp);
+        this.seenSavedAt = now;
+      }
+      put('bets', bets);
+      put('trades', trades);
+      put('ledger', ledger);
+      put('farm', farm ?? null);
+    }
+    if (Object.keys(out).length) await this.ctx.storage.put(out);
+  }
+
+  private run<T>(fn: () => Promise<T>): Promise<T> {
+    const p = this.queue.then(fn);
+    this.queue = p.catch(() => undefined);
+    return p;
+  }
+
+  // ── 계정 (Worker 가 RPC 로 호출) ──────────────────────────────
+  private async session(ua?: string) {
+    const { token, secret } = newToken(this.auth!.username);
+    const now = Date.now();
+    this.sessions[await sha256(secret)] = { created: now, used: now, ua: ua?.slice(0, 120) };
+    const keys = Object.keys(this.sessions).sort((a, b) => this.sessions[b].used - this.sessions[a].used);
+    for (const k of keys.slice(MAX_SESSIONS)) delete this.sessions[k];
+    return token;
+  }
+
+  signup(username: string, password: string, ua?: string): Promise<AuthResult> {
+    return this.run(async () => {
+      if (this.auth) return fail(409, '이미 사용 중인 아이디예요.');
+      const now = Date.now();
+      this.auth = { username, pw: await hashPassword(password), createdAt: now, fails: 0, lockUntil: 0 };
+      this.state = newGame(now, await newFair());
+      this.prefs = {};
+      const token = await this.session(ua);
+      await this.persist();
+      return { ok: true as const, token, username, prefs: {} };
+    });
+  }
+
+  login(password: string, ua?: string): Promise<AuthResult> {
+    return this.run(async () => {
+      const now = Date.now();
+      const a = this.auth;
+      if (!a) return fail(401, '아이디 또는 비밀번호가 맞지 않아요.');
+      if (a.lockUntil > now) return fail(429, `로그인 시도가 너무 많아요. ${Math.ceil((a.lockUntil - now) / 60_000)}분 뒤에 다시 시도해 주세요.`);
+      if (!(await verifyPassword(password, a.pw))) {
+        a.fails++;
+        if (a.fails >= LOCK_AFTER) {
+          a.fails = 0;
+          a.lockUntil = now + LOCK_MS;
+        }
+        await this.persist();
+        return fail(401, '아이디 또는 비밀번호가 맞지 않아요.');
+      }
+      a.fails = 0;
+      a.lockUntil = 0;
+      if (!this.state) this.state = newGame(now, await newFair());
+      const token = await this.session(ua);
+      await this.persist();
+      return { ok: true as const, token, username: a.username, prefs: this.prefs };
+    });
+  }
+
+  private async check(secret: string): Promise<string | null> {
+    if (!this.auth) return null;
+    const h = await sha256(secret);
+    const s = this.sessions[h];
+    if (!s) return null;
+    // 사용 시각은 하루에 한 번만 갱신 (불필요한 쓰기 방지)
+    if (Date.now() - s.used > 86_400_000) {
+      s.used = Date.now();
+      await this.persist();
+    }
+    return h;
+  }
+
+  private closeSessions(hashes: string[], reason: string) {
+    for (const h of hashes)
+      for (const ws of this.ctx.getWebSockets(h)) {
+        try {
+          ws.send(JSON.stringify({ t: 'bye', reason } satisfies ServerMsg));
+          ws.close(4001, reason);
+        } catch {
+          /* ignore */
+        }
+      }
+  }
+
+  async hasSession(secret: string): Promise<boolean> {
+    return !!(await this.check(secret));
+  }
+
+  logout(secret: string): Promise<Simple> {
+    return this.run(async () => {
+      const h = await this.check(secret);
+      if (!h) return { ok: true as const };
+      delete this.sessions[h];
+      await this.persist();
+      this.closeSessions([h], 'logout');
+      return { ok: true as const };
+    });
+  }
+
+  changePassword(secret: string, oldPw: string, newPw: string): Promise<Simple> {
+    return this.run(async () => {
+      const h = await this.check(secret);
+      if (!h) return fail(401, '다시 로그인해 주세요.');
+      if (!(await verifyPassword(oldPw, this.auth!.pw))) return fail(403, '현재 비밀번호가 맞지 않아요.');
+      this.auth!.pw = await hashPassword(newPw);
+      const others = Object.keys(this.sessions).filter((k) => k !== h);
+      for (const k of others) delete this.sessions[k];
+      await this.persist();
+      this.closeSessions(others, 'password');
+      return { ok: true as const };
+    });
+  }
+
+  deleteAccount(secret: string, password: string): Promise<Simple> {
+    return this.run(async () => {
+      const h = await this.check(secret);
+      if (!h) return fail(401, '다시 로그인해 주세요.');
+      if (!(await verifyPassword(password, this.auth!.pw))) return fail(403, '비밀번호가 맞지 않아요.');
+      this.closeSessions(Object.keys(this.sessions), 'deleted');
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      this.auth = null;
+      this.sessions = {};
+      this.prefs = {};
+      this.state = null;
+      this.lastView = null;
+      this.saved.clear();
+      return { ok: true as const };
+    });
+  }
+
+  // ── 실시간 연결 ───────────────────────────────────────────────
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+    const h = await this.check(req.headers.get('x-secret') ?? '');
+    if (!h || !this.state) return new Response('unauthorized', { status: 401 });
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server, [h]);
+    const all = this.ctx.getWebSockets();
+    for (const old of all.slice(0, Math.max(0, all.length - MAX_SOCKETS))) old.close(4002, 'too many connections');
+    this.run(async () => {
+      await this.commit(async (d, now, ev) => advanceSync(d, now, ev), server);
+      const view = viewState(this.state!);
+      if (!this.lastView) this.lastView = view;
+      server.send(JSON.stringify({ t: 'hello', now: Date.now(), username: this.auth!.username, state: this.lastView, prefs: this.prefs } satisfies ServerMsg));
+      await this.schedule();
+    }).catch((e) => console.error('hello failed', e));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+    if (typeof data !== 'string' || data.length > 16_384) return;
+    let msg: ReqMsg;
+    try {
+      msg = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (msg?.t !== 'req' || typeof msg.id !== 'number' || typeof msg.op !== 'string') return;
+    const tag = this.ctx.getTags(ws)[0];
+    if (!this.sessions[tag]) {
+      ws.close(4001, 'session');
+      return;
+    }
+    const reply = (o: Record<string, unknown>) => {
+      try {
+        ws.send(JSON.stringify({ t: 'res', id: msg.id, now: Date.now(), ...o }));
+      } catch {
+        /* 끊김 */
+      }
+    };
+    if (!this.take()) return reply({ ok: false, error: '요청이 너무 빨라요. 잠시 후 다시 시도해 주세요.' });
+    await this.run(() => this.handle(ws, msg, reply));
+  }
+
+  async webSocketClose(ws: WebSocket, code: number) {
+    try {
+      ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye');
+    } catch {
+      /* 이미 닫힘 */
+    }
+  }
+
+  async webSocketError() {
+    /* 닫힘 처리에서 정리 */
+  }
+
+  private take() {
+    const now = Date.now();
+    const b = this.bucket;
+    b.tokens = Math.min(BURST, b.tokens + ((now - b.at) / 1000) * RATE);
+    b.at = now;
+    if (b.tokens < 1) return false;
+    b.tokens--;
+    return true;
+  }
+
+  private async handle(ws: WebSocket, msg: ReqMsg, reply: (o: Record<string, unknown>) => void) {
+    if (msg.op === 'prefs') return this.setPrefs(ws, msg.args, reply);
+    if (!this.state) return reply({ ok: false, error: '계정을 찾을 수 없어요.' });
+    let result: unknown;
+    try {
+      const sync = await this.commit(async (d, now, ev) => {
+        advanceSync(d, now, ev);
+        if (FUTURES_OPS.has(msg.op) && hasFutures(d)) await advanceFutures(d, now, market, ev);
+        if (msg.op === 'reset') {
+          const fresh = newGame(now, await newFair());
+          for (const k of Object.keys(d)) delete (d as unknown as Record<string, unknown>)[k];
+          Object.assign(d, fresh);
+          ev.length = 0;
+          return;
+        }
+        const op = OPS[msg.op];
+        if (!op) throw new GameError('알 수 없는 요청이에요.');
+        result = await op(d, msg.args, { now, mk: market });
+      }, ws);
+      reply({ ok: true, result, ...sync });
+    } catch (e) {
+      if (!(e instanceof GameError)) console.error(msg.op, e);
+      reply({ ok: false, error: e instanceof GameError ? e.message : '서버에서 문제가 생겼어요. 잠시 후 다시 시도해 주세요.' });
+    }
+    await this.schedule();
+  }
+
+  /**
+   * 복제본에 fn 을 적용해 성공하면 반영 · 저장하고, 다른 화면에 변경분을 보낸다.
+   * 요청한 화면(origin)에는 변경분을 돌려줘 응답에 실어 보내게 한다.
+   */
+  private async commit(fn: (draft: GameState, now: number, events: GameEvent[]) => Promise<void>, origin?: WebSocket): Promise<Sync> {
+    const draft = structuredClone(this.state!);
+    const events: GameEvent[] = [];
+    const now = Date.now();
+    await fn(draft, now, events);
+    const mb = settleCents(draft, now);
+    if (mb) events.push(mb);
+    this.state = draft;
+    await this.persist();
+    const sync: Sync = {};
+    const view = viewState(draft);
+    if (!this.lastView) sync.state = view;
+    else {
+      const patch = makePatch(this.lastView as unknown as Record<string, unknown>, view as unknown as Record<string, unknown>);
+      if (patch) sync.patch = patch;
+    }
+    this.lastView = view;
+    if (events.length) sync.events = events;
+    if (sync.patch || sync.state || sync.events) {
+      const msg = JSON.stringify({ t: 'sync', now: Date.now(), ...sync } satisfies ServerMsg);
+      for (const ws of this.ctx.getWebSockets()) {
+        if (ws === origin) continue;
+        try {
+          ws.send(msg);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    return sync;
+  }
+
+  private async setPrefs(ws: WebSocket, args: unknown, reply: (o: Record<string, unknown>) => void) {
+    if (!args || typeof args !== 'object') return reply({ ok: false, error: '설정 형식이 올바르지 않아요.' });
+    const next = { ...this.prefs };
+    for (const [k, v] of Object.entries(args as Record<string, unknown>)) {
+      if (!isPrefKey(k) || k.length > 80) continue;
+      if (v === null) delete next[k];
+      else if (typeof v === 'string' && v.length <= 8192) next[k] = v;
+    }
+    if (JSON.stringify(next).length > PREFS_MAX_BYTES) return reply({ ok: false, error: '설정이 너무 커요.' });
+    this.prefs = next;
+    await this.persist();
+    reply({ ok: true, result: true });
+    const msg = JSON.stringify({ t: 'prefs', prefs: this.prefs } satisfies ServerMsg);
+    for (const other of this.ctx.getWebSockets()) if (other !== ws) other.send(msg);
+  }
+
+  // ── 알람: 접속하지 않아도 시간 기반 처리 ───────────────────────
+  async alarm() {
+    await this.run(async () => {
+      if (!this.state) return;
+      try {
+        await this.commit(async (d, now, ev) => {
+          advanceSync(d, now, ev);
+          await advanceBinary(d, now, market, ev);
+          if (hasFutures(d)) await advanceFutures(d, now, market, ev);
+          else d.lastSeen = now;
+        });
+      } catch (e) {
+        console.error('alarm failed', e);
+      }
+      await this.schedule();
+    });
+  }
+
+  private async schedule() {
+    if (!this.state) return;
+    const now = Date.now();
+    const t = nextWake(this.state, now, this.ctx.getWebSockets().length > 0);
+    const cur = await this.ctx.storage.getAlarm();
+    if (t === null) {
+      if (cur !== null) await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    if (cur === null || cur <= now || t < cur - 5) await this.ctx.storage.setAlarm(t);
+  }
+}
+
+/** IP 단위 시도 횟수 제한 (메모리만 사용) */
+export class LimiterDO extends DurableObject<Env> {
+  private hits: number[] = [];
+  hit(limit: number, windowMs: number): boolean {
+    const now = Date.now();
+    this.hits = this.hits.filter((t) => now - t < windowMs);
+    if (this.hits.length >= limit) return false;
+    this.hits.push(now);
+    return true;
+  }
+}

@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BetPanel, ProfitField, SelectField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
-import { startChicken } from '../play';
-import { cashoutChicken, stepChicken } from '../engine';
+import { cashoutChicken, startChicken, stepChicken } from '../play';
 import { CHICKEN, CHICKEN_LEVELS, chickenMultiplier, type ChickenLevel } from '../games';
 import { hold } from '../reveal';
-import { act, game } from '../../engine/store';
+import { game } from '../../engine/store';
 import { useGame } from '../../ui';
 import { fmtUsd } from '../../lib/format';
 import { sfx } from '../../fx/sound';
@@ -101,28 +100,37 @@ export function ChickenGame() {
     const g = game.get().active.chicken;
     if (!g || hopping) return;
     const snap = { ...g };
-    const r = act((s, now) => stepChicken(s, now));
-    if (!r) return;
-    const release = hold(r.rec?.payout ?? 0, undefined, r.rec);
+    // 깡충 뛰는 동안 서버 결과를 받아 온다 (응답 시간이 애니메이션에 가려진다)
     setHopping(true);
     setSpot(snap.crossed + 1);
     setHopKey((k) => k + 1);
-    await sleep(HOP);
+    let release = () => {};
+    // 결과가 오자마자(화면 반영 전) 지급액을 숨겨 둔다
+    const res = stepChicken().then((r) => {
+      if (r) release = hold(r.rec?.payout ?? 0, undefined, r.rec);
+      return r;
+    });
+    const [r] = await Promise.all([res, sleep(HOP)]);
+    if (!r) {
+      setSpot(snap.crossed);
+      setHopping(false);
+      return;
+    }
     if (!r.dead) sfx.step(snap.crossed + 1);
     release();
     if (!alive.current) return r;
     setHopping(false);
     if (r.rec)
-      setEnded({ level: snap.level, crossed: r.dead ? snap.crossed : snap.crossed + 1, death: snap.death, dead: r.dead, payout: r.rec.payout, mult: r.rec.multiplier });
+      setEnded({ level: snap.level, crossed: r.dead ? snap.crossed : snap.crossed + 1, death: r.death ?? -1, dead: r.dead, payout: r.rec.payout, mult: r.rec.multiplier });
     return r;
   };
 
-  const cashout = () => {
+  const cashout = async () => {
     const g = game.get().active.chicken;
-    if (!g) return;
-    const rec = act((s, now) => cashoutChicken(s, now));
-    if (rec) setEnded({ level: g.level, crossed: g.crossed, death: g.death, dead: false, payout: rec.payout, mult: rec.multiplier });
-    return rec;
+    if (!g || hopping) return;
+    const r = await cashoutChicken();
+    if (r) setEnded({ level: g.level, crossed: g.crossed, death: r.death, dead: false, payout: r.rec.payout, mult: r.rec.multiplier });
+    return r?.rec;
   };
 
   const onAutoBet = async (amt: number) => {

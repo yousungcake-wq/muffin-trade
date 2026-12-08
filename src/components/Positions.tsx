@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { act } from '../engine/store';
-import { cancelAllOrders, cancelOrder, closeAll, closePosition, liqPrice, pnlOf, setTpSl } from '../engine/game';
+import { send } from '../engine/store';
+import { cancelAllOrders, cancelOrder, liqPrice, pnlOf } from '../engine/game';
 import type { Position, TradeAction } from '../engine/types';
 import { autoPrec, fmtDateTime, fmtPrice, fmtQty, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
-import { getPrices } from '../market/feed';
 import { selectSymbol, useGame, useIsMobile, useMarket } from '../ui';
 import { Empty, Modal, Tabs } from './Common';
 
@@ -49,12 +48,12 @@ export function Positions() {
         right={
           <>
             {tab === 'positions' && list.length > 1 && (
-              <button className="link-btn" onClick={() => act((s, now) => closeAll(s, getPrices(), now))}>
+              <button className="link-btn" onClick={() => send('closeAll')}>
                 모두 종료
               </button>
             )}
             {tab === 'orders' && orders.length > 0 && (
-              <button className="link-btn" onClick={() => act((s) => cancelAllOrders(s))}>
+              <button className="link-btn" onClick={() => send('cancelAllOrders', undefined, { local: cancelAllOrders })}>
                 모두 취소
               </button>
             )}
@@ -99,7 +98,7 @@ function PositionTable({ list }: { list: Position[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ pos, mark, pnl, roe, liq, prec, last }) => (
+          {rows.map(({ pos, mark, pnl, roe, liq, prec }) => (
             <tr key={pos.symbol}>
               <td>
                 <span className={'side-bar ' + pos.side} />
@@ -127,7 +126,7 @@ function PositionTable({ list }: { list: Position[] }) {
                 <button className="btn-sm" onClick={() => setModal({ kind: 'close', symbol: pos.symbol })}>
                   부분 종료
                 </button>{' '}
-                <button className="btn-sm" onClick={() => act((s, now) => closePosition(s, pos.symbol, 1, last, now))}>
+                <button className="btn-sm" onClick={() => send('closePosition', { symbol: pos.symbol, fraction: 1 })}>
                   시장가
                 </button>
               </td>
@@ -145,7 +144,7 @@ function PositionCards({ list }: { list: Position[] }) {
   const [modal, setModal] = useState<{ kind: 'tpsl' | 'close'; symbol: string } | null>(null);
   return (
     <div className="pos-cards">
-      {rows.map(({ pos, mark, pnl, roe, liq, prec, last }) => (
+      {rows.map(({ pos, mark, pnl, roe, liq, prec }) => (
         <div key={pos.symbol} className="pos-card">
           <div className="pc-head">
             <button className="link-btn fg" onClick={() => selectSymbol(pos.symbol)}>
@@ -198,7 +197,7 @@ function PositionCards({ list }: { list: Position[] }) {
             <button className="btn-sm" onClick={() => setModal({ kind: 'close', symbol: pos.symbol })}>
               부분 종료
             </button>
-            <button className="btn-sm" onClick={() => act((s, now) => closePosition(s, pos.symbol, 1, last, now))}>
+            <button className="btn-sm" onClick={() => send('closePosition', { symbol: pos.symbol, fraction: 1 })}>
               전체 종료
             </button>
           </div>
@@ -248,8 +247,7 @@ function TpSlModal({ pos, onClose }: { pos: Position; onClose: () => void }) {
       <button
         className="btn-cream"
         onClick={() => {
-          if (act((s) => (setTpSl(s, pos.symbol, +tp > 0 ? +tp : undefined, +sl > 0 ? +sl : undefined, p.last(pos.symbol) ?? mark), true)))
-            onClose();
+          send('setTpSl', { symbol: pos.symbol, tp: +tp > 0 ? +tp : undefined, sl: +sl > 0 ? +sl : undefined }).then((ok) => ok && onClose());
         }}
       >
         저장
@@ -287,7 +285,7 @@ function CloseModal({ pos, onClose }: { pos: Position; onClose: () => void }) {
       <button
         className="btn-cream"
         onClick={() => {
-          if (act((s, now) => closePosition(s, pos.symbol, pct / 100, last, now))) onClose();
+          send('closePosition', { symbol: pos.symbol, fraction: pct / 100 }).then((ok) => ok && onClose());
         }}
       >
         시장가로 {pct}% 종료
@@ -320,7 +318,7 @@ function OrderList() {
             <span className="muted small">크기 (USDT)</span>
             <div>{fmtUsd(o.qty * o.price)}</div>
           </div>
-          <button className="btn-sm" onClick={() => act((s) => cancelOrder(s, o.id))}>
+          <button className="btn-sm" onClick={() => send('cancelOrder', o.id, { local: (s) => cancelOrder(s, o.id) })}>
             취소
           </button>
         </div>

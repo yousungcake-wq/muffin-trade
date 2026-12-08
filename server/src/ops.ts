@@ -1,0 +1,256 @@
+/**
+ * 서버에서 실행하는 상태 변경 요청 (op). 기존 순수 엔진 함수를 그대로 쓰고,
+ * 가격 · 난수 · 시각은 전부 서버가 정한다. 인자는 신뢰하지 않고 하나씩 검사한다.
+ */
+import * as G from '../../src/engine/game';
+import { GameError } from '../../src/engine/game';
+import * as C from '../../src/casino/engine';
+import * as F from '../../src/farm/farm';
+import { floats, rotate } from '../../src/casino/fair';
+import { CHICKEN, hiloCard, type ChickenLevel, type KenoRisk, type PlinkoRisk } from '../../src/casino/games';
+import { BINARY_DURATIONS, MAX_LEVERAGE } from '../../src/engine/config';
+import { secureRandom } from '../../src/lib/rng';
+import type { FairState, GameState, HiloGuess, Side } from '../../src/engine/types';
+import { checkSymbol, type Market } from './market';
+import { hideRound } from './view';
+
+export interface Ctx {
+  now: number;
+  mk: Market;
+}
+type Op = (s: GameState, a: unknown, c: Ctx) => unknown;
+
+// ── 인자 검사 ───────────────────────────────────────────────────
+const bad = (what = '요청'): never => {
+  throw new GameError(`${what}을(를) 확인해 주세요.`);
+};
+const obj = (a: unknown) => (a && typeof a === 'object' && !Array.isArray(a) ? (a as Record<string, unknown>) : bad());
+const num = (v: unknown, what = '값') => (typeof v === 'number' && Number.isFinite(v) ? v : bad(what));
+const int = (v: unknown, what = '값') => (Number.isInteger(v) ? (v as number) : bad(what));
+const optNum = (v: unknown, what = '값') => (v === undefined || v === null ? undefined : num(v, what));
+const oneOf = <T extends string>(v: unknown, list: readonly T[], what = '값'): T => (list.includes(v as T) ? (v as T) : bad(what));
+const ints = (v: unknown, max: number, what = '값') => (Array.isArray(v) && v.length <= max ? v.map((x) => int(x, what)) : bad(what));
+const str = (v: unknown, max: number, what = '값') => (typeof v === 'string' && v.length <= max ? v : bad(what));
+
+// ── 공정성 ──────────────────────────────────────────────────────
+async function withFloats<R>(s: GameState, count: number, fn: (fs: number[], meta: C.Meta) => R): Promise<R> {
+  const f = s.fair;
+  const fs = await floats(f.serverSeed, f.clientSeed, f.nonce, count);
+  const out = fn(fs, { nonce: f.nonce, clientSeed: f.clientSeed, serverSeedHash: f.serverSeedHash });
+  s.fair.nonce++;
+  return out;
+}
+
+function seedFor(f: FairState, hash: string) {
+  if (f.serverSeedHash === hash) return f.serverSeed;
+  if (f.previous?.serverSeedHash === hash) return f.previous.serverSeed;
+  return null;
+}
+
+const SIDES: Side[] = ['long', 'short'];
+const PLINKO_RISK: PlinkoRisk[] = ['low', 'medium', 'high'];
+const KENO_RISK: KenoRisk[] = ['classic', 'low', 'medium', 'high'];
+const LEVELS = Object.keys(CHICKEN) as ChickenLevel[];
+const GUESSES: HiloGuess[] = ['higher', 'lower', 'same', 'hi', 'lo', 'skip'];
+
+/** 선물 관련 op — 실행 전에 가격 처리(청산 등)를 먼저 따라잡는다 */
+export const FUTURES_OPS = new Set(['placeOrder', 'closePosition', 'closeAll', 'setTpSl', 'cancelOrder', 'cancelAllOrders']);
+
+export const OPS: Record<string, Op> = {
+  // ── 선물 ──
+  async placeOrder(s, a, { now, mk }) {
+    const o = obj(a);
+    const symbol = checkSymbol(o.symbol);
+    const input: G.OrderInput = {
+      symbol,
+      side: oneOf(o.side, SIDES, '방향'),
+      type: oneOf(o.type, ['market', 'limit'] as const, '주문 유형'),
+      notional: num(o.notional, '주문 금액'),
+      price: optNum(o.price, '지정가'),
+      leverage: int(o.leverage, '레버리지'),
+      reduceOnly: !!o.reduceOnly,
+      tp: optNum(o.tp, '익절가'),
+      sl: optNum(o.sl, '손절가'),
+    };
+    if (input.notional > 1e9) bad('주문 금액');
+    if (input.leverage < 1 || input.leverage > MAX_LEVERAGE) bad('레버리지');
+    const last = await mk.price(symbol);
+    const ev = G.placeOrder(s, input, last, now);
+    // 시장가로 바로 체결되며 붙인 TP/SL 도 일반 설정과 같은 규칙으로 검사 (현재가보다 불리한 손절 등 차단)
+    const np = s.positions[symbol];
+    if (np && (np.tp !== undefined || np.sl !== undefined)) G.setTpSl(s, symbol, np.tp, np.sl, last);
+    return ev;
+  },
+  cancelOrder(s, a) {
+    G.cancelOrder(s, str(a, 64, '주문'));
+  },
+  cancelAllOrders(s) {
+    G.cancelAllOrders(s);
+  },
+  async closePosition(s, a, { now, mk }) {
+    const o = obj(a);
+    const symbol = checkSymbol(o.symbol);
+    const fraction = num(o.fraction, '비율');
+    if (!(fraction > 0 && fraction <= 1)) bad('비율');
+    if (!s.positions[symbol]) throw new GameError('포지션이 없어요.');
+    return G.closePosition(s, symbol, fraction, await mk.price(symbol), now);
+  },
+  async closeAll(s, _a, { now, mk }) {
+    const syms = Object.keys(s.positions);
+    const px = await Promise.all(syms.map((x) => mk.price(x)));
+    G.closeAll(s, Object.fromEntries(syms.map((x, i) => [x, { last: px[i] }])), now);
+  },
+  async setTpSl(s, a, { mk }) {
+    const o = obj(a);
+    const symbol = checkSymbol(o.symbol);
+    if (!s.positions[symbol]) throw new GameError('포지션이 없어요.');
+    const tp = optNum(o.tp, '익절가');
+    const sl = optNum(o.sl, '손절가');
+    G.setTpSl(s, symbol, tp && tp > 0 ? tp : undefined, sl && sl > 0 ? sl : undefined, await mk.price(symbol));
+    return true;
+  },
+  setLeverage(s, a) {
+    const o = obj(a);
+    G.setLeverage(s, checkSymbol(o.symbol), int(o.leverage, '레버리지'));
+    return true;
+  },
+
+  // ── 바이너리 ──
+  async openBinary(s, a, { now, mk }) {
+    const o = obj(a);
+    const symbol = checkSymbol(o.symbol);
+    const durationMs = num(o.durationMs, '만기');
+    if (!BINARY_DURATIONS.some((d) => d.ms === durationMs)) bad('만기');
+    const strike = await mk.price(symbol);
+    return C.openBinary(s, { symbol, direction: oneOf(o.direction, ['up', 'down'] as const, '방향'), amount: num(o.amount, '금액'), durationMs }, strike, now);
+  },
+
+  // ── 지갑 ──
+  claimAttendance: (s, _a, { now }) => G.claimAttendance(s, now),
+  openBox: (s, _a, { now }) => G.openBox(s, now, secureRandom()),
+
+  // ── 즉시 결과 카지노 ──
+  dice(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), target: num(o.target, '목표'), over: !!o.over };
+    return withFloats(s, 1, (fs, m) => C.betDice(s, inp, fs, m, now));
+  },
+  limbo(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), target: num(o.target, '목표 배당') };
+    return withFloats(s, 1, (fs, m) => C.betLimbo(s, inp, fs, m, now));
+  },
+  plinko(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), rows: int(o.rows, '줄 수'), risk: oneOf(o.risk, PLINKO_RISK, '위험도') };
+    return withFloats(s, 16, (fs, m) => C.betPlinko(s, inp, fs, m, now));
+  },
+  keno(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), picks: ints(o.picks, 10, '숫자'), risk: oneOf(o.risk, KENO_RISK, '위험도') };
+    return withFloats(s, 10, (fs, m) => C.betKeno(s, inp, fs, m, now));
+  },
+  moles(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), moles: int(o.moles, '두더지 수'), picks: ints(o.picks, 9, '구멍') };
+    return withFloats(s, 8, (fs, m) => C.betMoles(s, inp, fs, m, now));
+  },
+
+  // ── 진행형 카지노 (결과가 정해진 값은 끝날 때만 공개) ──
+  async startMines(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), mines: int(o.mines, '지뢰 수') };
+    return hideRound(await withFloats(s, 24, (fs, m) => C.startMines(s, inp, fs, m, now)));
+  },
+  revealMine(s, a, { now }) {
+    const g = s.active.mines;
+    const r = C.revealMine(s, int(a, '칸'), now);
+    return r.rec ? { ...r, layout: g!.layout } : r;
+  },
+  cashoutMines(s, _a, { now }) {
+    const g = s.active.mines;
+    const rec = C.cashoutMines(s, now);
+    return { rec, layout: g!.layout };
+  },
+
+  async startHilo(s, a, { now }) {
+    return withFloats(s, 1, (fs, m) => C.startHilo(s, num(obj(a).amount, '금액'), fs, m, now));
+  },
+  async guessHilo(s, a, { now }) {
+    const guess = oneOf(a, GUESSES, '선택');
+    const g = s.active.hilo;
+    if (!g) throw new GameError('진행 중인 하이로 게임이 없어요.');
+    const seed = seedFor(s.fair, g.serverSeedHash);
+    if (!seed) throw new GameError('시드 정보를 찾을 수 없어요.');
+    const fs = await floats(seed, g.clientSeed, g.nonce, g.cursor + 2);
+    const next = hiloCard(fs[g.cursor + 1]);
+    const cards = [...g.cards, next];
+    const guesses = [...g.guesses, guess];
+    const r = C.guessHilo(s, guess, next, now);
+    return { ...r, cards, guesses };
+  },
+  cashoutHilo: (s, _a, { now }) => ({ rec: C.cashoutHilo(s, now) }),
+
+  async startCrash(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), autoCashout: optNum(o.autoCashout, '자동 캐시아웃') };
+    return hideRound(await withFloats(s, 1, (fs, m) => C.startCrash(s, inp, fs, m, now)));
+  },
+  cashoutCrash: (s, _a, { now }) => ({ rec: C.cashoutCrash(s, now) }),
+
+  async startChicken(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), level: oneOf(o.level, LEVELS, '난이도') };
+    return hideRound(await withFloats(s, 24, (fs, m) => C.startChicken(s, inp, fs, m, now)));
+  },
+  stepChicken(s, _a, { now }) {
+    const g = s.active.chicken;
+    const r = C.stepChicken(s, now);
+    return r.rec ? { ...r, death: g!.death } : r;
+  },
+  cashoutChicken(s, _a, { now }) {
+    const g = s.active.chicken;
+    const rec = C.cashoutChicken(s, now);
+    return { rec, death: g!.death };
+  },
+
+  async startFlip(s, a, { now }) {
+    return hideRound(await withFloats(s, 20, (fs, m) => C.startFlip(s, num(obj(a).amount, '금액'), fs, m, now)));
+  },
+  pickFlip: (s, a, { now }) => C.pickFlip(s, int(a, '면'), now),
+  cashoutFlip: (s, _a, { now }) => ({ rec: C.cashoutFlip(s, now) }),
+
+  async rotateSeed(s, a) {
+    if (Object.values(s.active).some(Boolean)) throw new GameError('진행 중인 게임을 끝낸 뒤 시드를 바꿀 수 있어요.');
+    const client = a === undefined || a === null || a === '' ? undefined : str(a, 64, '클라이언트 시드').trim() || undefined;
+    s.fair = await rotate(s.fair, client);
+    return { kind: 'success' as const, text: '시드를 교체했어요. 이전 서버 시드가 공개됐어요.' };
+  },
+
+  // ── 농장 ──
+  farmInit(s) {
+    F.farmOf(s);
+  },
+  farmBuy(s, a, { now }) {
+    const o = obj(a);
+    const qty = int(o.qty, '수량');
+    if (qty < 1 || qty > F.STACK) bad('수량');
+    return F.buy(s, int(o.g, '정원'), str(o.item, 16, '아이템') as F.ItemId, qty, now);
+  },
+  farmDiscard(s, a) {
+    const o = obj(a);
+    F.discard(s, int(o.g, '정원'), int(o.slot, '칸'));
+  },
+  farmUse(s, a, { now }) {
+    const o = obj(a);
+    return F.useItem(s, int(o.g, '정원'), int(o.slot, '칸'), int(o.index, '밭'), now);
+  },
+  farmHarvest(s, a, { now }) {
+    const o = obj(a);
+    return F.harvest(s, int(o.g, '정원'), ints(o.indices, F.TILES, '밭'), now);
+  },
+  farmUnlock: (s, _a, { now }) => F.unlockGarden(s, now),
+  farmFert(s, a, { now }) {
+    return F.upgradeFert(s, int(obj(a).g, '정원'), now);
+  },
+};

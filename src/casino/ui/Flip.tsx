@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { BetPanel, ProfitField, SelectField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
-import { startFlip } from '../play';
-import { cashoutFlip, pickFlip } from '../engine';
+import { cashoutFlip, pickFlip, startFlip } from '../play';
 import { FLIP_MAX, flipMultiplier } from '../games';
 import { hold } from '../reveal';
-import { act, game } from '../../engine/store';
+import { game } from '../../engine/store';
 import { useGame } from '../../ui';
 import { I, MuffinShape } from '../../components/Icons';
 import { fmtUsd } from '../../lib/format';
@@ -38,6 +37,7 @@ export function FlipGame() {
   const [autoSide, setAutoSide] = useState<number>(() => Number(localStorage.getItem('muffin-trade:flip:side')) || 0);
   const [target, setTarget] = useState(() => Number(localStorage.getItem('muffin-trade:flip:t')) || 3);
   const alive = useRef(true);
+  const busy = useRef(false);
   useEffect(() => {
     alive.current = true;
     return () => void (alive.current = false);
@@ -59,8 +59,9 @@ export function FlipGame() {
 
   const pick = async (side: number) => {
     const g = game.get().active.flip;
-    if (!g || spinning) return;
-    const r = act((s, now) => pickFlip(s, side, now));
+    if (!g || spinning || busy.current) return;
+    busy.current = true;
+    const r = await pickFlip(side).finally(() => (busy.current = false));
     if (!r) return;
     const release = hold(r.rec?.payout ?? 0, undefined, r.rec);
     setSpinning(true);
@@ -76,10 +77,12 @@ export function FlipGame() {
     return r;
   };
 
-  const cashout = () => {
-    const rec = act((s, now) => cashoutFlip(s, now));
-    if (rec) setEnded({ payout: rec.payout, mult: rec.multiplier });
-    return rec;
+  const cashout = async () => {
+    if (busy.current || spinning) return;
+    busy.current = true;
+    const r = await cashoutFlip().finally(() => (busy.current = false));
+    if (r) setEnded({ payout: r.rec.payout, mult: r.rec.multiplier });
+    return r?.rec;
   };
 
   const onAutoBet = async (amt: number) => {

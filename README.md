@@ -7,6 +7,7 @@
 - 크립토: 무기한 선물 (최대 125배 · 수수료 0% · 정확한 청산가 청산), 바이너리 (1분~1시간 · 1.95배)
 - 매일 1,000 USDT 출석 보상 · 파산 시 랜덤박스
 - 사이드바형 카지노 레이아웃 · 데스크톱/모바일 반응형
+- 아이디/비밀번호 계정 · **모든 게임 처리를 서버에서** (Cloudflare Workers + Durable Objects) → 기기를 바꿔도 이어서, 조작 불가
 
 > ⚠️ MuffinX는 교육·오락용 모의 게임입니다. 입출금 기능이 없으며 게임 내 USDT는 어떤 실제 가치도 없습니다.
 > 투자 조언이 아닙니다.
@@ -30,16 +31,20 @@
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm test         # 엔진 · 카지노 테스트 (RTP 검증 포함)
+npm run server:dev  # API http://localhost:8787 (로컬 Durable Object)
+npm run dev         # http://localhost:5173 — localhost 에서는 자동으로 :8787 에 연결
+npm test            # 엔진 · 카지노 · 서버 op 테스트 (RTP 검증 포함)
 npm run build
 ```
+
+서버 구조와 저장하는 정보 전체 목록은 [`docs/SERVER.md`](docs/SERVER.md)를 보세요.
 
 밸런스는 [`src/engine/config.ts`](src/engine/config.ts), 게임 배당은 [`src/casino/games.ts`](src/casino/games.ts)에서 조정합니다.
 
 ## 배포
 
-`main` 브랜치에 push하면 GitHub Actions가 빌드해 GitHub Pages로 배포합니다 (`.github/workflows/deploy.yml`).
+`main` 브랜치에 push하면 GitHub Actions가 테스트 → API(Cloudflare Worker) → 웹(GitHub Pages) 순서로 배포합니다 (`.github/workflows/deploy.yml`).
+필요한 secrets/variables 는 [`docs/SERVER.md`](docs/SERVER.md#배포)에 있습니다.
 커스텀 도메인은 `public/CNAME`(muffin.tarte.eat)에 설정돼 있습니다.
 
 ## 크레딧

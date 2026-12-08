@@ -7,14 +7,14 @@
 import type { FairState } from '../engine/types';
 
 const enc = new TextEncoder();
-const subtle = globalThis.crypto.subtle;
+const subtle = crypto.subtle;
 
 export const toHex = (buf: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 export function randomHex(bytes = 32): string {
   const a = new Uint8Array(bytes);
-  globalThis.crypto.getRandomValues(a);
+  crypto.getRandomValues(a);
   return toHex(a);
 }
 
@@ -26,7 +26,7 @@ const keyCache = new Map<string, Promise<CryptoKey>>();
 function hmacKey(serverSeed: string) {
   let k = keyCache.get(serverSeed);
   if (!k) {
-    k = subtle.importKey('raw', enc.encode(serverSeed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    k = subtle.importKey('raw', enc.encode(serverSeed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']) as Promise<CryptoKey>;
     keyCache.set(serverSeed, k);
     if (keyCache.size > 8) keyCache.delete(keyCache.keys().next().value!);
   }

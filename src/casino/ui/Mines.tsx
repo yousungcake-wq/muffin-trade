@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BetPanel, ProfitField, SelectField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
-import { startMines } from '../play';
-import { cashoutMines, revealMine } from '../engine';
+import { cashoutMines, revealMine, startMines } from '../play';
 import { MINES_TILES, minesMultiplier } from '../games';
-import { act, game } from '../../engine/store';
+import { game } from '../../engine/store';
 import { useGame } from '../../ui';
 import { I } from '../../components/Icons';
 import { fmtUsd } from '../../lib/format';
@@ -47,10 +46,14 @@ export function MinesGame() {
     return ok !== undefined;
   };
 
-  const reveal = (tile: number) => {
+  // 서버 응답을 기다리는 동안 같은 칸·다른 칸 연타를 막는다
+  const busy = useRef(false);
+
+  const reveal = async (tile: number) => {
     const g = game.get().active.mines;
-    if (!g || pending) return;
-    const r = act((s, now) => revealMine(s, tile, now));
+    if (!g || pending || busy.current || g.revealed.includes(tile)) return;
+    busy.current = true;
+    const r = await revealMine(tile).finally(() => (busy.current = false));
     if (r && !r.hit) {
       // 보석: 열수록 음이 오른다
       const n = g.revealed.length + 1;
@@ -60,15 +63,17 @@ export function MinesGame() {
       popText(el, minesMultiplier(g.mines, n).toFixed(2) + '×');
       vibrate(12);
     }
-    if (r?.rec) finish(g.layout, [...g.revealed, tile], r.hit ? tile : null, r.rec.payout, r.rec.multiplier);
+    if (r?.rec) finish(r.layout ?? [], [...g.revealed, tile], r.hit ? tile : null, r.rec.payout, r.rec.multiplier);
     return r;
   };
 
-  const cashout = () => {
+  const cashout = async () => {
     const g = game.get().active.mines;
-    if (!g) return;
-    const rec = act((s, now) => cashoutMines(s, now));
-    if (rec) finish(g.layout, g.revealed, null, rec.payout, rec.multiplier);
+    if (!g || busy.current) return;
+    busy.current = true;
+    const r = await cashoutMines().finally(() => (busy.current = false));
+    if (r) finish(r.layout, g.revealed, null, r.rec.payout, r.rec.multiplier);
+    return r?.rec;
   };
 
   const randomTile = () => {
@@ -85,15 +90,12 @@ export function MinesGame() {
     setAutoReveal([]);
     for (const t of picks) {
       await sleep(90);
-      const r = reveal(t);
+      const r = await reveal(t);
       if (!r) return undefined;
       setAutoReveal((x) => [...x, t]);
       if (r.rec) return r.rec;
     }
-    const g = game.get().active.mines!;
-    const rec = act((s, now) => cashoutMines(s, now));
-    if (rec) finish(g.layout, g.revealed, null, rec.payout, rec.multiplier);
-    return rec;
+    return cashout();
   };
 
   const revealed = active?.revealed ?? [];

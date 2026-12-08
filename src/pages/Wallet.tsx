@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { act, exportSave, resetGame } from '../engine/store';
-import { boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, openBox } from '../engine/game';
+import { send } from '../engine/store';
+import { AccountPanel } from '../components/Account';
+import { boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt } from '../engine/game';
 import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, MONEY_BOX_GOAL, DAILY_REWARD } from '../engine/config';
 import type { LedgerKind, TradeRecord } from '../engine/types';
 import { fmtDuration, nextDayStart } from '../lib/time';
 import { fmtDateTime, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
-import { secureRandom } from '../lib/rng';
-import { go, useAccount, useGame, useNow } from '../ui';
+import { useAccount, useGame, useNow } from '../ui';
 import { Empty, Tabs } from '../components/Common';
 import { BetTable } from '../components/Bets';
 import { I } from '../components/Icons';
@@ -77,17 +77,17 @@ export function WalletPage() {
   const [tab, setTab] = useState<'bets' | 'trades' | 'rewards'>('bets');
   const bets = useMemo(() => s.bets.slice(0, 100), [s.bets]);
 
-  const doOpenBox = () => {
-    const r = act((st, t) => openBox(st, t, secureRandom()), true);
+  const [opening, setOpening] = useState(false);
+  const doOpenBox = async () => {
+    if (opening) return;
+    setOpening(true);
+    // 상자 내용물은 서버가 정한다
+    const r = await send<{ amount: number }>('openBox');
+    setOpening(false);
     if (!r) return;
     // 연출이 끝날 때까지 잔고에 미리 보이지 않게
     const release = hold(r.amount, 30_000);
     setPrize({ amount: r.amount, tier: Math.max(0, BOX_TABLE.findIndex((b) => b.amount === r.amount)), release, n: Date.now() });
-  };
-
-  const backup = () => {
-    navigator.clipboard?.writeText(exportSave());
-    act(() => ({ kind: 'info' as const, text: '백업 문자열을 클립보드에 복사했어요.' }));
   };
 
   return (
@@ -113,7 +113,7 @@ export function WalletPage() {
             <b>출석 보상</b>
             <span className="muted">매일 00:00 KST · {DAILY_REWARD.toLocaleString()} USDT + 농장 물뿌리개 1개 · 2G</span>
           </div>
-          <button className="btn-accent" disabled={!attend} onClick={() => act((st, t) => claimAttendance(st, t))}>
+          <button className="btn-accent" disabled={!attend} onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
             {attend ? '받기' : fmtDuration(nextDayStart(now) - now)}
           </button>
         </section>
@@ -244,20 +244,9 @@ export function WalletPage() {
             </tbody>
           </table>
         </div>
-        <h3>데이터</h3>
-        <p className="muted">진행 상황은 이 기기에 저장돼요.</p>
-        <div className="row-gap">
-          <button className="btn-ghost" onClick={backup}>
-            백업 복사
-          </button>
-          <button
-            className="btn-ghost danger"
-            onClick={() => confirm('모든 진행 상황을 초기화합니다. 되돌릴 수 없어요.') && resetGame().then(() => go('lobby'))}
-          >
-            데이터 초기화
-          </button>
-        </div>
       </section>
+
+      <AccountPanel />
 
       {prize && (
         <BoxOpen

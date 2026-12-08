@@ -1,4 +1,10 @@
-name: Deploy to GitHub Pages
+name: Deploy
+
+# main 에 올리면: 테스트 → API(Cloudflare Worker) 배포 → 웹(GitHub Pages) 배포
+# 필요한 설정 (Settings → Secrets and variables → Actions)
+#   secrets.CLOUDFLARE_API_TOKEN  : Workers 편집 권한 토큰
+#   secrets.CLOUDFLARE_ACCOUNT_ID : Cloudflare 계정 ID
+#   vars.API_URL                  : 배포된 API 주소 (예: https://muffin-api.<서브도메인>.workers.dev)
 
 on:
   push:
@@ -15,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +31,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run typecheck:server
+      - name: Deploy API (Cloudflare Workers)
+        run: npx wrangler deploy -c server/wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  build:
+    needs: api
+    runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: ${{ vars.API_URL }}
+    steps:
+      - name: Check API_URL
+        run: test -n "$VITE_API_URL" || (echo "::error::repository variable API_URL 이 비어 있어요" && exit 1)
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
   deploy:
     needs: build
     runs-on: ubuntu-latest

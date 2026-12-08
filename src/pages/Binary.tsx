@@ -8,8 +8,7 @@ import { Empty } from '../components/Common';
 import { BetTable } from '../components/Bets';
 import { createPortal } from 'react-dom';
 import { AmountField, MiniAmount, useBetAmount } from '../casino/ui/BetPanel';
-import { act, game } from '../engine/store';
-import { openBinary } from '../casino/engine';
+import { game, send, toast } from '../engine/store';
 import { BINARY_DURATIONS, BINARY_PAYOUT } from '../engine/config';
 import { fmtPrice, fmtUsd } from '../lib/format';
 import { fmtDuration } from '../lib/time';
@@ -89,13 +88,17 @@ export function BinaryPage() {
   const d = BINARY_DURATIONS.find((x) => x.key === dur) ?? BINARY_DURATIONS[0];
 
   const mobile = useIsMobile();
-  const place = (direction: 'up' | 'down') => {
+  const [placing, setPlacing] = useState(false);
+  // 행사가는 서버가 주문을 받은 순간의 시세로 정한다
+  const place = async (direction: 'up' | 'down') => {
     localStorage.setItem('muffin-trade:binary:dur', dur);
-    const strike = getFast(symbol) ?? ticker?.last ?? 0;
-    if (!strike) return;
-    const b = act((s, now) => openBinary(s, { symbol, direction, amount, durationMs: d.ms }, strike, now));
-    if (b) setFit({ ms: d.ms });
-    if (b) act(() => ({ kind: 'info' as const, text: `${symbol.replace('USDT', '')} ${direction === 'up' ? '상승' : '하락'} ${fmtUsd(amount)} USDT · ${d.label} 후 정산` }));
+    if (!(getFast(symbol) ?? ticker?.last) || placing) return;
+    setPlacing(true);
+    const b = await send<BinaryPosition>('openBinary', { symbol, direction, amount, durationMs: d.ms });
+    setPlacing(false);
+    if (!b) return;
+    setFit({ ms: d.ms });
+    toast({ kind: 'info', text: `${symbol.replace('USDT', '')} ${direction === 'up' ? '상승' : '하락'} ${fmtUsd(amount)} USDT · ${d.label} 후 정산 · 행사가 ${b.strike}` });
   };
 
   return (
@@ -142,10 +145,10 @@ export function BinaryPage() {
               </span>
             </div>
             <div className="bin-btns bp-primary">
-              <button className="btn-up" disabled={!ticker} onClick={() => place('up')}>
+              <button className="btn-up" disabled={!ticker || placing} onClick={() => place('up')}>
                 <I.ArrowUp size={18} /> 상승
               </button>
-              <button className="btn-down" disabled={!ticker} onClick={() => place('down')}>
+              <button className="btn-down" disabled={!ticker || placing} onClick={() => place('down')}>
                 <I.ArrowDown size={18} /> 하락
               </button>
             </div>
@@ -165,10 +168,10 @@ export function BinaryPage() {
             <div className="mb-row">
               <MiniAmount value={amountText} onChange={setAmount} />
               <div className="mb-main bin-btns">
-                <button className="btn-up" disabled={!ticker} onClick={() => place('up')}>
+                <button className="btn-up" disabled={!ticker || placing} onClick={() => place('up')}>
                   <I.ArrowUp size={16} /> 상승
                 </button>
-                <button className="btn-down" disabled={!ticker} onClick={() => place('down')}>
+                <button className="btn-down" disabled={!ticker || placing} onClick={() => place('down')}>
                   <I.ArrowDown size={16} /> 하락
                 </button>
               </div>

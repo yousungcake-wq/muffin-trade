@@ -6,7 +6,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "server:dev": "wrangler dev -c server/wrangler.toml --port 8787 --local",
+    "server:deploy": "wrangler deploy -c server/wrangler.toml",
+    "typecheck:server": "tsc -p server/tsconfig.json"
   },
   "license": "MIT",
   "dependencies": {
@@ -17,12 +20,14 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
     "typescript": "^5.9.3",
     "vite": "^5.4.21",
-    "vitest": "^2.1.9"
+    "vitest": "^2.1.9",
+    "wrangler": "^4.171.1"
   },
   "private": true,
   "type": "module"

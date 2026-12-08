@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { BetPanel, NumField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
-import { startCrash } from '../play';
-import { cashoutCrash, crashNow } from '../engine';
+import { cashoutCrash, startCrash } from '../play';
 import { CRASH_K, crashMultiplierAt, crashTimeFor } from '../games';
-import { act, game } from '../../engine/store';
+import { game } from '../../engine/store';
+import { serverNow } from '../../net/client';
 import { useGame } from '../../ui';
 import { fmtUsd } from '../../lib/format';
 import type { BetRecord } from '../../engine/types';
@@ -41,9 +41,12 @@ export function CrashGame() {
     });
   };
 
-  const cashout = () => {
-    const rec = act((s, now) => cashoutCrash(s, now));
-    if (rec) ended.current = rec;
+  const cashing = useRef(false);
+  const cashout = async () => {
+    if (cashing.current) return;
+    cashing.current = true;
+    const r = await cashoutCrash().finally(() => (cashing.current = false));
+    if (r) ended.current = r.rec;
   };
 
   // 애니메이션
@@ -55,7 +58,8 @@ export function CrashGame() {
       raf = requestAnimationFrame(draw);
       const s = game.get();
       const g = s.active.crash;
-      const now = Date.now();
+      // 라운드 일정은 서버 시각 기준
+      const now = serverNow();
       let m = 1;
       let phase: 'idle' | 'wait' | 'run' | 'crashed' = 'idle';
       let elapsed = 0;
@@ -66,8 +70,8 @@ export function CrashGame() {
         else {
           phase = 'run';
           elapsed = now - g.startAt;
-          m = Math.min(crashNow(s, now), g.crashPoint);
-          elapsed = Math.min(elapsed, crashTimeFor(g.crashPoint));
+          // 폭발 지점은 서버만 안다 → 끝났다는 소식이 올 때까지 계속 오른다
+          m = crashMultiplierAt(elapsed);
         }
       } else {
         const b = s.bets.find((x) => x.game === 'crash');

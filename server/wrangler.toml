@@ -1,0 +1,20 @@
+name = "muffin-api"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+# 유저 한 명 = Durable Object 하나 (아이디로 찾아감). 게임 상태·계정·세션·설정을 모두 보관
+[[durable_objects.bindings]]
+name = "USER"
+class_name = "UserDO"
+
+# IP 단위 가입/로그인 시도 제한
+[[durable_objects.bindings]]
+name = "LIMIT"
+class_name = "LimiterDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UserDO", "LimiterDO"]
+
+[observability]
+enabled = true

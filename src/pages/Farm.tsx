@@ -1,7 +1,7 @@
 import { coinsToBalance, sparks, vibrate } from '../fx/fx';
 import { sfx } from '../fx/sound';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { act, game } from '../engine/store';
+import { game, sendNow } from '../engine/store';
 import { fmtUsd } from '../lib/format';
 import { useGame, useNow } from '../ui';
 import { CropSprite, ItemSprite, Sprite, THEME, TileSprite } from '../farm/art';
@@ -93,7 +93,7 @@ export function FarmPage() {
   const raw = useGame((s) => s.farm);
   const f = raw && (raw as Partial<FarmState>).v === 2 ? raw : null;
   useEffect(() => {
-    if (!f) act((s) => void farmOf(s), true);
+    if (!f) sendNow('farmInit', undefined, (s) => void farmOf(s), true);
   }, [f]);
 
   const [sel, setSel] = useState<Sel>(null);
@@ -129,7 +129,7 @@ export function FarmPage() {
     const t = viewTile(fs.gardens[g].tiles[i], Date.now());
     if (isRipe(t)) {
       const crop = t.crop!;
-      const r = act((s, n) => harvest(s, g, [i], n), !first);
+      const r = sendNow('farmHarvest', { g, indices: [i] }, (s, n) => harvest(s, g, [i], n), !first);
       if (r) {
         float({ g, i, crop, gold: r.gold, usdt: r.usdt });
         const el = document.querySelector(`[data-g="${g}"][data-i="${i}"]`);
@@ -146,7 +146,7 @@ export function FarmPage() {
         if (first) setInfo('물통은 밭으로 끌어다 놓아야 써요.');
         return 'none';
       }
-      const r = act((s, n) => applyItem(s, g, item.slot, i, n), !first);
+      const r = sendNow('farmUse', { g, slot: item.slot, index: i }, (s, n) => applyItem(s, g, item.slot, i, n), !first);
       if (r) {
         const cells = it === 'bucket' ? bucketArea(i) : [i];
         effect(g, cells, r.kind === 'till' ? 'till' : r.kind === 'plant' ? 'plant' : 'water');
@@ -289,7 +289,7 @@ export function FarmPage() {
       ))}
 
       {next && (
-        <button className="garden locked" style={{ ['--t' as string]: THEME[f.gardens.length] }} onClick={() => act((s, n) => (unlockGarden(s, n), { kind: 'success' as const, text: `${next.name}을(를) 열었어요!` }))}>
+        <button className="garden locked" style={{ ['--t' as string]: THEME[f.gardens.length] }} onClick={() => sendNow('farmUnlock', undefined, (s, n) => (unlockGarden(s, n), { kind: 'success' as const, text: `${next.name}을(를) 열었어요!` }))}>
           <Sprite name="lock" garden={f.gardens.length} size={36} />
           <span>
             {next.name} 열기
@@ -424,7 +424,7 @@ function GardenStrip(props: {
                   onPointerEnter={() => props.setInfo(describeItem(item, g, f))}
                   onClick={() => {
                     props.setInfo(describeItem(item, g, f));
-                    act((s, n) => void buy(s, g, item, qty, n));
+                    sendNow('farmBuy', { g, item, qty }, (s, n) => void buy(s, g, item, qty, n));
                   }}
                 >
                   <span className="si-price">
@@ -447,7 +447,7 @@ function GardenStrip(props: {
                 <button
                   className="qty danger"
                   onClick={() => {
-                    act((s) => void discard(s, g, sel.slot));
+                    sendNow('farmDiscard', { g, slot: sel.slot }, (s) => void discard(s, g, sel.slot));
                     props.setSel(null);
                   }}
                 >
@@ -468,7 +468,7 @@ function GardenStrip(props: {
               비옥도 {garden.fert} / {def.fert.length} · 이 정원의 수확 USDT ×{fertMult(garden.fert)}
             </p>
             {fc != null ? (
-              <button className={'fert-buy' + (f.gold + 1e-9 < fc ? ' poor' : '')} onClick={() => act((s, n) => (upgradeFert(s, g, n), { kind: 'success' as const, text: `${def.name} 비옥도 ${garden.fert + 1}!` }))}>
+              <button className={'fert-buy' + (f.gold + 1e-9 < fc ? ' poor' : '')} onClick={() => sendNow('farmFert', { g }, (s, n) => (upgradeFert(s, g, n), { kind: 'success' as const, text: `${def.name} 비옥도 ${garden.fert + 1}!` }))}>
                 ×{fertMult(garden.fert + 1)}로 올리기
                 <span>
                   <Sprite name="coin" size={24} /> {fc.toLocaleString()}

@@ -961,3 +961,139 @@ a.promo:hover .promo-art {
     font-size: 12px;
   }
 }
+
+/* ── 로그인 · 계정 ─────────────────────────────────────────── */
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background:
+    radial-gradient(900px 500px at 50% -10%, var(--accent-glow), transparent 70%),
+    var(--bg);
+}
+.auth-card {
+  width: min(400px, 100%);
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 28px 22px 22px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+}
+.auth-logo {
+  display: flex;
+  justify-content: center;
+  transform: scale(1.35);
+  margin: 6px 0 18px;
+}
+.auth-sub {
+  text-align: center;
+  font-size: 13px;
+  margin: 0 0 18px;
+  line-height: 1.5;
+}
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 14px;
+}
+.auth-tabs button {
+  height: 38px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+}
+.auth-tabs button.on {
+  background: var(--panel);
+  color: var(--fg);
+}
+.auth form,
+.acc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.auth input,
+.acc-form input {
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 15px;
+  padding: 2px 0 0;
+}
+.auth-go {
+  height: 48px;
+  margin-top: 4px;
+  font-size: 15px;
+}
+.auth-note {
+  margin: 14px 2px 0;
+  line-height: 1.5;
+}
+.acc-err {
+  margin: 0;
+  color: var(--down);
+  font-size: 13px;
+}
+.splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  animation: splash-pulse 1.4s ease-in-out infinite;
+}
+@keyframes splash-pulse {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+}
+.account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.acc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.acc-head h3 {
+  margin: 0;
+}
+.acc-head p {
+  margin: 2px 0 0;
+}
+.acc-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 18px;
+}
+.acc-form {
+  max-width: 380px;
+}
+.net-banner {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  transform: translateX(-50%);
+  z-index: 300;
+  background: rgba(23, 36, 48, 0.95);
+  border: 1px solid var(--line-2);
+  color: var(--fg-2, #c9d4dd);
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  pointer-events: none;
+}

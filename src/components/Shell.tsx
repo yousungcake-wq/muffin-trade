@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { act } from '../engine/store';
+import { send } from '../engine/store';
 import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
 import { fmtUsd } from '../lib/format';
@@ -199,7 +199,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="hd-right">
             <FxButton />
             {b.attend ? (
-              <button className="btn-accent sm" onClick={() => act((s, t) => claimAttendance(s, t))}>
+              <button className="btn-accent sm" onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
                 <I.Gift size={16} />
                 <span className="hide-sm">출석 +{DAILY_REWARD.toLocaleString()}</span>
               </button>

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../lib/store';
 import { lastTrade } from '../market/feed';
-import { act } from '../engine/store';
-import { canAttend, claimAttendance, liqPrice, maxMarginFor, maxNotionalFor, placeOrder, setLeverage } from '../engine/game';
+import { send } from '../engine/store';
+import { canAttend, claimAttendance, liqPrice, maxMarginFor, maxNotionalFor, setLeverage } from '../engine/game';
 import { DAILY_REWARD, LEVERAGE_BRACKETS, MAX_LEVERAGE, MIN_NOTIONAL } from '../engine/config';
 import type { Side } from '../engine/types';
 import { fmtPrice, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
@@ -70,26 +70,23 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
     setSize(p > 0 ? String(Math.floor(((maxAny * p) / 100) * 100) / 100) : '');
   };
 
-  const submit = (s: Side) => {
-    if (!last) return;
-    const r = act((st, now) =>
-      placeOrder(
-        st,
-        {
-          symbol,
-          side: s,
-          type,
-          notional,
-          price: type === 'limit' ? +price : undefined,
-          leverage: lev,
-          reduceOnly: reduce,
-          tp: tpsl && +tp > 0 ? +tp : undefined,
-          sl: tpsl && +sl > 0 ? +sl : undefined,
-        },
-        last,
-        now,
-      ),
-    );
+  const [sending, setSending] = useState(false);
+  // 체결 가격은 서버가 직접 받은 시세로 정한다
+  const submit = async (s: Side) => {
+    if (!last || sending) return;
+    setSending(true);
+    const r = await send('placeOrder', {
+      symbol,
+      side: s,
+      type,
+      notional,
+      price: type === 'limit' ? +price : undefined,
+      leverage: lev,
+      reduceOnly: reduce,
+      tp: tpsl && +tp > 0 ? +tp : undefined,
+      sl: tpsl && +sl > 0 ? +sl : undefined,
+    });
+    setSending(false);
     if (r) {
       setSize('');
       setPct(0);
@@ -232,7 +229,7 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
         )}
         {compact ? (
           <>
-            <button className={side === 'long' ? 'btn-long' : 'btn-short'} disabled={!last} onClick={() => submit(side)}>
+            <button className={side === 'long' ? 'btn-long' : 'btn-short'} disabled={!last || sending} onClick={() => submit(side)}>
               {side === 'long' ? '매수 / 롱' : '매도 / 숏'}
             </button>
             {info(side)}
@@ -240,10 +237,10 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
         ) : (
           <>
             <div className="op-buttons">
-              <button className="btn-long" disabled={!last} onClick={() => submit('long')}>
+              <button className="btn-long" disabled={!last || sending} onClick={() => submit('long')}>
                 매수 / 롱
               </button>
-              <button className="btn-short" disabled={!last} onClick={() => submit('short')}>
+              <button className="btn-short" disabled={!last || sending} onClick={() => submit('short')}>
                 매도 / 숏
               </button>
             </div>
@@ -266,7 +263,7 @@ export function AccountPanel() {
   return (
     <div className="account-panel panel">
       <div className="ap-actions">
-        <button className={'pill sm' + (attend ? ' cream' : '')} disabled={!attend} onClick={() => act((s, t) => claimAttendance(s, t))}>
+        <button className={'pill sm' + (attend ? ' cream' : '')} disabled={!attend} onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
           출석 +{DAILY_REWARD.toLocaleString()}
         </button>
         <button className="pill sm" onClick={() => go('wallet')}>
@@ -364,7 +361,7 @@ function LeverageModal({ symbol, current, onClose }: { symbol: string; current: 
       <button
         className="btn-cream"
         onClick={() => {
-          if (act((s) => (setLeverage(s, symbol, v), true))) onClose();
+          send('setLeverage', { symbol, leverage: v }, { local: (s) => setLeverage(s, symbol, v) }).then((ok) => ok && onClose());
         }}
       >
         확인

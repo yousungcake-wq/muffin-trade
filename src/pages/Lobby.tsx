@@ -2,7 +2,7 @@ import { CASINO_GAMES, go, hrefOf, useGame, useMarket, useNow, type Page } from 
 import { GameThumb } from '../components/Thumbs';
 import { MyBets } from '../components/Bets';
 import { I } from '../components/Icons';
-import { act } from '../engine/store';
+import { send } from '../engine/store';
 import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
 import { fmtDuration, nextDayStart } from '../lib/time';
@@ -25,7 +25,7 @@ function Promos() {
           {box ? `${s.boxes}개 대기 중` : `${DAILY_REWARD.toLocaleString()} USDT · 물뿌리개 1 · 2G`}
         </b>
         {attend ? (
-          <button className="btn-accent sm" onClick={() => act((st, t) => claimAttendance(st, t))}>
+          <button className="btn-accent sm" onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
             <I.Gift size={16} /> 받기
           </button>
         ) : box ? (
