@@ -207,6 +207,8 @@ export interface GameState {
   orders: Order[];
   leverage: Record<string, number>;
   lastAttendDay: string | null;
+  /** 누적 출석 횟수 (초대키 생성 조건) */
+  attendCount?: number;
   boxes: number;
   /** 다음 상자 충전 시각. 슬롯이 가득 차면 null */
   nextBoxAt: number | null;

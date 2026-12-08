@@ -1,7 +1,9 @@
 /**
- * 시간이 흐르며 서버가 스스로 처리하는 일. 유저가 접속해 있지 않아도 알람으로 실행된다.
+ * 시간이 흐르며 처리할 일. 무료 한도(DO 실행 시간)를 아끼려고 서버는 혼자 깨어 있지 않는다:
+ * 접속할 때·요청이 올 때·클라이언트가 'tick' 을 보낼 때 그동안의 일을 한꺼번에 따라잡는다.
  * - 상자 충전 · 크래시 자동 캐시아웃/폭발 · 바이너리 만기 정산
- * - 선물: 지정가 체결 · TP/SL · 청산 (마지막 확인 이후의 체결 기록/1분봉을 재생)
+ * - 선물: 지정가 체결 · TP/SL · 청산 (마지막 확인 이후의 체결 기록/캔들 고·저를 재생 — 결과는 계속 지켜본 것과 같다)
+ * 서버 타이머는 진행 중인 크래시 판(길어야 몇 분)에만 쓴다.
  */
 import * as G from '../../src/engine/game';
 import { resolveCrash, settleBinary } from '../../src/casino/engine';
@@ -11,9 +13,6 @@ import type { Market } from './market';
 
 const fmt = (n: number) => (Math.floor(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** 접속 중일 때 선물 가격 확인 주기 / 접속 안 할 때 */
-export const WATCH_ONLINE = 2_000;
-export const WATCH_OFFLINE = 30_000;
 /** 바이너리 만기 후 체결 기록이 거래소에 쌓일 여유 */
 const BINARY_GRACE = 800;
 
@@ -49,7 +48,8 @@ export async function advanceBinary(s: GameState, now: number, mk: Market, event
 /** 선물: lastSeen 이후 가격 구간을 처리 */
 export async function advanceFutures(s: GameState, now: number, mk: Market, events: GameEvent[]) {
   const symbols = [...new Set([...Object.keys(s.positions), ...s.orders.map((o) => o.symbol)])];
-  const since = Math.max(s.lastSeen || now, now - 6 * 3600_000);
+  // 오래 비웠어도 전부 따라잡는다 (최대 60일)
+  const since = Math.max(s.lastSeen || now, now - 60 * 86_400_000);
   if (!symbols.length) {
     s.lastSeen = now;
     return;
@@ -84,29 +84,26 @@ export async function advanceFutures(s: GameState, now: number, mk: Market, even
   if (ok) s.lastSeen = now;
 }
 
-/** 1분봉 재생 (오래 비웠을 때) */
+/** 캔들 재생 (오래 비웠을 때). 구간이 길면 큰 캔들로 — 고·저로 판정하니 체결 여부는 같고 시각만 거칠어진다 */
 async function replay(s: GameState, sym: string, since: number, now: number, mk: Market, events: GameEvent[]) {
-  const from = Math.floor(since / 60_000) * 60_000;
-  const [last, mark] = await Promise.all([mk.range(sym, from, false), mk.range(sym, from, true)]);
+  const gap = now - since;
+  const interval = gap <= 6 * 86_400_000 ? '1m' : gap <= 60 * 86_400_000 ? '1h' : '4h';
+  const step = { '1m': 60_000, '1h': 3_600_000, '4h': 14_400_000 }[interval];
+  const from = Math.floor(since / step) * step;
+  const [last, mark] = await Promise.all([mk.range(sym, from, false, interval), mk.range(sym, from, true, interval)]);
   const markByT = new Map(mark.map((c) => [c.time, c]));
   for (const c of last) {
     const m = markByT.get(c.time);
-    G.processSymbol(s, sym, { last: c.close, lastHigh: c.high, lastLow: c.low, markHigh: m?.high ?? c.high, markLow: m?.low ?? c.low }, Math.min(now, c.time * 1000 + 59_999), events);
+    G.processSymbol(s, sym, { last: c.close, lastHigh: c.high, lastLow: c.low, markHigh: m?.high ?? c.high, markLow: m?.low ?? c.low }, Math.min(now, c.time * 1000 + step - 1), events);
   }
 }
 
 export const hasFutures = (s: GameState) => Object.keys(s.positions).length > 0 || s.orders.length > 0;
 
-/** 다음에 깨어나야 할 시각 */
-export function nextWake(s: GameState, now: number, online: boolean): number | null {
-  let t = Infinity;
+/** 서버 타이머가 필요한 때: 접속 중에 크래시 판이 끝나는 시각만 (나머지는 클라이언트가 tick 을 보낸다) */
+export function crashWake(s: GameState, now: number): number | null {
   const g = s.active.crash;
-  if (g) {
-    const target = g.autoCashout && g.autoCashout <= g.crashPoint ? g.autoCashout : g.crashPoint;
-    t = Math.min(t, g.startAt + crashTimeFor(target) + 15);
-  }
-  for (const b of s.binary) t = Math.min(t, b.expiresAt + BINARY_GRACE);
-  if (hasFutures(s)) t = Math.min(t, now + (online ? WATCH_ONLINE : WATCH_OFFLINE));
-  if (online && s.nextBoxAt !== null) t = Math.min(t, s.nextBoxAt + 50);
-  return Number.isFinite(t) ? Math.max(t, now + 20) : null;
+  if (!g) return null;
+  const target = g.autoCashout && g.autoCashout <= g.crashPoint ? g.autoCashout : g.crashPoint;
+  return Math.max(g.startAt + crashTimeFor(target) + 15, now + 20);
 }

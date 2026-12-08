@@ -12,9 +12,22 @@ class_name = "UserDO"
 name = "LIMIT"
 class_name = "LimiterDO"
 
+# 초대키 장부 (전체에 하나)
+[[durable_objects.bindings]]
+name = "INVITE"
+class_name = "InviteDO"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["UserDO", "LimiterDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["InviteDO"]
+
+# 초대키 관리자 아이디 (쉼표로 여러 개)
+[vars]
+ADMIN_USERS = "cake"
 
 [observability]
 enabled = true

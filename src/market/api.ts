@@ -105,16 +105,17 @@ export async function fetchKlines(symbol: string, interval: string, limit = 500)
 }
 
 /** 오프라인 따라잡기용: 시작 시각부터 1분봉 (체결가 / 마크가격) */
-export async function fetchRange(symbol: string, startMs: number, mark: boolean): Promise<Candle[]> {
+export async function fetchRange(symbol: string, startMs: number, mark: boolean, interval: '1m' | '15m' | '1h' | '4h' = '1m'): Promise<Candle[]> {
   const path = mark ? '/fapi/v1/markPriceKlines' : '/fapi/v1/klines';
+  const step = { '1m': 60_000, '15m': 900_000, '1h': 3_600_000, '4h': 14_400_000 }[interval];
   const out: Candle[] = [];
   let start = startMs;
   for (let i = 0; i < 6; i++) {
-    const d = await get<any[][]>(`${path}?symbol=${symbol}&interval=1m&startTime=${start}&limit=1500`);
+    const d = await get<any[][]>(`${path}?symbol=${symbol}&interval=${interval}&startTime=${start}&limit=1500`);
     if (!d.length) break;
     out.push(...d.map(toCandle));
     if (d.length < 1500) break;
-    start = d[d.length - 1][0] + 60_000;
+    start = d[d.length - 1][0] + step;
   }
   return out;
 }

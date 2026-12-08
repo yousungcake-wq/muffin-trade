@@ -13,5 +13,5 @@
     "types": ["@cloudflare/workers-types"]
   },
   "include": ["src", "../src/engine", "../src/casino/engine.ts", "../src/casino/fair.ts", "../src/casino/games.ts", "../src/farm/farm.ts", "../src/lib/rng.ts", "../src/lib/time.ts", "../src/market/api.ts", "../src/net/protocol.ts"],
-  "exclude": ["../src/**/*.test.ts", "../src/engine/store.ts"]
+  "exclude": ["../src/**/*.test.ts", "../src/engine/store.ts", "../src/engine/ticker.ts"]
 }

@@ -8,7 +8,7 @@ import { DEFAULT_LEVERAGE } from './engine/config';
 import type { GameState } from './engine/types';
 
 /** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
-export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records';
+export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records' | 'invite';
 export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot';
 export const CASINO_GAMES: CasinoGame[] = ['slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno'];
 
@@ -37,7 +37,7 @@ function parseHash(): { page: Page; game: CasinoGame | null } {
   if (a === 'casino') return (CASINO_GAMES as string[]).includes(b) ? { page: 'casino', game: b as CasinoGame } : { page: 'games', game: null };
   if (a === 'crypto') return { page: 'markets', game: null };
   if (a === 'futures' || a === 'trade') return { page: 'futures', game: null };
-  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness' || a === 'browser' || a === 'records') return { page: a, game: null };
+  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness' || a === 'browser' || a === 'records' || a === 'invite') return { page: a, game: null };
   return { page: 'lobby', game: null };
 }
 

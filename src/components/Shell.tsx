@@ -94,6 +94,7 @@ function SideNav() {
       <div className="sb-group">
         <NavLink page="wallet" icon={I.Wallet} label="지갑 · 보상" badge={b.any} />
         <NavLink page="fairness" icon={I.Shield} label="공정성 검증" />
+        <NavLink page="invite" icon={I.Gift} label="초대키" />
         <NavLink page="records" icon={I.Lock} label="기록" />
         <a className="sb-link" href="https://github.com/yousungcake-wq/muffin-trade" target="_blank" rel="noreferrer" title="GitHub">
           <I.Github size={18} />

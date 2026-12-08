@@ -1,6 +1,6 @@
 /**
  * MuffinX API (Cloudflare Worker)
- *  POST /api/signup   {username, password}            → {token, username, prefs}
+ *  POST /api/signup   {username, password, invite}    → {token, username, prefs}  (초대키 필수)
  *  POST /api/login    {username, password}            → {token, username, prefs}
  *  POST /api/logout   (Authorization: Bearer token)
  *  POST /api/password {old, new} (Bearer)
@@ -8,6 +8,9 @@
  *  POST /api/wipe     {password} (Bearer)             → 사용 기록만 삭제
  *  GET  /api/ws?token=…                                → 실시간 연결 (게임 요청·상태 동기화)
  *  GET  /api/session (Bearer)                         → 토큰 확인
+ *  POST /api/invites (Bearer)                         → 내 초대키 · 생성 조건
+ *  POST /api/invites/create (Bearer)                  → 초대키 하나 생성
+ *  POST /api/admin/{tree,create,acct,revoke} (Bearer, 관리자)
  *  GET  /api/health
  */
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_RE } from '../../src/net/protocol';
@@ -15,6 +18,8 @@ import { parseToken } from './auth';
 import type { Env } from './user';
 
 export { UserDO, LimiterDO } from './user';
+export { InviteDO } from './invite';
+import { normCode, type KeyType } from './invite';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -49,6 +54,14 @@ function credentials(b: Record<string, unknown>) {
   return { username, password };
 }
 
+const inviteStub = (env: Env) => env.INVITE.get(env.INVITE.idFromName('global'));
+const isAdmin = (env: Env, u: string) =>
+  (env.ADMIN_USERS ?? '')
+    .split(',')
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(u);
+
 const bearer = (req: Request) => parseToken(req.headers.get('authorization')?.replace(/^Bearer\s+/i, ''));
 const ua = (req: Request) => req.headers.get('user-agent') ?? undefined;
 
@@ -63,10 +76,23 @@ export default {
 
         case '/api/signup': {
           if (req.method !== 'POST') break;
-          const c = credentials(await body(req));
+          const b = await body(req);
+          const c = credentials(b);
           if ('error' in c) return err(400, c.error!);
-          if (await limited(env, req, 'signup', 5, 3600_000)) return err(429, '가입 시도가 너무 많아요. 잠시 후 다시 시도해 주세요.');
-          const r = await userStub(env, c.username).signup(c.username, c.password, ua(req));
+          const invite = normCode(b.invite);
+          // 관리자 계정만 초대키 없이 처음 한 번 가입할 수 있다 (키를 만들 사람이 있어야 하니까)
+          const bootstrap = !invite && isAdmin(env, c.username);
+          if (!bootstrap && !/^MX-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(invite)) return err(400, '초대키를 입력해 주세요.');
+          if (await limited(env, req, 'signup', 10, 3600_000)) return err(429, '가입 시도가 너무 많아요. 잠시 후 다시 시도해 주세요.');
+          const user = userStub(env, c.username);
+          if (await user.exists()) return err(409, '이미 사용 중인 아이디예요.');
+          const inv = inviteStub(env);
+          if (!bootstrap) {
+            const cl = await inv.claim(invite, c.username);
+            if (!cl.ok) return err(403, cl.error);
+          }
+          const r = await user.signup(c.username, c.password, ua(req));
+          if (!r.ok && !bootstrap) await inv.release(invite, c.username);
           return r.ok ? json(r) : err(r.status, r.error);
         }
 
@@ -115,6 +141,46 @@ export default {
           const b = await body(req);
           const r = await userStub(env, t.username).wipeHistory(t.secret, String(b.password ?? ''));
           return r.ok ? json(r) : err(r.status, r.error);
+        }
+
+        case '/api/invites':
+        case '/api/invites/create':
+        case '/api/admin/tree':
+        case '/api/admin/create':
+        case '/api/admin/acct':
+        case '/api/admin/revoke': {
+          if (req.method !== 'POST') break;
+          const t = bearer(req);
+          if (!t) return err(401, '다시 로그인해 주세요.');
+          const st = await userStub(env, t.username).inviteStats(t.secret);
+          if (!st) return err(401, '다시 로그인해 주세요.');
+          const inv = inviteStub(env);
+          const admin = isAdmin(env, st.username);
+          const p = url.pathname;
+          if (p === '/api/invites') return json({ ok: true, admin, ...(await inv.mine(st.username, st)) });
+          if (p === '/api/invites/create') {
+            const r = await inv.create(st.username, st);
+            return r.ok ? json(r) : err(403, r.error);
+          }
+          if (!admin) return err(403, '관리자만 할 수 있어요.');
+          const b = await body(req);
+          if (p === '/api/admin/tree') return json({ ok: true, ...(await inv.tree()) });
+          if (p === '/api/admin/create') {
+            const type: KeyType = b.type === 'normal' ? 'normal' : 'special';
+            const count = Math.max(1, Math.min(50, Math.floor(Number(b.count) || 1)));
+            const note = typeof b.note === 'string' ? b.note.slice(0, 60) : undefined;
+            return json({ ok: true, keys: await inv.adminCreate(type, count, note) });
+          }
+          if (p === '/api/admin/acct') {
+            const u = String(b.u ?? '').toLowerCase();
+            if (!USERNAME_RE.test(u)) return err(400, '아이디를 확인해 주세요.');
+            const patch: { blocked?: boolean; quota?: number } = {};
+            if (typeof b.blocked === 'boolean') patch.blocked = b.blocked;
+            if (typeof b.quota === 'number') patch.quota = b.quota;
+            return json({ ok: true, acct: await inv.setAcct(u, patch) });
+          }
+          const r = await inv.revoke(String(b.code ?? ''));
+          return r.ok ? json(r) : err(400, r.error);
         }
 
         case '/api/ws': {

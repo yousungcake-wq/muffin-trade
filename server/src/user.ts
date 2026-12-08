@@ -13,12 +13,15 @@ import { hashPassword, newToken, sha256, verifyPassword, type PasswordHash } fro
 import { market } from './market';
 import { FUTURES_OPS, OPS } from './ops';
 import * as G from '../../src/engine/game';
-import { advanceBinary, advanceFutures, advanceSync, hasFutures, nextWake } from './tick';
+import { advanceBinary, advanceFutures, advanceSync, crashWake, hasFutures } from './tick';
 import { viewState } from './view';
 
 export interface Env {
   USER: DurableObjectNamespace<UserDO>;
   LIMIT: DurableObjectNamespace<LimiterDO>;
+  INVITE: DurableObjectNamespace<import('./invite').InviteDO>;
+  /** 초대키 관리자 아이디 (쉼표로 여러 개) */
+  ADMIN_USERS?: string;
 }
 
 interface Auth {
@@ -66,7 +69,7 @@ export class UserDO extends DurableObject<Env> {
   private queue: Promise<unknown> = Promise.resolve();
   private bucket = { tokens: BURST, at: Date.now() };
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-  /** 접속 중일 때의 짧은 주기 확인(선물 2초 등)은 알람 대신 메모리 타이머로 (알람 설정도 저장 쓰기라서) */
+  /** 접속 중 크래시 판이 끝나는 순간만 메모리 타이머로 처리 (그 밖엔 타이머 없음 → 쉬는 동안 과금 없음) */
   private watchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -150,6 +153,19 @@ export class UserDO extends DurableObject<Env> {
     const keys = Object.keys(this.sessions).sort((a, b) => this.sessions[b].used - this.sessions[a].used);
     for (const k of keys.slice(MAX_SESSIONS)) delete this.sessions[k];
     return token;
+  }
+
+  /** 이 아이디로 가입된 계정이 있는지 */
+  exists(): boolean {
+    return !!this.auth;
+  }
+
+  /** 초대키 조건 확인용: 토큰이 맞으면 아이디 · 출석 횟수 · 가입 시각 */
+  inviteStats(secret: string): Promise<{ username: string; attendCount: number; createdAt: number } | null> {
+    return this.run(async () => {
+      if (!(await this.check(secret)) || !this.state) return null;
+      return { username: this.auth!.username, attendCount: G.attendCount(this.state), createdAt: this.auth!.createdAt };
+    });
   }
 
   signup(username: string, password: string, ua?: string): Promise<AuthResult> {
@@ -295,6 +311,10 @@ export class UserDO extends DurableObject<Env> {
         advanceSync(d, now, ev);
         const nb = G.nightBonus(d, now);
         if (nb) ev.push(nb);
+        // 접속하지 않은 동안의 일을 따라잡는다
+        await advanceBinary(d, now, market, ev);
+        if (hasFutures(d)) await advanceFutures(d, now, market, ev);
+        else d.lastSeen = now;
       }, server);
       const view = viewState(this.state!);
       if (!this.lastView) this.lastView = view;
@@ -366,6 +386,7 @@ export class UserDO extends DurableObject<Env> {
         advanceSync(d, now, ev);
         const nb = G.nightBonus(d, now);
         if (nb) ev.push(nb);
+        if (msg.op === 'tick') await advanceBinary(d, now, market, ev);
         if (FUTURES_OPS.has(msg.op) && hasFutures(d)) await advanceFutures(d, now, market, ev);
         const op = OPS[msg.op];
         if (!op) throw new GameError('알 수 없는 요청이에요.');
@@ -431,7 +452,7 @@ export class UserDO extends DurableObject<Env> {
     for (const other of this.ctx.getWebSockets()) if (other !== ws) other.send(msg);
   }
 
-  // ── 알람: 접속하지 않아도 시간 기반 처리 ───────────────────────
+  // ── 알람: 예전 버전이 걸어 둔 알람이 울리면 한 번 따라잡고 끝 (새로 걸지 않는다) ──
   async alarm() {
     await this.run(() => this.tick());
   }
@@ -451,29 +472,24 @@ export class UserDO extends DurableObject<Env> {
     await this.schedule();
   }
 
+  /**
+   * 무료 한도 절약: DO 는 타이머·알람이 없어야 쉬는 동안 과금되지 않는다.
+   * 바이너리 만기·선물 체결·상자 충전은 접속/요청/클라이언트 tick 때 따라잡으므로
+   * 여기서는 접속 중인 크래시 판만 메모리 타이머로 처리한다.
+   */
   private async schedule() {
     if (!this.state) return;
     const now = Date.now();
-    const online = this.ctx.getWebSockets().length > 0;
-    // 접속 중: 짧은 주기는 메모리 타이머
     if (this.watchTimer) clearTimeout(this.watchTimer);
     this.watchTimer = null;
-    if (online) {
-      const w = nextWake(this.state, now, true);
+    if (this.ctx.getWebSockets().length > 0) {
+      const w = crashWake(this.state, now);
       if (w !== null)
         this.watchTimer = setTimeout(() => {
           this.watchTimer = null;
           this.run(() => this.tick()).catch((e) => console.error('watch failed', e));
         }, w - now);
     }
-    // 알람은 접속이 끊겨도 처리돼야 하는 것만 (선물은 30초 주기) — 서버가 재시작돼도 이어지게
-    const t = nextWake(this.state, now, false);
-    const cur = await this.ctx.storage.getAlarm();
-    if (t === null) {
-      if (cur !== null) await this.ctx.storage.deleteAlarm();
-      return;
-    }
-    if (cur === null || cur <= now || t < cur - 5) await this.ctx.storage.setAlarm(t);
   }
 }
 

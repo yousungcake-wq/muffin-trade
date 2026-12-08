@@ -983,6 +983,16 @@ button.chip-btn:hover {
   border: 1px solid transparent;
   transition: border-color 0.15s;
 }
+.pw-eye {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  color: var(--muted);
+  background: none;
+}
+.pw-eye:hover {
+  color: var(--text);
+}
 .input-box:focus-within {
   border-color: var(--line-2);
 }
@@ -2099,3 +2109,39 @@ body.resizing * {
     display: none;
   }
 }
+
+/* ── 초대키 ── */
+.invite .iv-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--bg-3, #2a2f3a); color: var(--text-2, #aab); white-space: nowrap; }
+.invite .iv-badge.special { background: rgba(240, 185, 11, 0.16); color: #f0b90b; }
+.invite .iv-badge.normal { background: rgba(120, 160, 255, 0.14); color: #8fb0ff; }
+.iv-cond { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.iv-cond > span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 5px 10px; border-radius: 8px; background: var(--bg-2, #1d212a); color: var(--text-2, #aab); }
+.iv-cond > span.ok { color: #2ebd85; }
+.iv-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.iv-key, .iv-acct { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--bg-2, #1d212a); min-height: 38px; }
+.iv-key code { font-family: ui-monospace, monospace; font-size: 13.5px; letter-spacing: 0.5px; }
+.iv-key.used code, .iv-key.revoked code { opacity: 0.55; }
+.iv-key.revoked code { text-decoration: line-through; }
+.iv-state { flex: 1; min-width: 90px; }
+.iv-note { flex-basis: 100%; }
+.iv-acts { display: inline-flex; gap: 4px; margin-left: auto; align-items: center; }
+.iv-acts .icon-btn { width: 30px; height: 30px; }
+.iv-del:hover { color: #f6465d; }
+.iv-acct { background: transparent; border: 1px dashed var(--line, #2c313c); }
+.iv-acct.blocked b { color: #f6465d; text-decoration: line-through; }
+.iv-sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.iv-make { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.iv-make .input-wrap { flex: 1; min-width: 140px; }
+.iv-make .iv-count { flex: 0 0 76px; min-width: 0; }
+.iv-seg { flex: 0 0 auto; }
+.iv-root { margin-top: 14px; }
+.iv-root > b { display: block; font-size: 13px; margin-bottom: 6px; color: var(--text-2, #aab); }
+.iv-tree { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--line, #2c313c); display: flex; flex-direction: column; gap: 6px; }
+.iv-tree > li { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.iv-tree > li::before { content: ''; position: absolute; left: -16px; top: 19px; width: 12px; border-top: 2px solid var(--line, #2c313c); }
+.iv-tree > li.dim > .iv-key, .iv-tree > li.dim > .iv-acct { opacity: 0.35; }
+.iv-root > .iv-tree { padding-left: 14px; }
+.invite .card > .input-wrap { flex: none; }
+.iv-make .iv-count { flex: 0 0 84px; }
+.iv-tree > li > .iv-acct { margin-left: 18px; }
+.iv-tree > li > .iv-acct::before { content: '└'; color: var(--line, #3a404c); margin-left: -16px; margin-right: 2px; }

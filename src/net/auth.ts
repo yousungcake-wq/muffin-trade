@@ -43,8 +43,8 @@ export function replacePrefs(prefs: Record<string, string>) {
   for (const [k, v] of Object.entries(prefs)) if (k.startsWith(PREF_PREFIX) && !PREF_EXCLUDE.has(k)) localStorage.setItem(k, v);
 }
 
-async function enter(path: string, username: string, password: string) {
-  const d = await post(path, { username, password });
+async function enter(path: string, username: string, password: string, extra: Record<string, string> = {}) {
+  const d = await post(path, { username, password, ...extra });
   replacePrefs(d.prefs ?? {});
   localStorage.setItem(TOKEN_KEY, d.token);
   localStorage.setItem(USER_KEY, d.username);
@@ -52,7 +52,7 @@ async function enter(path: string, username: string, password: string) {
   location.reload();
 }
 
-export const signup = (u: string, p: string) => enter('/api/signup', u, p);
+export const signup = (u: string, p: string, invite: string) => enter('/api/signup', u, p, { invite });
 export const login = (u: string, p: string) => enter('/api/login', u, p);
 
 export async function logout() {
@@ -79,3 +79,36 @@ export async function deleteAccount(password: string) {
 
 /** 서버에 남은 사용 기록(베팅·거래·입출금 내역) 삭제. 비밀번호 확인 */
 export const wipeHistory = (password: string) => post('/api/wipe', { password }, getToken());
+
+// ── 초대키 ──
+export interface InviteKey {
+  code: string;
+  type: 'special' | 'normal';
+  by: string;
+  at: number;
+  note?: string;
+  usedBy?: string;
+  usedAt?: number;
+  revoked?: boolean;
+}
+export interface InviteAcct {
+  u: string;
+  via: string | null;
+  type: 'special' | 'normal' | 'legacy';
+  at: number;
+  quota: number;
+  made: string[];
+  blocked: boolean;
+}
+export interface InviteMine {
+  admin: boolean;
+  acct: InviteAcct;
+  keys: InviteKey[];
+  elig: { canCreate: boolean; left: number; reason: string | null; attend: number; needAttend: number; readyAt: number };
+}
+export const invitesMine = () => post('/api/invites', {}, getToken()) as Promise<InviteMine>;
+export const inviteCreate = () => post('/api/invites/create', {}, getToken()) as Promise<{ key: InviteKey }>;
+export const adminTree = () => post('/api/admin/tree', {}, getToken()) as Promise<{ keys: InviteKey[]; accts: InviteAcct[] }>;
+export const adminCreate = (type: 'special' | 'normal', count: number, note: string) => post('/api/admin/create', { type, count, note }, getToken()) as Promise<{ keys: InviteKey[] }>;
+export const adminAcct = (u: string, patch: { blocked?: boolean; quota?: number }) => post('/api/admin/acct', { u, ...patch }, getToken()) as Promise<{ acct: InviteAcct }>;
+export const adminRevoke = (code: string) => post('/api/admin/revoke', { code }, getToken());

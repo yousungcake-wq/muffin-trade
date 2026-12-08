@@ -489,9 +489,13 @@ export function nightBonus(s: GameState, now: number): GameEvent | null {
   return { kind: 'success', text: `야간 접속 보너스 +${NIGHT_REWARD} USDT 🌙` };
 }
 
+/** 지금까지 출석한 횟수 (예전 계정은 내역에서 센다) */
+export const attendCount = (s: GameState) => s.attendCount ?? s.ledger.filter((l) => l.kind === 'attendance').length;
+
 export function claimAttendance(s: GameState, now: number): GameEvent {
   if (!canAttend(s, now)) throw new GameError('오늘은 이미 출석 보상을 받았어요.');
   s.lastAttendDay = attendKey(now);
+  s.attendCount = attendCount(s) + 1;
   s.balance += DAILY_REWARD;
   ledger(s, now, 'attendance', DAILY_REWARD, '출석 보상');
   const cans = giftAttendance(s, now);

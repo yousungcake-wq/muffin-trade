@@ -55,7 +55,7 @@ const LEVELS = Object.keys(CHICKEN) as ChickenLevel[];
 const GUESSES: HiloGuess[] = ['higher', 'lower', 'same', 'hi', 'lo', 'skip'];
 
 /** 선물 관련 op — 실행 전에 가격 처리(청산 등)를 먼저 따라잡는다 */
-export const FUTURES_OPS = new Set(['placeOrder', 'closePosition', 'closeAll', 'setTpSl', 'cancelOrder', 'cancelAllOrders']);
+export const FUTURES_OPS = new Set(['tick', 'placeOrder', 'closePosition', 'closeAll', 'setTpSl', 'cancelOrder', 'cancelAllOrders']);
 
 export const OPS: Record<string, Op> = {
   // ── 선물 ──
@@ -130,6 +130,8 @@ export const OPS: Record<string, Op> = {
   claimAttendance: (s, _a, { now }) => G.claimAttendance(s, now),
   openBox: (s, _a, { now }) => G.openBox(s, now, secureRandom()),
   watchTick: (s, _a, { now }) => G.watchTick(s, now),
+  /** 따라잡기만 (바이너리 만기 · 선물 체결 · 상자 충전). 실제 처리는 handle 의 공통 단계에서 */
+  tick: () => true,
 
   // ── 즉시 결과 카지노 ──
   dice(s, a, { now }) {

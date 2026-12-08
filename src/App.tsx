@@ -15,6 +15,7 @@ import { GamesPage } from './pages/Games';
 import { MarketsPage } from './pages/Markets';
 import { BrowserPage } from './pages/Browser';
 import { RecordsPage } from './pages/Records';
+import { InvitePage } from './pages/Invite';
 
 /**
  * 빠른 시세(최우선 호가)는 어느 화면에 있든 계속 받는다.
@@ -64,6 +65,7 @@ export function App() {
       {page === 'wallet' && <WalletPage />}
       {page === 'fairness' && <FairnessPage />}
       {page === 'records' && <RecordsPage />}
+      {page === 'invite' && <InvitePage />}
       <Toasts />
       <FxLayer />
     </Shell>

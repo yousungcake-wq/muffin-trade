@@ -3,7 +3,7 @@ import { useStore } from '../lib/store';
 import { net } from '../net/client';
 import { getUsername, login, signup } from '../net/auth';
 import { PASSWORD_MIN, USERNAME_RE } from '../net/protocol';
-import { Logo, LogoMark } from '../components/Icons';
+import { I, Logo, LogoMark } from '../components/Icons';
 
 /** 로그인 · 가입 */
 export function AuthPage() {
@@ -12,6 +12,8 @@ export function AuthPage() {
   const [username, setUsername] = useState(() => getUsername() ?? '');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
+  const [invite, setInvite] = useState(() => new URLSearchParams(location.search).get('invite') ?? '');
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const u = username.trim().toLowerCase();
@@ -21,9 +23,11 @@ export function AuthPage() {
     if (!USERNAME_RE.test(u)) return setErr('아이디는 영문 소문자·숫자·밑줄(_) 3~16자예요.');
     if (password.length < PASSWORD_MIN) return setErr(`비밀번호는 ${PASSWORD_MIN}자 이상이어야 해요.`);
     if (mode === 'signup' && password !== password2) return setErr('비밀번호가 서로 달라요.');
+    const n = invite.replace(/[^A-Za-z0-9]/g, '').length;
+    if (mode === 'signup' && n > 0 && n < 8) return setErr('초대키를 끝까지 입력해 주세요.');
     setBusy(true);
     try {
-      await (mode === 'signup' ? signup(u, password) : login(u, password));
+      await (mode === 'signup' ? signup(u, password, invite.trim()) : login(u, password));
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -75,14 +79,33 @@ export function AuthPage() {
           <div className="input-box">
             <label>
               <span>비밀번호{mode === 'signup' ? ` (${PASSWORD_MIN}자 이상)` : ''}</span>
-              <input type="password" value={password} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)} />
+              <input type={show ? 'text' : 'password'} value={password} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)} />
             </label>
+            <button type="button" className="pw-eye" onClick={() => setShow((v) => !v)} aria-label={show ? '비밀번호 숨기기' : '비밀번호 보기'}>
+              {show ? <I.EyeOff size={18} /> : <I.Eye size={18} />}
+            </button>
           </div>
           {mode === 'signup' && (
             <div className="input-box">
               <label>
                 <span>비밀번호 확인</span>
-                <input type="password" value={password2} autoComplete="new-password" onChange={(e) => setPassword2(e.target.value)} />
+                <input type={show ? 'text' : 'password'} value={password2} autoComplete="new-password" onChange={(e) => setPassword2(e.target.value)} />
+              </label>
+            </div>
+          )}
+          {mode === 'signup' && (
+            <div className="input-box">
+              <label>
+                <span>초대키</span>
+                <input
+                  value={invite}
+                  placeholder="MX-XXXX-XXXX"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={20}
+                  onChange={(e) => setInvite(e.target.value.toUpperCase())}
+                />
               </label>
             </div>
           )}
@@ -91,7 +114,7 @@ export function AuthPage() {
             {busy ? '잠시만요…' : mode === 'signup' ? '가입하고 시작하기' : '로그인'}
           </button>
         </form>
-        {mode === 'signup' && <p className="muted small auth-note">비밀번호는 복구할 수 없어요. 잊지 않도록 보관해 주세요. 새 계정은 0 USDT로 시작하고, 매일 출석 보상을 받을 수 있어요.</p>}
+        {mode === 'signup' && <p className="muted small auth-note">초대키가 있어야 가입할 수 있어요. 비밀번호는 복구할 수 없으니 잊지 않게 보관해 주세요.</p>}
       </div>
     </div>
   );
