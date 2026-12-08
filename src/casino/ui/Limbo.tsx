@@ -52,7 +52,7 @@ export function LimboGame() {
     <GameLayout
       game="limbo"
       panel={
-        <BetPanel game="limbo" amount={amount} amountText={amountText} setAmount={setAmount} onBet={onBet} disabledReason={valid ? undefined : '목표 배당 확인'} autoGap={250}>
+        <BetPanel game="limbo" amount={amount} amountText={amountText} setAmount={setAmount} onBet={onBet} onPress={sfx.thud} disabledReason={valid ? undefined : '목표 배당 확인'} autoGap={250}>
           <ProfitField amount={amount} multiplier={valid ? target : 0} />
         </BetPanel>
       }

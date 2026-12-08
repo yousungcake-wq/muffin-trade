@@ -200,6 +200,7 @@ export function BetPanel({
   amountText,
   setAmount,
   onBet,
+  onPress,
   action,
   busy = false,
   locked = false,
@@ -223,6 +224,8 @@ export function BetPanel({
   setAmount: (v: string) => void;
   /** 베팅 실행. 애니메이션이 끝난 뒤 결과를 돌려준다 */
   onBet?: (amount: number) => Promise<BetOutcome | undefined>;
+  /** 베팅 버튼을 누르는 순간(손가락이 닿을 때) — 클릭(손을 뗄 때)보다 빨리 소리를 내기 위해 */
+  onPress?: () => void;
   /** 수동 탭의 버튼 영역을 대체 (진행형 게임) */
   action?: ReactNode;
   busy?: boolean;
@@ -311,7 +314,7 @@ export function BetPanel({
   };
 
   const betBtn = (
-    <button className="btn-bet" disabled={busy || pending || !!disabledReason} onClick={manualBet}>
+    <button className="btn-bet" disabled={busy || pending || !!disabledReason} onClick={manualBet} onPointerDown={onPress}>
       {disabledReason ?? betLabel}
     </button>
   );

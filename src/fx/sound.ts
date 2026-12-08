@@ -21,10 +21,23 @@ function ac(): AudioContext | null {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // 조용한 동안 기기(특히 모바일·블루투스)가 오디오 출력을 재우면 다음 소리가 늦게 깨어난다.
+    // 들리지 않는 신호를 계속 흘려 출력 장치를 깨워 둔다.
+    const keep = ctx.createOscillator();
+    const kg = ctx.createGain();
+    keep.frequency.value = 30;
+    kg.gain.value = 0.00002;
+    keep.connect(kg).connect(ctx.destination);
+    keep.start();
   }
   if (ctx.state !== 'running') void ctx.resume();
   return ctx;
 }
+
+// 효과음을 끄면 출력 장치도 놓아준다 (깨워 두는 신호까지 멈춤)
+fxSettings.subscribe(() => {
+  if (!fxSettings.get().sound && ctx && ctx.state === 'running') void ctx.suspend();
+});
 
 // 첫 입력 때 오디오 잠금 해제
 if (typeof window !== 'undefined') {
@@ -89,6 +102,14 @@ const PENTA = [0, 2, 4, 7, 9];
 const penta = (i: number, base = 523.25) => st(base, PENTA[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5));
 
 let lastPing = 0;
+const lastAt: Record<string, number> = {};
+/** 같은 소리가 250ms 안에 또 오면 건너뜀 */
+function dup(k: string) {
+  const now = performance.now();
+  if (now - (lastAt[k] ?? 0) < 250) return true;
+  lastAt[k] = now;
+  return false;
+}
 
 export const sfx = {
   tap() {
@@ -110,13 +131,15 @@ export const sfx = {
     tone(penta(i + 2), 0.14, { type: 'triangle', vol: 0.22 });
     tone(penta(i + 4), 0.12, { type: 'sine', vol: 0.1, delay: 0.04 });
   },
-  /** 퉁 — 묵직한 단타 (림보 버튼) */
+  /** 퉁 — 묵직한 단타 (림보 버튼). 누르는 순간과 베팅 처리에서 두 번 불려도 한 번만 */
   thud() {
+    if (dup('thud')) return;
     tone(150, 0.22, { type: 'sine', vol: 0.45, slide: 60 });
     noise(0.06, { vol: 0.12, freq: 400, type: 'lowpass' });
   },
   /** 무거운 공을 놓는 소리 (플링코 출발) */
   drop() {
+    if (dup('drop')) return;
     tone(320, 0.09, { type: 'sine', vol: 0.18, slide: 180 });
     noise(0.04, { vol: 0.06, freq: 1200 });
   },

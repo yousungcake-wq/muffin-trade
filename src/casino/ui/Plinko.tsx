@@ -142,7 +142,7 @@ export function PlinkoGame() {
     <GameLayout
       game="plinko"
       panel={
-        <BetPanel game="plinko" amount={amount} amountText={amountText} setAmount={setAmount} onBet={onBet} autoGap={280} concurrent>
+        <BetPanel game="plinko" amount={amount} amountText={amountText} setAmount={setAmount} onBet={onBet} onPress={sfx.drop} autoGap={280} concurrent>
           <SelectField label="위험도" value={risk} options={RISKS} onChange={setRisk} disabled={inFlight > 0} />
           <SelectField label="줄 수" value={rows} options={PLINKO_ROWS.map((r) => ({ value: r, label: String(r) }))} onChange={setRows} disabled={inFlight > 0} />
         </BetPanel>
