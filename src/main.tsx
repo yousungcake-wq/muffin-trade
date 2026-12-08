@@ -8,6 +8,7 @@ import { startPrefsSync } from './net/prefs';
 import { net } from './net/client';
 import { useStore } from './lib/store';
 import { AuthPage, Splash } from './pages/Auth';
+import { openExternal, startNative, update } from './native';
 import './fx.css';
 import '@fontsource-variable/outfit';
 import './styles.css';
@@ -18,9 +19,26 @@ import './casino.css';
 localStorage.removeItem('muffin-trade:v1');
 localStorage.removeItem('muffin-trade:lastSeen');
 startPrefsSync();
+startNative();
 // 서버에서 첫 상태를 받은 뒤에 결과 연출 감시를 시작 (예전 기록에 연출이 터지지 않게)
 startEngine(startFxWatch);
 startMarket();
+
+function UpdateBanner() {
+  const u = useStore(update, (x) => x);
+  if (!u) return null;
+  return (
+    <div className="update-banner">
+      <span>새 버전 {u.version}이 나왔어요</span>
+      <button className="btn-accent sm" onClick={() => openExternal(u.url)}>
+        받기
+      </button>
+      <button className="ub-x" aria-label="닫기" onClick={() => update.set(null)}>
+        ×
+      </button>
+    </div>
+  );
+}
 
 function Root() {
   const phase = useStore(net, (n) => n.phase);
@@ -30,6 +48,7 @@ function Root() {
   return (
     <>
       {!online && <div className="net-banner">서버와 다시 연결하는 중…</div>}
+      <UpdateBanner />
       <App />
     </>
   );

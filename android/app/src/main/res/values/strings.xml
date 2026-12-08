@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MuffinX</string>
+    <string name="title_activity_main">MuffinX</string>
+    <string name="package_name">eat.tarte.muffin</string>
+    <string name="custom_url_scheme">eat.tarte.muffin</string>
+</resources>

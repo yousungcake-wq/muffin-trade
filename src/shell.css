@@ -1097,3 +1097,25 @@ a.promo:hover .promo-art {
   border-radius: 999px;
   pointer-events: none;
 }
+.update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  transform: translateX(-50%);
+  z-index: 310;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  padding: 8px 8px 8px 14px;
+  font-size: 13px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+.ub-x {
+  color: var(--muted);
+  font-size: 18px;
+  padding: 0 6px;
+}
