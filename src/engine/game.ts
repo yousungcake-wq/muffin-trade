@@ -17,7 +17,7 @@ import {
   MIN_NOTIONAL,
 } from './config';
 import type { BetRecord, GameEvent, GameState, LedgerKind, Order, Position, PriceMap, Side, TradeAction } from './types';
-import { dayKey } from '../lib/time';
+import { dayKey, nextDayStart } from '../lib/time';
 import { pickWeighted, uid } from '../lib/rng';
 import { ATTEND_GOLD, giftAttendance } from '../farm/farm';
 
@@ -458,13 +458,40 @@ export function processTime(s: GameState, now: number) {
 
 // ── 출석 / 부채 / 랜덤박스 ─────────────────────────────────────────
 
+/** 출석은 매일 22:00 KST 에 새로 받을 수 있다 (22시부터를 다음 날로 본다) */
+export const ATTEND_HOUR = 22;
+export const attendKey = (now: number) => dayKey(now + (24 - ATTEND_HOUR) * 3600_000);
+/** 다음 출석 가능 시각 */
+export function nextAttendAt(now: number) {
+  const shift = (24 - ATTEND_HOUR) * 3600_000;
+  return nextDayStart(now + shift) - shift;
+}
+
 export function canAttend(s: GameState, now: number) {
-  return s.lastAttendDay !== dayKey(now);
+  return s.lastAttendDay !== attendKey(now);
+}
+
+// ── 야간 보너스: 01:00–05:00 KST 에 접속하면 하루 한 번 ─────────────
+export const NIGHT_FROM = 1;
+export const NIGHT_TO = 5;
+export const NIGHT_REWARD = 10;
+export function kstHour(now: number) {
+  return new Date(now + 9 * 3600_000).getUTCHours();
+}
+export function nightBonus(s: GameState, now: number): GameEvent | null {
+  const h = kstHour(now);
+  if (h < NIGHT_FROM || h >= NIGHT_TO) return null;
+  const day = dayKey(now);
+  if (s.nightDay === day) return null;
+  s.nightDay = day;
+  s.balance += NIGHT_REWARD;
+  ledger(s, now, 'night', NIGHT_REWARD, '야간 접속 보너스');
+  return { kind: 'success', text: `야간 접속 보너스 +${NIGHT_REWARD} USDT 🌙` };
 }
 
 export function claimAttendance(s: GameState, now: number): GameEvent {
   if (!canAttend(s, now)) throw new GameError('오늘은 이미 출석 보상을 받았어요.');
-  s.lastAttendDay = dayKey(now);
+  s.lastAttendDay = attendKey(now);
   s.balance += DAILY_REWARD;
   ledger(s, now, 'attendance', DAILY_REWARD, '출석 보상');
   const cans = giftAttendance(s, now);

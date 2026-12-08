@@ -3,9 +3,9 @@ import { GameThumb } from '../components/Thumbs';
 import { MyBets } from '../components/Bets';
 import { I } from '../components/Icons';
 import { send } from '../engine/store';
-import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
+import { canAttend, claimAttendance, canOpenBox, nextAttendAt } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
-import { fmtDuration, nextDayStart } from '../lib/time';
+import { fmtDuration } from '../lib/time';
 import { fmtPrice } from '../lib/format';
 
 /** 상단 프로모션 배너 3장 */
@@ -34,7 +34,7 @@ function Promos() {
           </button>
         ) : (
           <span className="promo-sub">
-            <I.Clock size={14} /> {fmtDuration(nextDayStart(now) - now)}
+            <I.Clock size={14} /> {fmtDuration(nextAttendAt(now) - now)}
           </span>
         )}
         <div className="promo-art">

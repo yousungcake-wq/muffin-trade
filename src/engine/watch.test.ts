@@ -37,3 +37,27 @@ describe('watch bonus', () => {
     expect(s.watch).toMatchObject({ sec: 0, paid: 0 });
   });
 });
+
+import { attendKey, canAttend, claimAttendance, nightBonus, nextAttendAt } from './game';
+describe('attendance 22:00 and night bonus', () => {
+  const kst = (d: number, h: number, m = 0) => Date.UTC(2026, 11, d, h - 9, m);
+  it('attendance resets at 22:00 KST', () => {
+    const s = newGame(kst(8, 10), FAIR);
+    claimAttendance(s, kst(8, 10));
+    expect(canAttend(s, kst(8, 21, 59))).toBe(false);
+    expect(canAttend(s, kst(8, 22, 0))).toBe(true);
+    expect(nextAttendAt(kst(8, 10))).toBe(kst(8, 22));
+    expect(nextAttendAt(kst(8, 23))).toBe(kst(9, 22));
+    expect(attendKey(kst(8, 22))).toBe(attendKey(kst(9, 21)));
+  });
+  it('night bonus once between 01:00 and 05:00 KST', () => {
+    const s = newGame(kst(8, 10), FAIR);
+    const b0 = s.balance;
+    expect(nightBonus(s, kst(9, 0, 59))).toBeNull();
+    expect(nightBonus(s, kst(9, 1, 0))).not.toBeNull();
+    expect(nightBonus(s, kst(9, 4, 59))).toBeNull();
+    expect(nightBonus(s, kst(9, 5, 0))).toBeNull();
+    expect(nightBonus(s, kst(10, 3))).not.toBeNull();
+    expect(s.balance).toBe(b0 + 20);
+  });
+});

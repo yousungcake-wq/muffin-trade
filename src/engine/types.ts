@@ -43,7 +43,7 @@ export interface TradeRecord {
   leverage: number;
 }
 
-export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox' | 'watch';
+export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox' | 'watch' | 'night';
 
 export interface LedgerEntry {
   id: string;
@@ -224,6 +224,8 @@ export interface GameState {
   /** 농장 (처음 들어가면 생성) */
   farm?: import('../farm/farm').FarmState;
   /** 오늘(KST) 브라우저 영상 시청 시간 · 받은 보너스 단계 · 마지막 신호 시각 */
+  /** 야간 보너스를 받은 날 (KST) */
+  nightDay?: string;
   watch?: { day: string; sec: number; paid: number; at: number };
   /** 마지막으로 가격 체크(틱)를 수행한 시각 */
   lastSeen: number;

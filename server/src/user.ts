@@ -12,6 +12,7 @@ import { PREFS_MAX_BYTES, isPrefKey, makePatch, type ReqMsg, type ServerMsg, typ
 import { hashPassword, newToken, sha256, verifyPassword, type PasswordHash } from './auth';
 import { market } from './market';
 import { FUTURES_OPS, OPS } from './ops';
+import * as G from '../../src/engine/game';
 import { advanceBinary, advanceFutures, advanceSync, hasFutures, nextWake } from './tick';
 import { viewState } from './view';
 
@@ -274,7 +275,11 @@ export class UserDO extends DurableObject<Env> {
     const all = this.ctx.getWebSockets();
     for (const old of all.slice(0, Math.max(0, all.length - MAX_SOCKETS))) old.close(4002, 'too many connections');
     this.run(async () => {
-      await this.commit(async (d, now, ev) => advanceSync(d, now, ev), server);
+      await this.commit(async (d, now, ev) => {
+        advanceSync(d, now, ev);
+        const nb = G.nightBonus(d, now);
+        if (nb) ev.push(nb);
+      }, server);
       const view = viewState(this.state!);
       if (!this.lastView) this.lastView = view;
       server.send(JSON.stringify({ t: 'hello', now: Date.now(), username: this.auth!.username, state: this.lastView, prefs: this.prefs } satisfies ServerMsg));
@@ -343,6 +348,8 @@ export class UserDO extends DurableObject<Env> {
     try {
       const sync = await this.commit(async (d, now, ev) => {
         advanceSync(d, now, ev);
+        const nb = G.nightBonus(d, now);
+        if (nb) ev.push(nb);
         if (FUTURES_OPS.has(msg.op) && hasFutures(d)) await advanceFutures(d, now, market, ev);
         const op = OPS[msg.op];
         if (!op) throw new GameError('알 수 없는 요청이에요.');

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { send } from '../engine/store';
 import { AccountPanel } from '../components/Account';
-import { boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt } from '../engine/game';
+import { boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, nextAttendAt, NIGHT_FROM, NIGHT_REWARD, NIGHT_TO } from '../engine/game';
 import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, MONEY_BOX_GOAL, DAILY_REWARD } from '../engine/config';
 import type { LedgerKind, TradeRecord } from '../engine/types';
-import { fmtDuration, nextDayStart } from '../lib/time';
+import { dayKey, fmtDuration, nextDayStart } from '../lib/time';
 import { fmtDateTime, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
 import { useAccount, useGame, useNow } from '../ui';
 import { Empty, Tabs } from '../components/Common';
@@ -20,6 +20,7 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
   migration: '개편 정산',
   farm: '농장',
   watch: '영상 시청',
+  night: '야간 보너스',
 };
 
 const ACTION: Record<string, string> = { open: '진입', add: '추가 진입', close: '종료', liquidation: '강제 청산', tp: '익절', sl: '손절' };
@@ -114,10 +115,24 @@ export function WalletPage() {
           </div>
           <div className="rc-body">
             <b>출석 보상</b>
-            <span className="muted">매일 00:00 KST · {DAILY_REWARD.toLocaleString()} USDT + 농장 물뿌리개 1개 · 2G</span>
+            <span className="muted">매일 22:00 KST · {DAILY_REWARD.toLocaleString()} USDT + 농장 물뿌리개 1개 · 2G</span>
           </div>
           <button className="btn-accent" disabled={!attend} onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
-            {attend ? '받기' : fmtDuration(nextDayStart(now) - now)}
+            {attend ? '받기' : fmtDuration(nextAttendAt(now) - now)}
+          </button>
+        </section>
+        <section className="card reward-card">
+          <div className="rc-icon">
+            <I.Clock size={22} />
+          </div>
+          <div className="rc-body">
+            <b>야간 접속 보너스</b>
+            <span className="muted">
+              새벽 {NIGHT_FROM}시–{NIGHT_TO}시(KST)에 접속하면 {NIGHT_REWARD} USDT 자동 지급 · 하루 한 번
+            </span>
+          </div>
+          <button className="btn-accent" disabled>
+            {s.nightDay === dayKey(now) ? '받음' : '자동'}
           </button>
         </section>
         <section className="card reward-card">
