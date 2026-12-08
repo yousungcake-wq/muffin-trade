@@ -304,6 +304,20 @@ export const I = {
       <path d="m14 7-5 5 5 5" />
     </svg>
   ),
+  More: (p: P) => (
+    <svg {...base(p)}>
+      <circle cx="12" cy="5.5" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="18.5" r="1" fill="currentColor" />
+    </svg>
+  ),
+  External: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M14 4h6v6" />
+      <path d="M20 4 11 13" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </svg>
+  ),
   Globe: (p: P) => (
     <svg {...base(p)}>
       <circle cx="12" cy="12" r="8.5" />

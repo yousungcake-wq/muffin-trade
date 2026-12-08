@@ -39,10 +39,14 @@ export function openExternal(url: string) {
   window.open(url, '_blank');
 }
 
+/** 뒤로가기를 먼저 가로챌 것들 (true 면 처리했음) */
+export const backHooks: (() => boolean)[] = [];
+
 export function startNative() {
   if (!isNative) return;
   document.documentElement.classList.add('native');
   App.addListener('backButton', () => {
+    if (backHooks.some((f) => f())) return;
     const h = location.hash;
     if (h && h !== '#/' && h !== '#' && history.length > 1) history.back();
     else App.minimizeApp();

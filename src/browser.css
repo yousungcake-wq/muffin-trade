@@ -1,0 +1,371 @@
+/* 인앱 브라우저 (앱 전용). 본문(.bro-body) 자리는 네이티브 웹뷰가 덮는다 */
+.bro {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--hd) - var(--sat) - 32px);
+  background: var(--bg);
+}
+@media (max-width: 1023px) {
+  .bro {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: calc(56px + var(--sat));
+    bottom: calc(60px + var(--sab));
+    height: auto;
+    z-index: 2;
+  }
+}
+.bro-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.bro-ic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: var(--fg-2);
+}
+.bro-ic:disabled {
+  opacity: 0.35;
+}
+.bro-ic.on,
+.bro-ic:active:not(:disabled) {
+  background: var(--raise);
+  color: var(--fg);
+}
+.bro-ic.sm {
+  width: 32px;
+  height: 32px;
+}
+.bro-badge {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #13200a;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 15px;
+}
+.bro-url {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  margin: 0 4px;
+  padding: 0 4px 0 12px;
+  border-radius: 19px;
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+}
+.bro-url:focus-within {
+  border-color: var(--accent);
+}
+.bro-url input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+}
+.bro-lock {
+  flex: none;
+  color: var(--muted);
+}
+.bro-reload {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.bro-prog {
+  height: 2px;
+  flex: none;
+  background: var(--panel);
+}
+.bro-prog i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.bro-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.bro-sheet {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 14px 14px 24px;
+  -webkit-overflow-scrolling: touch;
+}
+.bro-sheet h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bro-sheet h3:first-child {
+  margin-top: 4px;
+}
+.bro-clear {
+  font-size: 12px;
+  color: var(--muted);
+}
+.bro-resume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--raise);
+  text-align: left;
+  color: var(--fg);
+}
+.bro-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .bro-quick {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.bro-quick button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px;
+  border-radius: 14px;
+  color: var(--fg-2);
+}
+.bro-quick button:active {
+  background: var(--raise);
+}
+.bro-fav {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--raise);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 15px;
+}
+.bro-resume .bro-fav {
+  background: var(--panel);
+}
+.bro-fav.lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  font-size: 20px;
+  background: var(--panel);
+}
+.bro-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.bro-li,
+.bro-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.bro-li:last-child,
+.bro-opt:last-child {
+  border-bottom: 0;
+}
+.bro-li-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: var(--fg);
+}
+.bro-li-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bro-li-t b {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bro-li-t small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bro-opt .bro-li-t small {
+  white-space: normal;
+}
+.bro-kind {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--raise);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.bro-page {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 2px 12px;
+}
+.bro-page b {
+  font-size: 15px;
+}
+.bro-page small {
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+.bro-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.bro-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 4px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--fg-2);
+}
+.bro-act:disabled {
+  opacity: 0.35;
+}
+.bro-act.on {
+  color: var(--accent);
+}
+.bro-act.on svg {
+  fill: currentColor;
+}
+.bro-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bro-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.bro-stats b {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.bro-stats small {
+  color: var(--muted);
+}
+.bro-empty {
+  padding: 18px 4px;
+  text-align: center;
+}
+.bro-note {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.bro-tips {
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--line-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.bro-tips b {
+  color: var(--fg-2);
+}
+.bro-tips p {
+  margin: 4px 0 0;
+}
+
+/* 스위치 */
+input.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--raise);
+  transition: background 0.15s;
+  cursor: pointer;
+}
+input.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--fg-2);
+  transition: transform 0.15s, background 0.15s;
+}
+input.switch:checked {
+  background: var(--accent);
+}
+input.switch:checked::after {
+  transform: translateX(18px);
+  background: #13200a;
+}

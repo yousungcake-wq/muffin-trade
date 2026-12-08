@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { coverWhile } from '../browser/panel';
 import { send } from '../engine/store';
 import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
@@ -105,6 +106,7 @@ function SideNav() {
 function FxButton() {
   const [open, setOpen] = useState(false);
   const sound = useStore(fxSettings, (s) => s.sound);
+  useEffect(() => coverWhile(open), [open]);
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);

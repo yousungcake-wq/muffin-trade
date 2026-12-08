@@ -9,17 +9,20 @@ import { net } from './net/client';
 import { useStore } from './lib/store';
 import { AuthPage, Splash } from './pages/Auth';
 import { openExternal, startNative, update } from './native';
+import { startBrowser } from './browser/panel';
 import './fx.css';
 import '@fontsource-variable/outfit';
 import './styles.css';
 import './shell.css';
 import './casino.css';
+import './browser.css';
 
 // 예전(서버 이전) 이 기기 저장 데이터는 쓰지 않는다 — 계정으로 새로 시작
 localStorage.removeItem('muffin-trade:v1');
 localStorage.removeItem('muffin-trade:lastSeen');
 startPrefsSync();
 startNative();
+startBrowser();
 // 서버에서 첫 상태를 받은 뒤에 결과 연출 감시를 시작 (예전 기록에 연출이 터지지 않게)
 startEngine(startFxWatch);
 startMarket();
