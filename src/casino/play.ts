@@ -52,5 +52,5 @@ export const rotateSeed = (clientSeed?: string) => send('rotateSeed', clientSeed
 // DEADLOCK: 탄창(실탄 위치)은 끝날 때 all 로 공개
 export const startDeadlock = (inp: { amount: number }) => send<DeadlockRound>('startDeadlock', inp);
 export const shootDeadlock = (target: 'self' | 'dealer') => send<E.DlResult & { all?: number[] }>('shootDeadlock', target);
-export const nextDeadlock = () => send<{ blanks: number; rec?: BetRecord; all?: number[] }>('nextDeadlock');
+export const nextDeadlock = () => send<{ blanks: number; rec?: BetRecord; vanished?: boolean; all?: number[] }>('nextDeadlock');
 export const cashoutDeadlock = () => send<{ rec: BetRecord; all: number[] }>('cashoutDeadlock');

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BetPanel, useBetAmount } from './BetPanel';
 import { GameLayout } from './Layout';
 import { cashoutDeadlock, nextDeadlock, shootDeadlock, startDeadlock } from '../play';
@@ -10,12 +11,32 @@ import { dayKey } from '../../lib/time';
 import { useGame, useNow } from '../../ui';
 import { fmtUsd } from '../../lib/format';
 import { dlSfx } from '../../fx/deadlock';
-import { goldRain, shake, vibrate } from '../../fx/fx';
+import { goldRain, vibrate } from '../../fx/fx';
 import type { DlShot } from '../../engine/types';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const fmtX = (m: number) => (m >= 1000 ? Math.floor(m).toLocaleString('en-US') : m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2)) + '×';
 const H = 3600_000;
+
+/** 화면 강타: 게임 화면을 크게 흔들고 순간 확대·번짐 (fx.shake 보다 훨씬 세게) */
+function kick(power = 1) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.querySelector('.game-stage');
+  if (!el) return;
+  const m = 6 * power;
+  el.animate(
+    [
+      { transform: 'none', filter: 'none' },
+      { transform: `translate(${-m}px, ${m * 0.6}px) scale(${1 + 0.03 * power}) rotate(${-0.6 * power}deg)`, filter: `blur(${power}px) brightness(${1 + 0.5 * power})`, offset: 0.06 },
+      { transform: `translate(${m}px, ${-m * 0.5}px) rotate(${0.5 * power}deg)`, offset: 0.16 },
+      { transform: `translate(${-m * 0.7}px, ${-m * 0.3}px)`, filter: 'none', offset: 0.28 },
+      { transform: `translate(${m * 0.5}px, ${m * 0.4}px)`, offset: 0.42 },
+      { transform: `translate(${-m * 0.25}px, 0)`, offset: 0.6 },
+      { transform: 'none', filter: 'none' },
+    ],
+    { duration: 380 + power * 180, easing: 'cubic-bezier(.2,.8,.3,1)' },
+  );
+}
 const KST = 9 * H;
 
 /** 다음 새벽 1시(KST)까지 남은 시간 */
@@ -65,6 +86,8 @@ export function DeadlockGame() {
   const [bump, setBump] = useState<{ n: number; up: boolean }>({ n: 0, up: true });
   const [ended, setEnded] = useState<Ended | null>(null);
   const [spin, setSpin] = useState(0);
+  // 화면 전체 가장자리 붉은 빛 (페이지 위에 덮음)
+  const [edge, setEdge] = useState<{ k: 'hit' | 'blank' | 'dead' | 'win'; n: number } | null>(null);
   const alive = useRef(true);
   const frozen = useRef(active);
   useEffect(() => {
@@ -96,6 +119,7 @@ export function DeadlockGame() {
 
   const say = (text: string, cls: string, sub?: string) => setBanner({ text, cls, sub, n: Date.now() + Math.random() });
   const boom = (k: Fx) => setFx({ k, n: Date.now() + Math.random() });
+  const glow = (k: 'hit' | 'blank' | 'dead' | 'win') => setEdge({ k, n: Date.now() + Math.random() });
   const setMult = (m: number, up: boolean) => {
     setShown((s) => (s ? { ...s, mult: m } : s));
     setBump({ n: Date.now(), up });
@@ -119,15 +143,31 @@ export function DeadlockGame() {
     if (sh.live) {
       boom('bang');
       dlSfx.bang();
-      shake(3);
-      vibrate([120, 40, 220]);
+      kick(sh.at === 'p' ? 3 : 2.4);
+      glow(sh.at === 'p' ? 'dead' : 'hit');
+      vibrate(sh.at === 'p' ? [300, 60, 500] : [160, 40, 260]);
     } else {
       boom('click');
       dlSfx.click();
-      shake(1);
-      vibrate(30);
+      // 나를 겨눈 공포탄은 '살았다'는 충격까지
+      kick(sh.at === 'p' ? 1.6 : 1);
+      glow('blank');
+      vibrate(sh.at === 'p' ? [70, 40, 120] : [50, 30, 60]);
     }
-    await sleep(sh.live ? 700 : 450);
+    await sleep(sh.live ? 800 : 520);
+  };
+
+  /** 다음 한 발이 선을 넘길 수 있으면, 쏘기 전에 딜러가 사라진다 */
+  const vanish = async (mult: number) => {
+    await sleep(400);
+    setDealer('gone');
+    dlSfx.vanish();
+    say('THE DEALER IS GONE', 'vanish', `${fmtX(mult)} — 더 이상 쏠 상대가 없다`);
+    goldRain(3500);
+    kick(2.4);
+    glow('win');
+    vibrate([200, 80, 200, 80, 400]);
+    await sleep(1600);
   };
 
   const begin = async () => {
@@ -142,7 +182,7 @@ export function DeadlockGame() {
       dlSfx.enter();
       dlSfx.spin();
       setSpin((x) => x + 1);
-      shake(2);
+      kick(1.2);
       say(`공포탄 ${g.blanks} · 실탄 1`, 'intro', 'ROUND 1');
       await sleep(900);
     }
@@ -208,14 +248,7 @@ export function DeadlockGame() {
     }
     setAim(null);
     if (r.vanished && r.rec) {
-      await sleep(400);
-      setDealer('gone');
-      dlSfx.vanish();
-      say('THE DEALER IS GONE', 'vanish', `${DL_CAP.toLocaleString('en-US')}× — 더 이상 쏠 상대가 없다`);
-      goldRain(3500);
-      shake(3);
-      vibrate([200, 80, 200, 80, 400]);
-      await sleep(1400);
+      await vanish(r.rec.multiplier);
       release();
       setEnded({ kind: 'vanish', payout: r.rec.payout, mult: r.rec.multiplier, kills, shots: shots0 + r.shots.length });
     } else if (r.dead && r.rec) {
@@ -231,14 +264,22 @@ export function DeadlockGame() {
     const g = game.get().active.deadlock;
     if (!g || busy || g.phase !== 'won') return;
     setBusy(true);
-    const r = await nextDeadlock();
-    if (r && !r.rec) {
+    let release = () => {};
+    const r = await nextDeadlock().then((x) => {
+      if (x?.rec) release = hold(x.rec.payout, 9000, x.rec);
+      return x;
+    });
+    if (r?.vanished && r.rec) {
+      await vanish(r.rec.multiplier);
+      release();
+      setEnded({ kind: 'vanish', payout: r.rec.payout, mult: r.rec.multiplier, kills: g.kills, shots: g.shots });
+    } else if (r && !r.rec) {
       setDealer('alive');
       setShown((s) => (s ? { ...s, left: r.blanks, blanks: r.blanks, fired: 0, round: s.round + 1 } : s));
       dlSfx.spin();
       dlSfx.enter();
       setSpin((x) => x + 1);
-      shake(2);
+      kick(1.2);
       say(`공포탄 ${r.blanks} · 실탄 1`, 'intro', `ROUND ${g.round + 2} · 새 딜러`);
       await sleep(800);
     }
@@ -257,7 +298,8 @@ export function DeadlockGame() {
     if (r) {
       say('WALK AWAY', 'cash', `${fmtX(r.rec.multiplier)} · +${fmtUsd(r.rec.payout)} USDT`);
       dlSfx.down();
-      shake(2);
+      kick(1.4);
+      glow('win');
       await sleep(500);
       release();
       setEnded({ kind: 'cash', payout: r.rec.payout, mult: r.rec.multiplier, kills: g.kills, shots: g.shots });
@@ -288,7 +330,7 @@ export function DeadlockGame() {
   const dealerBtn = (
     <button className="dl-btn dealer" disabled={!canDealer} onClick={() => shoot('dealer')}>
       <b>딜러를 쏜다</b>
-      <small>{left > 0 ? `명중 ×${dlKill(left).toFixed(2)} · 빗나감 ×0.8 → 딜러 반격` : `확정 명중 ×${dlKill(0).toFixed(2)}`}</small>
+      <small>{left > 0 ? `명중 ×${dlKill(left).toFixed(2)} · 빗나감 ×0.8` : `확정 명중 ×${dlKill(0).toFixed(2)}`}</small>
     </button>
   );
   const nextBtn = (
@@ -306,7 +348,7 @@ export function DeadlockGame() {
   const startBtn = (
     <button className="dl-btn enter" disabled={busy || !open} onClick={begin}>
       <b>{open ? '테이블에 앉는다' : played && inWindow ? '오늘은 끝났다' : '잠겨 있음'}</b>
-      <small>{open ? `오늘 단 한 번 · 최대 ${DL_CAP.toLocaleString('en-US')}×` : `열리기까지 ${hms(untilOpen(now, played))}`}</small>
+      <small>{open ? '오늘 단 한 번 · 기회는 이번 뿐' : `열리기까지 ${hms(untilOpen(now, played))}`}</small>
     </button>
   );
 
@@ -347,7 +389,7 @@ export function DeadlockGame() {
           <div className="dl-rules">
             <div><b>나를 쏜다</b> 공포탄이면 배수 상승, 차례 유지</div>
             <div><b>딜러를 쏜다</b> 실탄이면 딜러 사망 → 다음 판 또는 캐시아웃. 공포탄이면 ×0.8, 딜러가 무조건 나를 쏜다</div>
-            <div><b>10,000×</b> 그 너머로는 딜러가 사라진다</div>
+            <div><b>10,000×</b> 다음 한 발이 이 선을 넘길 수 있으면 딜러가 먼저 사라지고 그대로 정산</div>
           </div>
         </BetPanel>
       }
@@ -359,12 +401,10 @@ export function DeadlockGame() {
           <div className="dl-scan" />
           {locked ? (
             <div className="dl-lock">
-              <div className="dl-title glitch" data-t="DEADLOCK">
-                DEADLOCK
-              </div>
+              <div className="dl-title">DEADLOCK</div>
               <div className="dl-lock-sub">{played && inWindow ? '오늘 밤의 테이블은 끝났다' : `매일 새벽 ${DL_FROM}:00 – ${DL_TO}:00 (KST) · 하루 한 번`}</div>
               <div className="dl-count">{hms(untilOpen(now, played))}</div>
-              <div className="dl-lock-foot">리볼버 한 자루 · 실탄 한 발 · 최대 {DL_CAP.toLocaleString('en-US')}×</div>
+              <div className="dl-lock-foot">리볼버 한 자루 · 실탄 한 발 · {DL_CAP.toLocaleString('en-US')}× 의 선</div>
             </div>
           ) : (
             <>
@@ -375,13 +415,11 @@ export function DeadlockGame() {
               </div>
               <Dealer state={dealer} aimed={aim === 'dealer'} firing={aim === 'enemy'} />
               <div className={'dl-mult' + (bump.up ? ' up' : ' down')} key={bump.n}>
-                <span className="glitch" data-t={fmtX(showMult)}>
-                  {fmtX(showMult)}
-                </span>
+                {fmtX(showMult)}
               </div>
               <div className="dl-cap">
                 <div className="dl-cap-bar" style={{ width: capPct + '%' }} />
-                <span>{dealer === 'gone' ? 'DEALER VANISHED' : `${DL_CAP.toLocaleString('en-US')}× — 딜러가 사라지는 선`}</span>
+                <span>{dealer === 'gone' ? 'DEALER VANISHED' : `${DL_CAP.toLocaleString('en-US')}× 앞에서 딜러가 사라진다`}</span>
               </div>
               <Cylinder total={total} fired={s?.fired ?? 0} spin={spin} />
               <div className="dl-shells">
@@ -395,11 +433,11 @@ export function DeadlockGame() {
           {fx.k && <div key={fx.n} className={'dl-flash ' + fx.k} />}
           {fx.k === 'bang' && <div key={'r' + fx.n} className="dl-ring" />}
           {dead && <Cracks />}
+          {edge && createPortal(<div key={edge.n} className={'dl-edge ' + edge.k} />, document.body)}
+          {tension && createPortal(<div className={'dl-edge tense' + (aim === 'dealer' ? ' soft' : '')} />, document.body)}
           {banner && (
             <div key={banner.n} className={'dl-banner ' + banner.cls}>
-              <b className="glitch" data-t={banner.text}>
-                {banner.text}
-              </b>
+              <b>{banner.text}</b>
               {banner.sub && <span>{banner.sub}</span>}
             </div>
           )}
@@ -417,8 +455,8 @@ export function DeadlockGame() {
       info={
         <p className="muted">
           판마다 공포탄 4·5·6발 중 하나와 실탄 1발이 들어가요. 나를 쏴서 살아남으면 배수가 (공포탄+1)/공포탄 배, 딜러를 쏴서 맞히면 남은 공포탄 수에 따른 큰 배수, 빗나가면
-          ×0.8 이 되고 딜러가 곧바로 나를 쏴요. 모든 선택이 공정한 내기라 어디서 멈춰도 RTP 는 99% (캐시아웃 때 한 번 적용). 화면 배수는 99% 를 반영한 값이에요. 지급
-          배수가 10,000× 에 닿으면 딜러가 사라지고 그대로 정산돼요.
+          ×0.8 이 되고 딜러가 곧바로 나를 쏴요. 모든 선택이 공정한 내기라 어디서 멈춰도 RTP 는 99% (캐시아웃 때 한 번 적용). 화면 배수는 99% 를 반영한 값이에요. 다음
+          한 발로 지급 배수가 10,000× 를 넘을 수 있게 되면, 쏘기 전에 딜러가 사라지고 그때 배수로 정산돼요 (그래서 어떤 전략이든 99%).
         </p>
       }
     />

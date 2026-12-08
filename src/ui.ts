@@ -4,6 +4,7 @@ import { game } from './engine/store';
 import { market } from './market/feed';
 import { equityOf, inPlay, kstHour, lockedInOrders, pnlOf } from './engine/game';
 import { DL_FROM, DL_TO } from './casino/games';
+import { dayKey } from './lib/time';
 import { getPrices } from './market/feed';
 import { DEFAULT_LEVERAGE } from './engine/config';
 import type { GameState } from './engine/types';
@@ -114,10 +115,11 @@ export function useNow(ms = 1000) {
   return now;
 }
 
-/** DEADLOCK 은 새벽 1–4시(KST)에만 (또는 진행 중일 때만) 목록에 뜬다 */
+/** DEADLOCK 은 새벽 1–4시(KST)에 오늘 아직 안 했을 때만 (또는 진행 중일 때) 목록에 뜬다 */
 export function dlVisible(now: number, s: GameState = game.get()) {
+  if (s.active.deadlock) return true;
   const h = kstHour(now);
-  return (h >= DL_FROM && h < DL_TO) || !!s.active.deadlock;
+  return h >= DL_FROM && h < DL_TO && s.deadlockDay !== dayKey(now);
 }
 
 /** 지금 목록에 보일 게임 (DEADLOCK 이 열려 있으면 맨 앞) */

@@ -417,4 +417,10 @@ export const dlKill = (b: number) => (b <= 0 ? 1 : b + 1 - DL_MISS * (b - 1));
 /** 캐시아웃 배당: 0.99 × 누적 배수 (내림), 상한 10,000 */
 export const dlPay = (m: number) => Math.min(DL_CAP, Math.floor(RTP * m * 100 + 1e-9) / 100);
 /** 지금 배수로 상한에 닿았나 (딜러가 사라짐) */
-export const dlCapped = (m: number) => RTP * m >= DL_CAP;
+/** 다음 한 발로 오를 수 있는 최대 배수 (남은 공포탄 b 기준) */
+export const dlMaxStep = (b: number) => Math.max(dlKill(b), b > 0 ? dlSelf(b) : 1);
+/**
+ * 딜러가 사라지는가: 다음 한 발이 상한을 넘길 수 있으면, 쏘기 전에 사라지고 지금 배수로 정산.
+ * 공정한 내기를 '언제 멈추든' 기댓값이 같으므로 어떤 전략이든 RTP 99% 가 유지된다.
+ */
+export const dlVanish = (m: number, b: number) => RTP * m * dlMaxStep(b) >= DL_CAP;

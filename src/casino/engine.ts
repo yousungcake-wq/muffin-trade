@@ -580,7 +580,9 @@ export function shootDeadlock(s: GameState, target: 'self' | 'dealer', now: numb
   };
   const out = (dead: boolean): DlResult => {
     if (dead) return { shots, mult: g.mult, phase: g.phase, left: g.left, dead, vanished: false, rec: finishDeadlock(s, 0, now, 'dead') };
-    if (R.dlCapped(g.mult)) return { shots, mult: g.mult, phase: g.phase, left: g.left, dead, vanished: true, rec: finishDeadlock(s, R.DL_CAP, now, 'vanish') };
+    // 내 차례로 돌아왔는데 다음 한 발이 상한을 넘길 수 있으면 딜러가 사라진다
+    if (g.phase === 'turn' && R.dlVanish(g.mult, g.left))
+      return { shots, mult: g.mult, phase: g.phase, left: g.left, dead, vanished: true, rec: finishDeadlock(s, R.dlPay(g.mult), now, 'vanish') };
     return { shots, mult: g.mult, phase: g.phase, left: g.left, dead, vanished: false };
   };
 
@@ -606,7 +608,7 @@ export function shootDeadlock(s: GameState, target: 'self' | 'dealer', now: numb
 }
 
 /** 딜러를 쓰러뜨린 뒤 다음 판 (새 탄창) */
-export function nextDeadlock(s: GameState, now: number): { blanks: number; rec?: BetRecord } {
+export function nextDeadlock(s: GameState, now: number): { blanks: number; rec?: BetRecord; vanished?: boolean } {
   const g = s.active.deadlock;
   if (!g) throw new GameError('진행 중인 DEADLOCK 이 없어요.');
   if (g.phase !== 'won') throw new GameError('딜러를 먼저 쓰러뜨려야 해요.');
@@ -618,6 +620,7 @@ export function nextDeadlock(s: GameState, now: number): { blanks: number; rec?:
   g.fired = 0;
   g.log = [];
   g.phase = 'turn';
+  if (R.dlVanish(g.mult, g.left)) return { blanks: g.blanks, vanished: true, rec: finishDeadlock(s, R.dlPay(g.mult), now, 'vanish') };
   return { blanks: g.blanks };
 }
 

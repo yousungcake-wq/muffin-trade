@@ -2783,7 +2783,7 @@ select {
 }
 .dl-scan {
   z-index: 6 !important;
-  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 4px);
   mix-blend-mode: multiply;
 }
 .dl-stage.tense .dl-vig {
@@ -2832,53 +2832,6 @@ select {
   }
 }
 
-/* 글리치 문자 (빨강/청록 색수차) */
-.glitch {
-  position: relative;
-  display: inline-block;
-}
-.glitch::before,
-.glitch::after {
-  content: attr(data-t);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.glitch::before {
-  color: #00f0ff;
-  transform: translate(-2px, 0);
-  mix-blend-mode: screen;
-  opacity: 0.7;
-  animation: dl-glitch 2.4s steps(1) infinite;
-}
-.glitch::after {
-  color: #ff1f3d;
-  transform: translate(2px, 0);
-  mix-blend-mode: screen;
-  opacity: 0.8;
-  animation: dl-glitch 1.9s steps(1) infinite reverse;
-}
-@keyframes dl-glitch {
-  0%,
-  86%,
-  100% {
-    clip-path: inset(0 0 0 0);
-    transform: translate(0, 0);
-  }
-  88% {
-    clip-path: inset(10% 0 60% 0);
-    transform: translate(-5px, 1px);
-  }
-  91% {
-    clip-path: inset(55% 0 20% 0);
-    transform: translate(5px, -1px);
-  }
-  94% {
-    clip-path: inset(30% 0 40% 0);
-    transform: translate(-3px, 0);
-  }
-}
-
 /* HUD */
 .dl-hud {
   display: flex;
@@ -2891,8 +2844,7 @@ select {
   border: 1px solid rgba(255, 31, 61, 0.6);
   background: rgba(255, 31, 61, 0.08);
   font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-weight: 700;
   clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   padding-inline: 14px;
 }
@@ -2969,9 +2921,9 @@ select {
   padding: 4px 12px;
   border: 3px solid var(--dl-gold);
   color: var(--dl-gold);
-  font-weight: 900;
+  font-weight: 800;
   font-size: 20px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.04em;
   text-shadow: 0 0 12px rgba(255, 210, 87, 0.8);
   animation: dl-stamp 0.35s cubic-bezier(0.2, 2, 0.4, 1) 0.3s both;
   white-space: nowrap;
@@ -3027,7 +2979,7 @@ select {
 /* 배율 */
 .dl-mult {
   font-size: clamp(48px, 11vw, 92px);
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -3076,8 +3028,7 @@ select {
   text-align: center;
   font-size: 10px;
   line-height: 16px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-weight: 700;
   color: #fff;
   text-shadow: 0 1px 2px #000;
 }
@@ -3169,12 +3120,27 @@ select {
   pointer-events: none;
 }
 .dl-flash.bang {
-  background: radial-gradient(circle, #fff 0%, #ffe9a8 25%, #ff5a1f 55%, transparent 80%);
-  animation: dl-bang 0.6s ease-out forwards;
+  background: radial-gradient(circle, #fff 0%, #ffe9a8 22%, #ff3a1f 50%, #9a0010 80%, #3a0005 100%);
+  animation: dl-bang-hard 0.9s ease-out forwards;
+}
+@keyframes dl-bang-hard {
+  0%,
+  8% {
+    opacity: 1;
+  }
+  12% {
+    opacity: 0.4;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .dl-flash.click {
-  background: rgba(255, 255, 255, 0.12);
-  animation: dl-bang 0.18s ease-out forwards;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, rgba(255, 31, 61, 0.35) 45%, rgba(120, 0, 15, 0.6) 100%);
+  animation: dl-bang 0.35s ease-out forwards;
 }
 @keyframes dl-bang {
   0% {
@@ -3235,10 +3201,9 @@ select {
   animation: dl-banner 1.5s cubic-bezier(0.2, 1.4, 0.3, 1) forwards;
 }
 .dl-banner b {
-  font-size: clamp(34px, 8vw, 64px);
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  font-style: italic;
+  font-size: clamp(32px, 7.5vw, 60px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   color: #fff;
   text-shadow: 0 0 14px var(--dl-red), 0 0 40px var(--dl-red);
@@ -3276,11 +3241,11 @@ select {
 }
 @keyframes dl-banner {
   0% {
-    transform: scale(2.6) skewX(-12deg);
+    transform: scale(2.4);
     opacity: 0;
   }
   14% {
-    transform: scale(1) skewX(-6deg);
+    transform: scale(1);
     opacity: 1;
   }
   75% {
@@ -3293,12 +3258,12 @@ select {
 }
 @keyframes dl-banner-stay {
   0% {
-    transform: scale(2.6) skewX(-12deg);
+    transform: scale(2.4);
     opacity: 0;
   }
   14%,
   100% {
-    transform: scale(1) skewX(-6deg);
+    transform: scale(1);
     opacity: 1;
   }
 }
@@ -3324,7 +3289,7 @@ select {
 }
 .dl-end b {
   font-size: 30px;
-  font-weight: 900;
+  font-weight: 800;
 }
 .dl-end.cash b,
 .dl-end.vanish b {
@@ -3351,21 +3316,19 @@ select {
   text-align: center;
 }
 .dl-title {
-  font-size: clamp(46px, 12vw, 96px);
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: 0.04em;
+  font-size: clamp(44px, 11vw, 88px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
   color: #fff;
   text-shadow: 0 0 12px #fff, 0 0 30px var(--dl-red), 0 0 80px var(--dl-red), 0 6px 0 #5a0010;
 }
 .dl-lock-sub {
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  font-weight: 700;
   color: #ffb3bd;
 }
 .dl-count {
   font-size: clamp(34px, 8vw, 56px);
-  font-weight: 900;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--dl-gold);
   text-shadow: 0 0 18px #ff9b1f;
@@ -3376,7 +3339,6 @@ select {
 .dl-lock-foot {
   font-size: 12px;
   color: #8d929c;
-  letter-spacing: 0.08em;
 }
 
 /* 패널 버튼 */
@@ -3409,8 +3371,7 @@ select {
   gap: 2px;
   border-radius: 4px;
   color: #fff;
-  font-weight: 900;
-  letter-spacing: 0.02em;
+  font-weight: 800;
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
   transition: transform 0.06s, filter 0.12s;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
@@ -3490,9 +3451,80 @@ select {
 }
 @media (prefers-reduced-motion: reduce) {
   .dl-rays,
-  .dl-grid,
-  .glitch::before,
-  .glitch::after {
+  .dl-grid {
+    animation: none;
+  }
+}
+
+/* 페이지 전체 가장자리: 총성 · 공포탄 · 사망 · 승리 · 긴장 */
+.dl-edge {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+}
+.dl-edge.hit {
+  box-shadow: inset 0 0 160px 60px rgba(255, 0, 30, 0.95);
+  background: rgba(255, 0, 30, 0.22);
+  animation: dl-edge 1s ease-out forwards;
+}
+.dl-edge.dead {
+  box-shadow: inset 0 0 220px 110px rgba(200, 0, 20, 1);
+  background: rgba(160, 0, 15, 0.45);
+  animation: dl-edge-dead 2.8s ease-out forwards;
+}
+.dl-edge.blank {
+  box-shadow: inset 0 0 130px 40px rgba(255, 20, 50, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+  animation: dl-edge 0.7s ease-out forwards;
+}
+.dl-edge.win {
+  box-shadow: inset 0 0 160px 50px rgba(255, 190, 40, 0.8);
+  animation: dl-edge 1.4s ease-out forwards;
+}
+.dl-edge.tense {
+  box-shadow: inset 0 0 140px 50px rgba(255, 0, 30, 0.75);
+  animation: dl-edge-beat 0.38s ease-out infinite;
+}
+.dl-edge.tense.soft {
+  box-shadow: inset 0 0 110px 30px rgba(255, 0, 30, 0.5);
+}
+@keyframes dl-edge {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes dl-edge-dead {
+  0%,
+  10% {
+    opacity: 1;
+  }
+  14% {
+    opacity: 0.5;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes dl-edge-beat {
+  0% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-edge.tense {
     animation: none;
   }
 }

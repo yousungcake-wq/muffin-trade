@@ -106,15 +106,58 @@ describe('DEADLOCK', () => {
     expect(r.mult).toBeCloseTo(5, 6); // 5/4·4/3·3/2·2/1·1
   });
 
-  it('dealer vanishes at the 10,000× line (auto cashout at the cap)', () => {
+  it('dealer vanishes before a shot that could cross 10,000× (pays the current multiplier)', () => {
     const s = fresh();
-    C.startDeadlock(s, { amount: 1 }, fsFor([[6, 6]]), meta, T);
-    s.active.deadlock!.mult = 9_000;
-    const r = C.shootDeadlock(s, 'self', T); // ×7/6 → 10,500 × 0.99 > 10,000
+    C.startDeadlock(s, { amount: 1 }, fsFor([[6, 6], [6, 6]]), meta, T);
+    // 3,300 × 7/6 = 3,850 → 다음 판정: 0.99 × 3,850 × kill(5)=2.8 ≈ 10,672 ≥ 10,000 → 사라짐
+    s.active.deadlock!.mult = 3_300;
+    const r = C.shootDeadlock(s, 'self', T);
     expect(r.vanished).toBe(true);
-    expect(r.rec!.multiplier).toBe(R.DL_CAP);
-    expect(r.rec!.payout).toBe(10_000);
+    expect(r.rec!.multiplier).toBe(R.dlPay(3_850));
+    expect(r.rec!.multiplier).toBeLessThan(R.DL_CAP);
     expect(s.active.deadlock).toBeUndefined();
+    // 다음 판으로 넘어가며 새 탄창이 상한을 넘길 수 있어도 사라진다
+    const t = fresh();
+    t.deadlockDay = undefined;
+    C.startDeadlock(t, { amount: 1 }, fsFor([[1 + 3, 0], [6, 6]]), meta, T);
+    t.active.deadlock!.mult = 3_000;
+    const k = C.shootDeadlock(t, 'dealer', T); // 실탄 → ×kill(4)=2.6 → 7,800
+    expect(k.vanished).toBe(false);
+    expect(k.phase).toBe('won');
+    const n = C.nextDeadlock(t, T); // 0.99 × 7,800 × 3 ≥ 10,000
+    expect(n.vanished).toBe(true);
+    expect(n.rec!.multiplier).toBe(R.dlPay(7_800));
+  });
+
+  it('never-cash-out strategies also return 99% (exact, value iteration)', () => {
+    // 상태: (배수 m, 남은 공포탄 b, 아직 안 쏜 칸 n=b+1) — 전략: 끝까지 나만 / 딜러만
+    const play = (pick: (b: number) => 'self' | 'dealer') => {
+      // 몬테카를로 대신 정확한 재귀 (배수는 곱이라 상한 아래에서 금방 끝난다)
+      const memo = new Map<string, number>();
+      const ev = (m: number, b: number, depth: number): number => {
+        // 상한 너머로는 못 가므로 깊이 제한에 걸리는 경로는 (공정한 내기라) 그 자리 정산과 같다
+        if (R.dlVanish(m, b) || depth > 40) return 0.99 * m;
+        const key = m.toPrecision(13) + ':' + b;
+        const hit = memo.get(key);
+        if (hit !== undefined) return hit;
+        const v = evRaw(m, b, depth);
+        memo.set(key, v);
+        return v;
+      };
+      const evRaw = (m: number, b: number, depth: number): number => {
+        const n = b + 1;
+        const t = b > 0 ? pick(b) : 'dealer';
+        if (t === 'self') return (b / n) * ev(m * R.dlSelf(b), b - 1, depth + 1);
+        // 딜러 명중 → 다음 판 (공포탄 4/5/6 균등)
+        const next = (mm: number) => (R.dlVanish(mm, 0) ? 0.99 * mm : [4, 5, 6].reduce((a, nb) => a + ev(mm, nb, depth + 1) / 3, 0));
+        const kill = (1 / n) * next(m * R.dlKill(b));
+        const miss = b > 1 ? (b / n) * ((b - 1) / b) * ev(m * R.DL_MISS, b - 2, depth + 1) : 0;
+        return kill + miss;
+      };
+      return [4, 5, 6].reduce((a, b) => a + ev(1, b, 0) / 3, 0);
+    };
+    expect(play(() => 'self')).toBeCloseTo(0.99, 9);
+    expect(play(() => 'dealer')).toBeCloseTo(0.99, 9);
   });
 
   it('random cash-out strategies return ~99%', () => {

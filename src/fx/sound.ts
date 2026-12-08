@@ -95,6 +95,13 @@ export function noise(dur: number, o: { vol?: number; delay?: number; freq?: num
   src.stop(t + dur + 0.02);
 }
 
+/** 직접 노드를 엮는 효과음용 (DEADLOCK 총성 등) */
+export function audio(): { c: AudioContext; out: GainNode; noise: AudioBuffer } | null {
+  const c = ac();
+  if (!c || !master || !noiseBuf) return null;
+  return { c, out: master, noise: noiseBuf };
+}
+
 /** 반음 n 개 위 */
 const st = (base: number, n: number) => base * Math.pow(2, n / 12);
 // 메이저 펜타토닉 (도 레 미 솔 라)
