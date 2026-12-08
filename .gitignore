@@ -5,3 +5,4 @@ dist
 .wrangler/
 android-keystore-secrets.txt
 *.jks
+*.tsbuildinfo
