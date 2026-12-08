@@ -73,7 +73,7 @@ export function BinaryPage() {
   const history = useMemo(() => bets.filter((b) => b.game === 'binary').slice(0, 30), [bets]);
   const top = list.slice(0, 10);
 
-  // 만기 5초 전부터 째깍, 3초 전부터 심장 박동
+  // 만기 5초 전부터 째깍
   useEffect(() => {
     let last = -1;
     const id = setInterval(() => {
@@ -83,7 +83,6 @@ export function BinaryPage() {
       if (sec > 5 || sec === last) return;
       last = sec;
       sfx.tick(6 - sec);
-      if (sec <= 3) sfx.heart();
     }, 100);
     return () => clearInterval(id);
   }, []);

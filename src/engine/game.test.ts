@@ -113,6 +113,28 @@ describe('rewards', () => {
     expect(G.canOpenBox(s, T0 + 24 * HOUR)).toBe(true);
   });
 
+  it('money box collects sub-cent change and pays 100 when full', () => {
+    const s = G.newGame(T0, FAIR);
+    s.balance = 10.123456;
+    expect(G.settleCents(s, T0)).toBeNull();
+    expect(s.balance).toBe(10.12);
+    expect(s.moneyBox).toBeCloseTo(0.003456, 9);
+    // 부동소수 오차로 9.9999999 가 되어도 10.00 으로
+    s.balance = 9.999999999;
+    G.settleCents(s, T0);
+    expect(s.balance).toBe(10);
+    s.moneyBox = 99.999;
+    s.balance = 1.0055;
+    const ev = G.settleCents(s, T0);
+    expect(ev?.kind).toBe('success');
+    expect(s.balance).toBeCloseTo(101, 9);
+    expect(s.moneyBox).toBeCloseTo(0.0045, 9);
+    expect(s.ledger[0].kind).toBe('moneybox');
+    // 0.01 아래 베팅은 불가
+    expect(() => G.debit(s, 1.005)).toThrow(/둘째/);
+    expect(() => G.debit(s, 1.01)).not.toThrow();
+  });
+
   it('bankruptcy counts active casino rounds and binaries', () => {
     const s = G.newGame(T0, FAIR);
     s.balance = 3;

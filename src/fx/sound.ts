@@ -143,6 +143,15 @@ export const sfx = {
     tone(320, 0.09, { type: 'sine', vol: 0.18, slide: 180 });
     noise(0.04, { vol: 0.06, freq: 1200 });
   },
+  /** 플링코 공이 핀에 톡 — 가볍게 튀기는 소리 (연속 호출 제한) */
+  bounce(hi = 0) {
+    const now = performance.now();
+    if (now - (lastAt.bounce ?? 0) < 14) return;
+    lastAt.bounce = now;
+    const f = 2200 + hi * 500 + Math.random() * 400;
+    tone(f, 0.035, { type: 'sine', vol: 0.07, attack: 0.001, slide: f * 0.8 });
+    noise(0.012, { vol: 0.04, freq: 5000, type: 'highpass' });
+  },
   /** 공이 바닥 칸에 떨어지는 소리. hi 가 클수록(높은 배수 칸) 밝게 */
   land(hi = 0) {
     tone(110 + hi * 25, 0.18, { type: 'sine', vol: 0.4, slide: 55 });
@@ -184,10 +193,11 @@ export const sfx = {
     tone(70, 0.12, { type: 'sine', vol: 0.4 });
     tone(62, 0.14, { type: 'sine', vol: 0.3, delay: 0.16 });
   },
-  /** 상자 깨기 (step 0~2) */
+  /** 상자 깨기 (step 0~2) — 낮은 '쿵' 없이 바삭하게 금 가는 소리 */
   crack(step: number) {
-    noise(0.12 + step * 0.04, { vol: 0.25 + step * 0.1, freq: 2400 - step * 500, q: 1.2 });
-    tone(st(180, step * 3), 0.1, { type: 'square', vol: 0.08 });
+    noise(0.07 + step * 0.02, { vol: 0.22 + step * 0.08, freq: 3200 + step * 600, q: 2.5 });
+    noise(0.04, { vol: 0.12, freq: 6000, type: 'highpass', delay: 0.03 });
+    tone(st(1400, step * 3), 0.05, { type: 'triangle', vol: 0.06 });
   },
   /** 등급 상승 (level 1~4) */
   rise(level: number) {

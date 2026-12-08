@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { act, exportSave, resetGame } from '../engine/store';
 import { boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, openBox } from '../engine/game';
-import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, DAILY_REWARD } from '../engine/config';
+import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, MONEY_BOX_GOAL, DAILY_REWARD } from '../engine/config';
 import type { LedgerKind, TradeRecord } from '../engine/types';
 import { fmtDuration, nextDayStart } from '../lib/time';
 import { fmtDateTime, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
@@ -16,6 +16,7 @@ import { hold } from '../casino/reveal';
 const LEDGER_LABEL: Record<LedgerKind, string> = {
   attendance: '출석 보상',
   box: '랜덤박스',
+  moneybox: '머니박스',
   migration: '개편 정산',
   farm: '농장',
 };
@@ -134,6 +135,24 @@ export function WalletPage() {
           <button className="btn-accent" disabled={!bankrupt || s.boxes <= 0 || dayDone} onClick={doOpenBox}>
             {!bankrupt ? '파산 시' : dayDone ? fmtDuration(nextDayStart(now) - now) : s.boxes > 0 ? '열기' : '없음'}
           </button>
+        </section>
+        <section className="card reward-card money-box">
+          <div className="rc-icon">
+            <I.Coin size={22} />
+          </div>
+          <div className="rc-body">
+            <b>머니박스</b>
+            <span className="muted">
+              0.01 USDT 아래 끝전이 모여요 · {MONEY_BOX_GOAL} USDT가 차면 보너스로 지급
+            </span>
+            <div className="mb-bar">
+              <i style={{ width: `${Math.min(100, ((s.moneyBox ?? 0) / MONEY_BOX_GOAL) * 100)}%` }} />
+            </div>
+          </div>
+          <div className="mb-val">
+            <b>{(s.moneyBox ?? 0).toFixed(6)}</b>
+            <span className="muted">/ {MONEY_BOX_GOAL}</span>
+          </div>
         </section>
       </div>
 

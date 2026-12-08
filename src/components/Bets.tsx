@@ -5,6 +5,7 @@ import { fmtTime, fmtDateTime, fmtUsd } from '../lib/format';
 import { GAME_META } from '../casino/meta';
 import { I } from './Icons';
 import { Empty, Modal } from './Common';
+import { recentlyPressedBet } from '../casino/ui/BetPanel';
 
 export const GAME_NAME: Record<GameId, string> = {
   dice: 'Dice',
@@ -46,7 +47,7 @@ export function BetTable({ bets, showGame = true }: { bets: BetRecord[]; showGam
             {bets.map((b) => {
               const profit = b.payout - b.amount;
               return (
-                <tr key={b.id} onClick={() => setOpen(b)} className="clickable">
+                <tr key={b.id} onClick={() => !recentlyPressedBet() && setOpen(b)} className="clickable">
                   {showGame && (
                     <td className="nowrap">
                       <span className="game-cell">

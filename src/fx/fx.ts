@@ -190,7 +190,10 @@ export function goldRain(ms = 2200) {
 /** 화면 흔들림 (1 약 ~ 3 강) */
 export function shake(level = 1) {
   if (lite()) return;
-  const root = document.getElementById('root');
+  // 페이지 전체(#root)를 흔들면 그 안의 position:fixed 요소(모바일 하단 베팅 바 등)가
+  // 흔들리는 동안 제자리를 잃고, 연타하던 손가락 아래에 다른 것(내 베팅 목록)이 와서 눌린다.
+  // → 게임 화면(스테이지)만 흔든다.
+  const root = document.querySelector('.game-stage, .bin-stage, .chart-wrap');
   if (!root) return;
   const m = level * 3;
   root.animate(

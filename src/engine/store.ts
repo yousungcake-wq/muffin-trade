@@ -1,5 +1,5 @@
 import { createStore } from '../lib/store';
-import { GameError, newGame, processPrices, processSymbol, processTime } from './game';
+import { GameError, newGame, processPrices, processSymbol, processTime, settleCents } from './game';
 import type { FairState, GameEvent, GameState } from './types';
 import { migrate } from './migrate';
 import { getPrices, market, onPrices, priceAtFromTicks } from '../market/feed';
@@ -80,9 +80,11 @@ export function act<R>(fn: (draft: GameState, now: number) => R, quiet = false):
   const draft = structuredClone(game.get());
   try {
     const r = fn(draft, Date.now());
+    const mb = settleCents(draft, Date.now());
     game.set(draft);
     save();
     if (r && typeof r === 'object' && 'kind' in (r as object) && 'text' in (r as object)) toast(r as unknown as GameEvent);
+    if (mb) toast(mb);
     return r;
   } catch (e) {
     if (quiet) return undefined;
@@ -152,6 +154,8 @@ function tick() {
     processTime(draft, now);
   }
   if (hasCasino) tickCasino(draft, now, events);
+  const mb = settleCents(draft, now);
+  if (mb) events.push(mb);
   if (JSON.stringify(draft) !== JSON.stringify(s)) {
     game.set(draft);
     save();
@@ -186,6 +190,8 @@ async function catchUp() {
     }
   }
   if (events.length) {
+    const mb = settleCents(draft, Date.now());
+    if (mb) events.push(mb);
     game.set(draft);
     save();
     toast({ kind: 'info', text: `자리를 비운 동안 ${events.length}건의 체결/청산이 처리됐어요.` });

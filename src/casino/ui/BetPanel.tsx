@@ -16,11 +16,22 @@ const amtKey = (g: string) => 'muffin-trade:bet:' + g;
 export function useBetAmount(game: string) {
   const [v, setV] = useState(() => localStorage.getItem(amtKey(game)) ?? '10');
   useEffect(() => localStorage.setItem(amtKey(game), v), [game, v]);
-  const n = Number(v);
+  // 베팅은 0.01 USDT 단위까지
+  const n = Math.floor(Number(v) * 100 + 1e-6) / 100;
   return [isFinite(n) && n >= 0 ? n : 0, v, setV] as const;
 }
 
-const trim = (n: number) => String(Math.floor(n * 1e8) / 1e8);
+/** 마지막으로 베팅 버튼을 누른 시각 — 연타 중 손가락이 다른 곳(내 베팅 목록 등)을 잘못 누르는 것을 걸러내는 데 씀 */
+export const betPress = { at: 0 };
+export const recentlyPressedBet = (ms = 900) => performance.now() - betPress.at < ms;
+
+const trim = (n: number) => String(Math.floor(n * 100 + 1e-6) / 100);
+/** 입력: 숫자와 점 하나, 소수점 둘째 자리까지 */
+export const centsInput = (raw: string) => {
+  const s = raw.replace(/[^\d.]/g, '');
+  const i = s.indexOf('.');
+  return i < 0 ? s : s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '').slice(0, 2);
+};
 
 export function AmountField({ value, onChange, disabled, label = '베팅 금액' }: { value: string; onChange: (v: string) => void; disabled?: boolean; label?: string }) {
   const bal = useGame((g) => g.balance);
@@ -33,7 +44,7 @@ export function AmountField({ value, onChange, disabled, label = '베팅 금액'
       </span>
       <div className="field-row">
         <div className="input-wrap">
-          <input inputMode="decimal" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))} />
+          <input inputMode="decimal" value={value} disabled={disabled} onChange={(e) => onChange(centsInput(e.target.value))} />
           <span className="unit">USDT</span>
         </div>
         <button type="button" className="field-btn" disabled={disabled} onClick={() => onChange(trim(n / 2))}>
@@ -294,6 +305,7 @@ export function BetPanel({
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const manualBet = async () => {
+    betPress.at = performance.now();
     if (!onBet) return;
     // 플링코처럼 공이 동시에 여러 개 떨어지는 게임은 잠그지 않는다 (베팅은 play.ts 큐에서 순서대로 처리)
     if (concurrent) {
@@ -314,7 +326,7 @@ export function BetPanel({
   };
 
   const betBtn = (
-    <button className="btn-bet" disabled={busy || pending || !!disabledReason} onClick={manualBet} onPointerDown={onPress}>
+    <button className="btn-bet" disabled={busy || pending || !!disabledReason} onClick={manualBet} onPointerDown={() => ((betPress.at = performance.now()), onPress?.())}>
       {disabledReason ?? betLabel}
     </button>
   );
@@ -414,7 +426,7 @@ export function MiniAmount({ value, onChange }: { value: string; onChange: (v: s
       <button type="button" onClick={() => onChange(trim(n / 2))} aria-label="절반">
         ½
       </button>
-      <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))} aria-label="베팅 금액" />
+      <input inputMode="decimal" value={value} onChange={(e) => onChange(centsInput(e.target.value))} aria-label="베팅 금액" />
       <button type="button" onClick={() => onChange(trim(Math.min(bal, MAX_BET, Math.max(n * 2, 0.01))))} aria-label="두 배">
         2×
       </button>

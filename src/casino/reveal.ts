@@ -14,6 +14,8 @@ let seq = 0;
  */
 export function hold(amount: number, maxMs = 6000, rec?: Pick<BetRecord, 'id' | 'amount' | 'payout' | 'multiplier' | 'game'> | null): () => void {
   if (rec) claim(rec.id);
+  // 잔고에는 0.01 단위까지만 들어가므로(끝전은 머니박스) 숨길 금액도 같은 단위로
+  amount = Math.floor(amount * 100 + 1e-6) / 100;
   const reveal = () => rec && betFx(rec);
   if (!(amount > 0)) {
     let fired = false;

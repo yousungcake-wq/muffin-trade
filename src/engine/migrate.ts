@@ -11,7 +11,7 @@ import { uid } from '../lib/rng';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 
-const LEDGER_KINDS = new Set(['attendance', 'box', 'migration', 'farm']);
+const LEDGER_KINDS = new Set(['attendance', 'box', 'migration', 'farm', 'moneybox']);
 
 export function migrate(raw: Any, now: number, fair: FairState): GameState {
   if (raw && raw.version === 2) {

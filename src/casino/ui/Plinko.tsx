@@ -12,6 +12,7 @@ interface Ball {
   bucket: number;
   done: () => void;
   landed?: boolean;
+  seg?: number;
 }
 
 const ROW_MS = 115;
@@ -102,6 +103,11 @@ export function PlinkoGame() {
             b.done();
           }
         } else {
+          // 핀에 닿을 때마다 가볍게 '톡'
+          if (seg > 0 && b.seg !== seg) {
+            b.seg = seg;
+            sfx.bounce(seg / R);
+          }
           const x0 = xAt(seg);
           const x1 = xAt(seg + 1);
           const y0 = top + (seg - 1) * dy;

@@ -9,6 +9,7 @@ import {
   BOX_SLOTS,
   BOX_START,
   BOX_DAILY,
+  MONEY_BOX_GOAL,
   BOX_TABLE,
   DAILY_REWARD,
   LEVERAGE_BRACKETS,
@@ -505,8 +506,34 @@ export function openBox(s: GameState, now: number, r: number): { amount: number;
 
 const MAX_BETS = 500;
 
+/** 0.01 단위로 내림 (부동소수 오차 보정) */
+export function toCents(v: number) {
+  return Math.floor(v * 100 + 1e-6) / 100;
+}
+
+/**
+ * 잔고는 항상 0.01 USDT 단위. 그 아래 끝전은 버리지 않고 머니박스에 모으고,
+ * MONEY_BOX_GOAL 만큼 차면 그만큼 보너스로 잔고에 넣는다. (잔고 + 머니박스 합은 그대로)
+ */
+export function settleCents(s: GameState, now: number): GameEvent | null {
+  const cents = toCents(s.balance);
+  const frac = s.balance - cents;
+  if (frac > 0) s.moneyBox = (s.moneyBox ?? 0) + frac;
+  s.balance = cents;
+  let paid = 0;
+  while ((s.moneyBox ?? 0) >= MONEY_BOX_GOAL - 1e-9) {
+    s.moneyBox = Math.max(0, (s.moneyBox ?? 0) - MONEY_BOX_GOAL);
+    s.balance += MONEY_BOX_GOAL;
+    paid += MONEY_BOX_GOAL;
+  }
+  if (!paid) return null;
+  ledger(s, now, 'moneybox', paid, '머니박스 보너스');
+  return { kind: 'success', text: `머니박스가 가득 찼어요! 보너스 +${paid.toLocaleString()} USDT` };
+}
+
 export function debit(s: GameState, amount: number) {
   if (!(amount >= 0) || !isFinite(amount)) throw new GameError('베팅 금액을 확인해 주세요.');
+  if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) throw new GameError('베팅은 소수점 둘째 자리(0.01 USDT)까지만 할 수 있어요.');
   if (amount > s.balance + EPS) throw new GameError('잔고가 부족해요.');
   s.balance -= amount;
   if (s.balance < 0) s.balance = 0;

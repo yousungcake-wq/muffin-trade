@@ -1945,3 +1945,49 @@ select {
   transform: translateX(-50%);
   padding: 12px 22px;
 }
+
+/* 머니박스: 지갑 상단 아래 한 줄 전체 */
+.reward-card.money-box {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+.money-box .rc-icon {
+  color: var(--gold);
+}
+.money-box .rc-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mb-bar {
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 99px;
+  background: var(--field);
+  overflow: hidden;
+}
+.mb-bar i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold), #ffe27a);
+  box-shadow: 0 0 8px rgba(242, 193, 78, 0.6);
+}
+.mb-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mb-val b {
+  display: block;
+  font-size: 18px;
+  color: var(--gold);
+}
+.mb-val span {
+  font-size: 12px;
+}

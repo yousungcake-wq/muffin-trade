@@ -43,7 +43,7 @@ export interface TradeRecord {
   leverage: number;
 }
 
-export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm';
+export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox';
 
 export interface LedgerEntry {
   id: string;
@@ -182,6 +182,8 @@ export interface GameState {
   /** 다음 상자 충전 시각. 슬롯이 가득 차면 null */
   nextBoxAt: number | null;
   /** 오늘(KST) 연 랜덤박스 수 — boxDay 가 오늘이 아니면 0 */
+  /** 머니박스에 모인 끝전 (0.01 USDT 미만 조각들) */
+  moneyBox?: number;
   boxDay?: string;
   boxDayCount?: number;
   trades: TradeRecord[];
