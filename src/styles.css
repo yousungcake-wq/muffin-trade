@@ -30,6 +30,9 @@
   --gap: 4px;
   --sb: 240px;
   --hd: 60px;
+  /* 상단 상태표시줄 높이 (안드로이드 앱은 Capacitor 가 --safe-area-inset-top 을 넣어 준다) */
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --font: 'Outfit Variable', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
     sans-serif;
   color-scheme: dark;
@@ -1940,7 +1943,7 @@ button.chip-btn:hover {
   .float-toggle {
     position: fixed;
     left: 50%;
-    bottom: calc(16px + env(safe-area-inset-bottom));
+    bottom: calc(16px + var(--sab));
     transform: translateX(-50%);
     z-index: 40;
     display: flex;

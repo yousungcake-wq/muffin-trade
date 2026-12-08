@@ -310,13 +310,6 @@ export class UserDO extends DurableObject<Env> {
       const sync = await this.commit(async (d, now, ev) => {
         advanceSync(d, now, ev);
         if (FUTURES_OPS.has(msg.op) && hasFutures(d)) await advanceFutures(d, now, market, ev);
-        if (msg.op === 'reset') {
-          const fresh = newGame(now, await newFair());
-          for (const k of Object.keys(d)) delete (d as unknown as Record<string, unknown>)[k];
-          Object.assign(d, fresh);
-          ev.length = 0;
-          return;
-        }
         const op = OPS[msg.op];
         if (!op) throw new GameError('알 수 없는 요청이에요.');
         result = await op(d, msg.args, { now, mk: market });

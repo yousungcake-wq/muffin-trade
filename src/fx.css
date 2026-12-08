@@ -112,7 +112,8 @@
 .fxb-body {
   position: relative;
   text-align: center;
-  animation: fx-slam 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+  will-change: transform, opacity;
+  animation: fx-slam 0.32s cubic-bezier(0.25, 1.4, 0.5, 1) both;
 }
 .fxb-title {
   font-size: clamp(34px, 9vw, 72px);
@@ -122,7 +123,7 @@
   color: var(--accent);
   -webkit-text-stroke: 2px #13200a;
   text-shadow: 0 5px 0 #13200a, 0 0 30px rgba(166, 228, 60, 0.8);
-  animation: fx-throb 0.6s ease-in-out infinite alternate;
+  animation: fx-throb 0.6s ease-in-out 0.32s infinite alternate;
 }
 .mega .fxb-title {
   font-size: clamp(42px, 12vw, 104px);
@@ -135,12 +136,20 @@
   filter: drop-shadow(0 6px 0 #4a2600) drop-shadow(0 0 28px rgba(255, 190, 40, 0.9));
 }
 .fxb-amt {
+  display: grid;
   margin-top: 6px;
   font-size: clamp(28px, 7vw, 56px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #fff;
   text-shadow: 0 3px 0 rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 255, 255, 0.5);
+}
+.fxb-amt > span {
+  grid-area: 1 / 1;
+}
+/* 최종 금액 자리를 미리 잡아 둔다: 숫자가 올라가며 폭이 바뀌어 글자가 들썩이지 않게 */
+.fxb-amt > .fxb-ghost {
+  visibility: hidden;
 }
 .fxb-sub {
   margin-top: 2px;
@@ -158,16 +167,18 @@
     transform: rotate(360deg);
   }
 }
+/* 처음부터 제자리·제 크기 근처에서 바로 '탁' 튀어나온다 (크게 시작해 줄어들며 맞춰지는 느낌 X) */
 @keyframes fx-slam {
   0% {
-    transform: scale(3);
+    transform: scale(0.82);
     opacity: 0;
   }
-  60% {
+  35% {
     opacity: 1;
   }
   100% {
     transform: scale(1);
+    opacity: 1;
   }
 }
 @keyframes fx-throb {
@@ -180,7 +191,7 @@
 .fx-combo {
   position: fixed;
   right: 18px;
-  top: calc(var(--hd) + 14px);
+  top: calc(var(--hd) + var(--sat) + 14px);
   z-index: 180;
   display: flex;
   align-items: baseline;
@@ -263,7 +274,7 @@
 @media (max-width: 760px) {
   .fx-combo {
     right: 10px;
-    top: calc(var(--hd) + 8px);
+    top: calc(var(--hd) + var(--sat) + 8px);
   }
 }
 
@@ -451,7 +462,7 @@
 .bo-foot {
   position: relative;
   min-height: 110px;
-  padding-bottom: max(28px, env(safe-area-inset-bottom));
+  padding-bottom: max(28px, var(--sab));
   text-align: center;
 }
 .bo-hint {

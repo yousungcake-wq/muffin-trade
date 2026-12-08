@@ -73,4 +73,3 @@ export function startEngine(onReady: () => void) {
   connect();
 }
 
-export const resetGame = () => send('reset');

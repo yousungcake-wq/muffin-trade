@@ -23,7 +23,8 @@ body {
   scrollbar-width: none;
 }
 .sb-head {
-  height: var(--hd);
+  height: calc(var(--hd) + var(--sat));
+  padding-top: var(--sat) !important;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -152,7 +153,8 @@ body {
   position: sticky;
   top: 0;
   z-index: 30;
-  height: var(--hd);
+  height: calc(var(--hd) + var(--sat));
+  padding-top: var(--sat) !important;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -573,8 +575,8 @@ body {
   z-index: 40;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  height: calc(60px + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
+  height: calc(60px + var(--sab));
+  padding-bottom: var(--sab);
   background: var(--panel);
   box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.3);
 }
@@ -612,6 +614,7 @@ body {
   top: 0;
   bottom: 0;
   width: min(300px, 86vw);
+  padding-top: var(--sat);
   background: var(--panel);
   overflow-y: auto;
   animation: drawer-in 0.18s ease;
@@ -632,7 +635,7 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
   .header {
-    height: 56px;
+    height: calc(56px + var(--sat));
     padding: 0 12px;
     gap: 8px;
   }
@@ -645,13 +648,13 @@ body {
     padding: 0 12px;
   }
   .content {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    padding-bottom: calc(80px + var(--sab));
   }
   .toasts {
-    bottom: calc(72px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(72px + var(--sab)) !important;
   }
   .float-toggle {
-    bottom: calc(72px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(72px + var(--sab)) !important;
   }
   .page-wide {
     padding: 12px 12px 24px;
@@ -967,7 +970,7 @@ a.promo:hover .promo-art {
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 24px 16px;
+  padding: calc(24px + var(--sat)) 16px calc(24px + var(--sab));
   background:
     radial-gradient(900px 500px at 50% -10%, var(--accent-glow), transparent 70%),
     var(--bg);
@@ -1086,7 +1089,7 @@ a.promo:hover .promo-art {
 .net-banner {
   position: fixed;
   left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  top: calc(var(--sat) + 8px);
   transform: translateX(-50%);
   z-index: 300;
   background: rgba(23, 36, 48, 0.95);
@@ -1100,7 +1103,7 @@ a.promo:hover .promo-art {
 .update-banner {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  bottom: calc(var(--sab) + 84px);
   transform: translateX(-50%);
   z-index: 310;
   display: flex;

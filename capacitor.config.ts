@@ -12,7 +12,8 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SystemBars: {
-      insetsHandling: 'native',
+      // css: 상태표시줄/내비게이션 바 높이를 --safe-area-inset-* 변수로 넣어 준다
+      insetsHandling: 'css',
       initialViewportFitValueHint: 'cover',
       style: 'DARK',
     },

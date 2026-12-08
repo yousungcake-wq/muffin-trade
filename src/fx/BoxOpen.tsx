@@ -28,7 +28,7 @@ export function BoxOpen({ prize, tier, release, onClose, onNext }: Props) {
   const press = useRef<ReturnType<typeof setTimeout>>();
   const level = phase === 'burst' || phase === 'done' ? tier : Math.min(tier, taps);
   const color = BOX_COLORS[level];
-  const v = useCountUp(phase === 'burst' || phase === 'done' ? prize : 0, 900 + tier * 350, phase === 'burst', (i) => sfx.tick(Math.floor(i / 4)));
+  const v = useCountUp(phase === 'burst' || phase === 'done' ? prize : 0, 900 + tier * 350, prize, (i) => sfx.tick(Math.floor(i / 4)));
 
   useEffect(() => {
     sfx.rise(0);

@@ -3,8 +3,7 @@ import { useStore } from '../lib/store';
 import { net } from '../net/client';
 import { changePassword, deleteAccount, logout } from '../net/auth';
 import { PASSWORD_MIN } from '../net/protocol';
-import { resetGame, toast } from '../engine/store';
-import { go } from '../ui';
+import { toast } from '../engine/store';
 
 function Field({ label, value, onChange, type = 'password', auto }: { label: string; value: string; onChange: (v: string) => void; type?: string; auto?: string }) {
   return (
@@ -76,12 +75,6 @@ export function AccountPanel() {
       <div className="row-gap">
         <button className={'btn-ghost sm' + (mode === 'pw' ? ' on' : '')} onClick={() => open('pw')}>
           비밀번호 변경
-        </button>
-        <button
-          className="btn-ghost sm"
-          onClick={() => confirm('잔고·기록·농장 등 모든 진행 상황을 처음으로 되돌립니다. 되돌릴 수 없어요.') && resetGame().then((r) => r !== undefined && go('lobby'))}
-        >
-          진행 상황 초기화
         </button>
         <button className={'btn-ghost sm danger' + (mode === 'delete' ? ' on' : '')} onClick={() => open('delete')}>
           계정 삭제

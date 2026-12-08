@@ -22,6 +22,12 @@ export function useCountUp(to: number, ms: number, key: unknown, onTick?: (i: nu
       cur.current = 0;
     }
     const from = cur.current;
+    // 바뀐 게 없으면(배너가 없을 때 등) 애니메이션도 소리도 없음. 줄어들 때는 바로 반영
+    if (to === from || to < from) {
+      cur.current = to;
+      setV(to);
+      return;
+    }
     let raf = 0;
     const t0 = performance.now();
     let n = 0;
@@ -40,7 +46,8 @@ export function useCountUp(to: number, ms: number, key: unknown, onTick?: (i: nu
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [to, ms, key]);
-  return v;
+  // 새 key 의 첫 화면에서 이전 값(직전 배너 금액 등)이 한 프레임 비치지 않게
+  return lastKey.current !== key ? 0 : v;
 }
 
 function WinBanner() {
@@ -65,7 +72,10 @@ function WinBanner() {
             ×{b.stack}
           </div>
         )}
-        <div className="fxb-amt">+{fmt(v)}</div>
+        <div className="fxb-amt">
+          <span className="fxb-ghost">+{fmt(b.amount)}</span>
+          <span>+{fmt(v)}</span>
+        </div>
         <div className="fxb-sub">
           USDT{b.mult && b.mult > 1 ? ` · ×${b.mult >= 100 ? Math.round(b.mult).toLocaleString() : b.mult.toFixed(2)}` : ''}
         </div>

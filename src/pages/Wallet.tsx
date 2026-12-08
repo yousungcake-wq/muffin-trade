@@ -11,7 +11,7 @@ import { Empty, Tabs } from '../components/Common';
 import { BetTable } from '../components/Bets';
 import { I } from '../components/Icons';
 import { BoxOpen } from '../fx/BoxOpen';
-import { hold } from '../casino/reveal';
+import { hold, useHeld } from '../casino/reveal';
 
 const LEDGER_LABEL: Record<LedgerKind, string> = {
   attendance: '출석 보상',
@@ -68,6 +68,8 @@ function TradeTable({ trades }: { trades: TradeRecord[] }) {
 export function WalletPage() {
   const now = useNow(1000);
   const acc = useAccount();
+  // 상자 연출 중인 상금은 열리기 전까지 숨긴다
+  const held = useHeld();
   const s = useGame((g) => g);
   const attend = canAttend(s, now);
   const bankrupt = isBankrupt(s);
@@ -96,10 +98,10 @@ export function WalletPage() {
         <section className="card wallet-balance">
           <span className="muted">총 자산가치</span>
           <div className="wb-total">
-            {fmtUsd(acc.equity)} <span className="muted">USDT</span>
+            {fmtUsd(Math.max(0, acc.equity - held))} <span className="muted">USDT</span>
           </div>
           <div className="wb-split">
-            <Stat label="사용 가능" value={fmtUsd(acc.available)} />
+            <Stat label="사용 가능" value={fmtUsd(Math.max(0, acc.available - held))} />
             <Stat label="선물 증거금" value={fmtUsd(acc.posMargin + acc.orderMargin)} />
             <Stat label="미실현 PnL" value={fmtSigned(acc.upnl)} cls={pnlClass(acc.upnl)} />
             <Stat label="게임 진행 중" value={fmtUsd(acc.inPlay)} />
