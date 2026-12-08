@@ -118,13 +118,20 @@
     var r = el.getBoundingClientRect();
     return r.width * r.height;
   }
+  /** 화면 안에 보이는 넓이 (쇼츠처럼 영상이 세로로 여러 개 쌓인 페이지에서 지금 보이는 것을 고르기 위해) */
+  function vis(el) {
+    var r = el.getBoundingClientRect();
+    var w = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0));
+    var h = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+    return w * h;
+  }
   function pick() {
     var vs = document.querySelectorAll('video');
     var best = null;
     var bs = -1;
     for (var i = 0; i < vs.length; i++) {
       var v = vs[i];
-      var s = area(v) + (!v.paused && !v.ended ? 1e8 : 0) + (v.readyState > 0 ? 1e7 : 0);
+      var s = (v === marked ? area(v) : vis(v)) + area(v) / 1e4 + (!v.paused && !v.ended ? 1e8 : 0) + (v.readyState > 0 ? 1e7 : 0);
       if (s > bs) {
         bs = s;
         best = v;
@@ -178,6 +185,16 @@
     true
   );
 
+  var lastPlayEv = 0;
+  ['play', 'playing', 'waiting', 'seeking'].forEach(function (n) {
+    document.addEventListener(
+      n,
+      function (e) {
+        if (e.target instanceof HTMLVideoElement) lastPlayEv = Date.now();
+      },
+      true
+    );
+  });
   ['play', 'playing', 'pause', 'ended', 'loadedmetadata', 'resize'].forEach(function (n) {
     document.addEventListener(
       n,
@@ -263,7 +280,86 @@
     '.ytp-large-play-button,.vjs-big-play-button,.jw-display-icon-display,.plyr__control--overlaid,.mejs__overlay-button,' +
     '.fp-play,.dplayer-mobile-play,.art-control-play,[aria-label="Play"],[aria-label="재생"],[aria-label*="play" i][role="button"],button[class*="play" i]';
   var autoTimer = 0;
+
+  /* ---------- 유튜브 전용 ----------
+   * 유튜브는 자체 플레이어가 재생을 관리한다. 바깥에서 재생 버튼을 누르거나 play()·음소거를 건드리면
+   * 시작하자마자 멈추는 일이 생겨서, 유튜브 플레이어 API(playVideo·nextVideo)만 쓴다.
+   * 쇼츠는 링크가 아니라 아래로 넘기는 방식이라 '다음'은 다음 쇼츠로 스크롤한다. */
+  var YT = /(^|\.)youtube\.com$/.test(location.hostname) || /(^|\.)youtube-nocookie\.com$/.test(location.hostname);
+  function ytShorts() {
+    return YT && /^\/shorts\//.test(location.pathname);
+  }
+  function ytPlayerOf(v) {
+    for (var p = v && v.parentElement; p; p = p.parentElement) if (typeof p.playVideo === 'function') return p;
+    var mp = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
+    return mp && typeof mp.playVideo === 'function' ? mp : null;
+  }
+  function ytPlay(v) {
+    var mp = ytPlayerOf(v);
+    if (mp) {
+      try {
+        mp.playVideo();
+        return;
+      } catch (e) {}
+    }
+    var p = v.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+  function ytNext() {
+    if (ytShorts()) {
+      // 영상만 띄운 상태(작은 창)면 잠시 풀어야 쇼츠 목록이 제대로 넘어간다. 새 쇼츠가 재생되면 다시 잡힌다
+      var wasPip = opt.pip;
+      if (wasPip) unmark();
+      var b = document.querySelector(
+        '#navigation-button-down button,button[aria-label="다음 동영상"],button[aria-label*="Next video" i],ytm-shorts-player-controls [aria-label*="다음"],[class*="navigation-button-down"] button'
+      );
+      var done = false;
+      if (b && area(b) > 0) {
+        try {
+          b.click();
+          done = true;
+        } catch (e) {}
+      }
+      if (!done) {
+        var v = cur && cur.isConnected ? cur : pick();
+        for (var p = v && v.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+          var oy = getComputedStyle(p).overflowY;
+          if (p.scrollHeight > p.clientHeight + 40 && /(auto|scroll)/.test(oy)) {
+            p.scrollBy({ top: p.clientHeight, behavior: 'smooth' });
+            done = true;
+            break;
+          }
+        }
+      }
+      if (!done) {
+        var se = document.scrollingElement || document.documentElement;
+        if (se.scrollHeight > innerHeight + 40) {
+          window.scrollBy({ top: innerHeight, behavior: 'smooth' });
+          done = true;
+        }
+      }
+      // 데스크톱 쇼츠는 아래 화살표 키로도 넘어간다
+      try {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, which: 40, bubbles: true }));
+      } catch (e) {}
+      if (wasPip)
+        setTimeout(function () {
+          if (opt.pip) focus(true);
+        }, 900);
+      return true;
+    }
+    var mp = ytPlayerOf(cur);
+    if (mp && typeof mp.nextVideo === 'function') {
+      try {
+        mp.nextVideo();
+        return true;
+      } catch (e) {}
+    }
+    return false;
+  }
+
   function play(v) {
+    if (YT) return ytPlay(v);
     var p = v.play();
     if (p && p.catch)
       p.catch(function () {
@@ -284,6 +380,7 @@
   function tryAutoplay() {
     var t0 = Date.now();
     var clicks = 0;
+    var tries = 0;
     clearInterval(autoTimer);
     autoTimer = setInterval(function () {
       var v = pick();
@@ -291,6 +388,16 @@
       if (Date.now() - t0 > 30000) {
         clearInterval(autoTimer);
         if (isTop) send({ t: 'autoplay', ok: false });
+        return;
+      }
+      // 방금 재생·버퍼링 신호가 있었으면 플레이어가 스스로 시작하는 중 — 건드리지 않는다
+      if (Date.now() - lastPlayEv < 2500) return;
+      if (YT) {
+        // 유튜브: 1.8초마다 한 번만 플레이어 API 로 재생 요청 (버튼 클릭 없음)
+        if (v && Date.now() - t0 > 1200 + tries * 1800) {
+          tries++;
+          ytPlay(v);
+        }
         return;
       }
       if (v && area(v) >= 160 * 90) play(v);
@@ -403,6 +510,10 @@
       } else if (m.t === 'media') {
         media(m.c);
       } else if (m.t === 'next') {
+        if (YT && ytNext()) {
+          send({ t: 'next', url: '', clicked: true });
+          return;
+        }
         var u = findNext(m.visited);
         if (!u) {
           // 링크가 없으면 사이트의 '다음' 버튼을 눌러 본다
