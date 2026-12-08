@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BetPanel, ProfitField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
 import { cashoutHilo, guessHilo, startHilo } from '../play';
-import { RANK_LABEL, hiloOptions, hiloStepMultiplier } from '../games';
+import { RANK_LABEL, hiloFair, hiloMultiplier, hiloOptions } from '../games';
 import { game } from '../../engine/store';
 import { useGame } from '../../ui';
 import type { HiloCard, HiloGuess } from '../../engine/types';
@@ -61,6 +61,7 @@ export function HiloGame() {
   const guesses = active?.guesses ?? ended?.guesses ?? [];
   const cur = active ? active.cards[active.cards.length - 1] : (ended?.cards[ended.cards.length - 1] ?? null);
   const opts = active ? hiloOptions(cur!.rank) : [];
+  const fair = active ? hiloFair(active.cards, active.guesses) : 1;
 
   const optsNode = active ? (
     <div className="hilo-opts">
@@ -70,7 +71,7 @@ export function HiloGame() {
             {GUESS_ICON[o.guess]} {o.label}
           </span>
           <span className="ho-meta">
-            {hiloStepMultiplier(o.p).toFixed(2)}× · {(o.p * 100).toFixed(2)}%
+            {hiloMultiplier(fair / o.p).toFixed(2)}× · {(o.p * 100).toFixed(2)}%
           </span>
         </button>
       ))}

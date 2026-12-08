@@ -162,7 +162,7 @@ export function guessHilo(s: GameState, guess: HiloGuess, next: HiloCard, now: n
   const opt = R.hiloOptions(cur.rank).find((o) => o.guess === guess);
   if (!opt) throw new GameError('고를 수 없는 선택지예요.');
   if (!R.hiloCorrect(guess, cur.rank, next.rank)) return { correct: false, rec: finishHilo(s, 0, now) };
-  g.multiplier = Math.floor(g.multiplier * R.hiloStepMultiplier(opt.p) * 1e6) / 1e6;
+  g.multiplier = R.hiloMultiplier(R.hiloFair(g.cards, g.guesses));
   return { correct: true };
 }
 

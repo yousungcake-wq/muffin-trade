@@ -145,10 +145,10 @@ describe('casino state', () => {
     const b = E.openBinary(s, { symbol: 'BTCUSDT', direction: 'down', amount: 100, durationMs: 60_000 }, 100, T0);
     const c = E.openBinary(s, { symbol: 'BTCUSDT', direction: 'down', amount: 100, durationMs: 60_000 }, 100, T0);
     expect(s.balance).toBe(700);
-    expect(E.settleBinary(s, a.id, 101, T0).payout).toBe(195);
+    expect(E.settleBinary(s, a.id, 101, T0).payout).toBe(197);
     expect(E.settleBinary(s, b.id, 101, T0).payout).toBe(0);
     expect(E.settleBinary(s, c.id, 100, T0).payout).toBe(100);
-    expect(s.balance).toBe(995);
+    expect(s.balance).toBe(997);
   });
 });
 

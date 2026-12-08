@@ -99,6 +99,22 @@ export function hiloStepMultiplier(p: number): number {
   return RTP / p;
 }
 
+/** 공정 배율(엣지 적용 전) 누적: 맞힌 선택지마다 1/p. 건너뛰기는 1 */
+export function hiloFair(cards: HiloCard[], guesses: HiloGuess[]): number {
+  let prod = 1;
+  guesses.forEach((g, i) => {
+    if (g === 'skip') return;
+    const o = hiloOptions(cards[i].rank).find((x) => x.guess === g);
+    if (o) prod /= o.p;
+  });
+  return prod;
+}
+
+/** 실제 배율: 엣지 1% 는 연속 전체에 한 번만 적용 */
+export function hiloMultiplier(fair: number): number {
+  return fair <= 1 ? 1 : Math.floor(RTP * fair * 1e6) / 1e6;
+}
+
 export function hiloCorrect(guess: HiloGuess, cur: number, next: number): boolean {
   switch (guess) {
     case 'higher':
@@ -124,6 +140,9 @@ function choose(n: number, k: number): number {
   for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
   return r;
 }
+
+/** 배당표 게임(플링코·케노)의 목표 RTP. 반올림 뒤에도 98–99% 안에 들도록 가운데로 */
+const TABLE_RTP = 0.987;
 
 function niceRound(v: number): number {
   if (v >= 100) return Math.round(v);
@@ -160,16 +179,17 @@ export function plinkoTable(rows: number, risk: PlinkoRisk): number[] {
   const E = edge8 * (edge16 / edge8) ** ((rows - 8) / 8);
   const P = plinkoProbs(rows);
   const half = rows / 2;
-  const make = (q: number) => P.map((_, k) => c + (E - c) * (Math.abs(k - half) / half) ** q);
+  const make = (q: number) => P.map((_, k) => niceRound(c + (E - c) * (Math.abs(k - half) / half) ** q));
   const rtp = (t: number[]) => t.reduce((s, m, k) => s + m * P[k], 0);
+  // 반올림한 표 기준으로 TABLE_RTP 에 맞춘다 (98–99% 범위 안)
   let lo = 0.05;
   let hi = 30;
   for (let i = 0; i < 80; i++) {
     const mid = (lo + hi) / 2;
-    if (rtp(make(mid)) > RTP) lo = mid;
+    if (rtp(make(mid)) > TABLE_RTP) lo = mid;
     else hi = mid;
   }
-  const table = make((lo + hi) / 2).map(niceRound);
+  const table = make(rtp(make(lo)) <= RTP ? lo : hi);
   plinkoCache.set(key, table);
   return table;
 }
@@ -214,10 +234,16 @@ export function kenoTable(picks: number, risk: KenoRisk): number[] {
   const { minFrac, growth } = KENO_SHAPE[risk];
   const hmin = Math.max(1, Math.ceil(picks * minFrac));
   const P = kenoProbs(picks);
-  let denom = 0;
-  for (let h = hmin; h <= picks; h++) denom += P[h] * growth ** (h - hmin);
-  const A = RTP / denom;
-  const table = P.map((_, h) => (h < hmin ? 0 : niceRound(Math.min(1_000_000, A * growth ** (h - hmin)))));
+  const make = (A: number) => P.map((_, h) => (h < hmin ? 0 : niceRound(Math.min(1_000_000, A * growth ** (h - hmin)))));
+  const rtp = (t: number[]) => t.reduce((s, m, h) => s + m * P[h], 0);
+  let lo = 0;
+  let hi = 1e7;
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (rtp(make(mid)) > TABLE_RTP) hi = mid;
+    else lo = mid;
+  }
+  const table = make(lo);
   kenoCache.set(key, table);
   return table;
 }

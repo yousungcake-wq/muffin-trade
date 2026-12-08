@@ -54,7 +54,7 @@ export const MAX_BET = 1_000_000;
 /** 모든 카지노 게임 · 바이너리 최소 베팅 */
 export const MIN_BET = 0.5;
 
-export const BINARY_PAYOUT = 1.95;
+export const BINARY_PAYOUT = 1.97;
 export const BINARY_MIN = 0.5;
 export const BINARY_DURATIONS: { key: string; label: string; ms: number }[] = [
   { key: '1m', label: '1분', ms: 60_000 },
