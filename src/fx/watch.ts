@@ -18,7 +18,8 @@ export function betFx(rec: Pick<BetRecord, 'id' | 'amount' | 'payout' | 'multipl
   if (rec.payout > rec.amount + 1e-9) {
     celebrate({ amount: rec.payout - rec.amount, mult: rec.multiplier || rec.payout / rec.amount });
   } else if (rec.payout < rec.amount - 1e-9) {
-    lost({ heavy: rec.game === 'mines' || rec.game === 'chicken' || rec.game === 'crash' });
+    // 림보(버튼의 '퉁' 하나)와 플링코(바닥 소리)는 패배음을 따로 내지 않는다
+    lost({ heavy: rec.game === 'mines' || rec.game === 'chicken' || rec.game === 'crash', silent: rec.game === 'limbo' || rec.game === 'plinko' });
   }
 }
 

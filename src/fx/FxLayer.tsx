@@ -6,19 +6,30 @@ import { sfx } from './sound';
 
 const fmt = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** 0 → to 까지 ms 동안 올라가는 숫자 (끝에서 느려짐) */
+/**
+ * 지금 값 → to 까지 ms 동안 올라가는 숫자 (끝에서 느려짐).
+ * key 가 바뀌면 0부터, to 만 바뀌면 지금 보이는 값에서 이어서 오른다.
+ */
 export function useCountUp(to: number, ms: number, key: unknown, onTick?: (i: number) => void) {
   const [v, setV] = useState(0);
+  const cur = useRef(0);
+  const lastKey = useRef(key);
   const tickRef = useRef(onTick);
   tickRef.current = onTick;
   useEffect(() => {
+    if (lastKey.current !== key) {
+      lastKey.current = key;
+      cur.current = 0;
+    }
+    const from = cur.current;
     let raf = 0;
     const t0 = performance.now();
     let n = 0;
     const step = () => {
       const k = Math.min(1, (performance.now() - t0) / ms);
       const e = 1 - Math.pow(1 - k, 3);
-      setV(to * e);
+      cur.current = from + (to - from) * e;
+      setV(cur.current);
       const i = Math.floor(k * 18);
       if (i > n) {
         n = i;
@@ -36,7 +47,8 @@ function WinBanner() {
   const b = useStore(fxState, (s) => s.banner);
   const mega = b?.tier === 4;
   const ms = mega ? 2600 : 1500;
-  const v = useCountUp(b?.amount ?? 0, ms, b?.id, (i) => sfx.tick(Math.floor(i / 3)));
+  const v = useCountUp(b?.amount ?? 0, b?.stack ? 700 : ms, b?.id, (i) => sfx.tick(Math.floor(i / 3)));
+  // 클릭을 막지 않는다(뒤의 베팅 버튼으로 그대로 전달). 금액이 쌓이면 표시 시간이 늘어난다.
   useEffect(() => {
     if (!b) return;
     const t = setTimeout(closeBanner, ms + (mega ? 2200 : 1400));
@@ -44,10 +56,15 @@ function WinBanner() {
   }, [b, ms, mega]);
   if (!b) return null;
   return (
-    <div className={'fx-banner' + (mega ? ' mega' : '')} onPointerDown={closeBanner} key={b.id}>
+    <div className={'fx-banner' + (mega ? ' mega' : '')} key={b.id}>
       <div className="fxb-rays" />
       <div className="fxb-body">
         <div className="fxb-title">{b.label ?? (mega ? 'MEGA WIN' : 'BIG WIN')}</div>
+        {b.stack && b.stack > 1 && (
+          <div className="fxb-stack" key={b.stack}>
+            ×{b.stack}
+          </div>
+        )}
         <div className="fxb-amt">+{fmt(v)}</div>
         <div className="fxb-sub">
           USDT{b.mult && b.mult > 1 ? ` · ×${b.mult >= 100 ? Math.round(b.mult).toLocaleString() : b.mult.toFixed(2)}` : ''}

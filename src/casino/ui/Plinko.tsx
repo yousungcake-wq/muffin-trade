@@ -12,7 +12,6 @@ interface Ball {
   bucket: number;
   done: () => void;
   landed?: boolean;
-  seg?: number;
 }
 
 const ROW_MS = 115;
@@ -98,15 +97,11 @@ export function PlinkoGame() {
           y = top + (R - 1) * dy + dy * 0.6;
           if (!b.landed) {
             b.landed = true;
+            // 바닥 칸에 '쿵' — 가장자리(높은 배수) 칸일수록 밝게
+            sfx.land(Math.abs(b.bucket - R / 2) / (R / 2));
             b.done();
           }
         } else {
-          // 핀에 닿을 때마다 음 하나: 오른쪽으로 갈수록 높게 → 떨어지는 동안 멜로디
-          if (seg > 0 && b.seg !== seg) {
-            b.seg = seg;
-            const rights = b.path.slice(0, seg).reduce((a, d) => a + d, 0);
-            sfx.ping(rights - Math.floor(seg / 2) + 5, 0.07);
-          }
           const x0 = xAt(seg);
           const x1 = xAt(seg + 1);
           const y0 = top + (seg - 1) * dy;
@@ -128,6 +123,7 @@ export function PlinkoGame() {
     const r = await playPlinko({ amount: amt, rows, risk });
     if (!r) return undefined;
     const release = hold(r.rec.payout, (rows + 4) * ROW_MS + 2000, r.rec);
+    sfx.drop();
     setInFlight((n) => n + 1);
     balls.current.push({
       path: r.path,

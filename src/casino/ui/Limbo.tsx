@@ -24,24 +24,17 @@ export function LimboGame() {
     localStorage.setItem('muffin-trade:limbo:t', targetText);
     const r = await playLimbo({ amount: amt, target });
     if (!r) return undefined;
+    sfx.thud(); // 누르는 순간 '퉁' 하나 (실패하면 이것뿐)
     const release = hold(r.rec.payout, undefined, r.rec);
     const my = ++gen.current;
     cancelAnimationFrame(raf.current);
     setRes(null);
     await new Promise<void>((done) => {
       const t0 = performance.now();
-      let ticks = 0;
       const step = (t: number) => {
         const k = Math.min(1, (t - t0) / ANIM);
         const e = 1 - (1 - k) ** 3;
-        const v = Math.exp(Math.log(r.result) * e);
-        setShown(v);
-        // 배수가 오르는 동안 점점 높아지는 틱
-        const n = Math.floor(Math.log2(v) * 3);
-        if (n > ticks) {
-          ticks = n;
-          sfx.tick(Math.min(24, n));
-        }
+        setShown(Math.exp(Math.log(r.result) * e));
         if (my !== gen.current) return done();
         if (k < 1) raf.current = requestAnimationFrame(step);
         else done();

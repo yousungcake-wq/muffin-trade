@@ -21,6 +21,8 @@ export interface Banner {
   amount: number;
   mult?: number;
   label?: string;
+  /** 쌓인 횟수 */
+  stack?: number;
 }
 
 export const fxState = createStore<{ banner: Banner | null; combo: number; comboAt: number }>({ banner: null, combo: 0, comboAt: 0 });
@@ -150,7 +152,6 @@ export function coinsToBalance(origin: Origin, n = 10) {
     );
     done(c, a);
     a.addEventListener('finish', () => {
-      if (i % 3 === 0) sfx.coin();
       if (target) {
         target.classList.remove('fx-pulse');
         void (target as HTMLElement).offsetWidth;
@@ -263,8 +264,10 @@ export function celebrate(o: WinOpts) {
   const now = performance.now();
   const crowded = now - lastWinFx < 120 && tier <= 2;
   lastWinFx = now;
-  sfx.win(tier, o.noCombo ? 1 : combo);
-  if (crowded) return;
+  if (crowded) return; // 소리·연출이 겹쳐 뭉개지지 않게 묶음
+  // 큰 승리는 팡파르 하나로 바로 (승리음 + 늦은 팡파르가 겹쳐 굼뜨게 들리지 않게)
+  if (tier >= 3) sfx.fanfare(tier === 4);
+  else sfx.win(tier, o.noCombo ? 1 : combo);
   const from = o.from;
   sparks(from, tier * 8, COLORS, 50 + tier * 30);
   coinsToBalance(from, [0, 5, 9, 16, 24][tier]);
@@ -277,9 +280,23 @@ export function celebrate(o: WinOpts) {
     vibrate(tier === 4 ? [60, 50, 60, 50, 200] : [40, 40, 80]);
     shake(tier === 4 ? 3 : 2);
     flash(tier === 4 ? 'rgba(255,200,40,.45)' : 'rgba(166,228,60,.4)');
-    setTimeout(() => sfx.fanfare(tier === 4), 120);
     if (tier === 4) goldRain();
-    if (!o.noBanner) fxState.set((s) => ({ ...s, banner: { id: ++bannerSeq, tier: tier as 3 | 4, amount: o.amount, mult: o.mult, label: o.label } }));
+    if (!o.noBanner)
+      fxState.set((s) => {
+        // 배너가 떠 있는 동안 또 크게 이기면 새로 띄우지 않고 금액을 쌓는다 (연타해도 배너가 다시 튀어오르지 않게)
+        if (s.banner)
+          return {
+            ...s,
+            banner: {
+              ...s.banner,
+              tier: Math.max(s.banner.tier, tier) as 3 | 4,
+              amount: s.banner.amount + o.amount,
+              mult: Math.max(s.banner.mult ?? 0, o.mult),
+              stack: (s.banner.stack ?? 1) + 1,
+            },
+          };
+        return { ...s, banner: { id: ++bannerSeq, tier: tier as 3 | 4, amount: o.amount, mult: o.mult, label: o.label } };
+      });
   }
 }
 

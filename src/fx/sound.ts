@@ -7,18 +7,22 @@ import { fxSettings } from './settings';
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 
+// 지연을 줄이려고: 첫 입력 때 미리 컨텍스트·노이즈 버퍼를 만들고(interactive 지연 모드),
+// 미리보기(lookahead)가 있는 컴프레서는 쓰지 않는다.
 function ac(): AudioContext | null {
   if (!fxSettings.get().sound) return null;
   if (!ctx) {
     const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!C) return null;
-    ctx = new C();
+    ctx = new C({ latencyHint: 'interactive' });
     master = ctx.createGain();
-    master.gain.value = 0.45;
-    const comp = ctx.createDynamicsCompressor();
-    master.connect(comp).connect(ctx.destination);
+    master.gain.value = 0.35;
+    master.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx.state !== 'running') void ctx.resume();
   return ctx;
 }
 
@@ -28,6 +32,7 @@ if (typeof window !== 'undefined') {
     if (fxSettings.get().sound) ac();
   };
   window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+  window.addEventListener('touchend', unlock, { capture: true, passive: true });
   window.addEventListener('keydown', unlock, { capture: true });
 }
 
@@ -61,12 +66,7 @@ function tone(freq: number, dur: number, o: ToneOpts = {}) {
 let noiseBuf: AudioBuffer | null = null;
 function noise(dur: number, o: { vol?: number; delay?: number; freq?: number; q?: number; type?: BiquadFilterType } = {}) {
   const c = ac();
-  if (!c || !master) return;
-  if (!noiseBuf) {
-    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
+  if (!c || !master || !noiseBuf) return;
   const t = c.currentTime + (o.delay ?? 0);
   const src = c.createBufferSource();
   src.buffer = noiseBuf;
@@ -110,9 +110,20 @@ export const sfx = {
     tone(penta(i + 2), 0.14, { type: 'triangle', vol: 0.22 });
     tone(penta(i + 4), 0.12, { type: 'sine', vol: 0.1, delay: 0.04 });
   },
-  coin() {
-    tone(1568, 0.07, { type: 'square', vol: 0.06 });
-    tone(2093, 0.12, { type: 'square', vol: 0.05, delay: 0.05 });
+  /** 퉁 — 묵직한 단타 (림보 버튼) */
+  thud() {
+    tone(150, 0.22, { type: 'sine', vol: 0.45, slide: 60 });
+    noise(0.06, { vol: 0.12, freq: 400, type: 'lowpass' });
+  },
+  /** 무거운 공을 놓는 소리 (플링코 출발) */
+  drop() {
+    tone(320, 0.09, { type: 'sine', vol: 0.18, slide: 180 });
+    noise(0.04, { vol: 0.06, freq: 1200 });
+  },
+  /** 공이 바닥 칸에 떨어지는 소리. hi 가 클수록(높은 배수 칸) 밝게 */
+  land(hi = 0) {
+    tone(110 + hi * 25, 0.18, { type: 'sine', vol: 0.4, slide: 55 });
+    noise(0.08, { vol: 0.14, freq: 500 + hi * 300, type: 'lowpass' });
   },
   /** 승리음. tier 1~4, combo 만큼 음정이 오른다 */
   win(tier: number, combo = 1) {
