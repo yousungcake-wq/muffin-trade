@@ -34,10 +34,13 @@ describe('server ops', () => {
   });
 
   it('끝난 라운드는 배치를 공개한다', async () => {
-    const s = await fresh();
-    await run(s, 'startMines', { amount: 1, mines: 24 });
-    const r = (await run(s, 'revealMine', 0)) as { hit: boolean; layout?: number[] };
-    expect(r.hit).toBe(true);
+    // 24개면 0번 칸이 안전할 확률 1/25 → 지뢰를 밟을 때까지 새 판
+    let r: { hit: boolean; layout?: number[] };
+    do {
+      const s = await fresh();
+      await run(s, 'startMines', { amount: 1, mines: 24 });
+      r = (await run(s, 'revealMine', 0)) as typeof r;
+    } while (!r.hit);
     expect(r.layout).toHaveLength(24);
   });
 
