@@ -40,6 +40,12 @@ const MAX_SESSIONS = 20;
 const MAX_SOCKETS = 6;
 const LOCK_AFTER = 10;
 const LOCK_MS = 10 * 60_000;
+/**
+ * 접속 중일 때 게임 상태는 바로 저장하지 않고 이 간격으로 모아서 쓴다.
+ * (Plinko 연타처럼 요청마다 저장하면 무료 한도인 '하루 10만 행 쓰기'를 금방 쓴다.
+ *  모아 쓰면 계속 연타해도 5초에 몇 행.) 대신 서버가 재시작되면 마지막 몇 초가 사라질 수 있다.
+ */
+const FLUSH_MS = 5000;
 /** 초당 요청 한도 (토큰 버킷) */
 const RATE = 25;
 const BURST = 60;
@@ -58,6 +64,9 @@ export class UserDO extends DurableObject<Env> {
   private lastView: GameState | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private bucket = { tokens: BURST, at: Date.now() };
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 접속 중일 때의 짧은 주기 확인(선물 2초 등)은 알람 대신 메모리 타이머로 (알람 설정도 저장 쓰기라서) */
+  private watchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -108,6 +117,22 @@ export class UserDO extends DurableObject<Env> {
       put('farm', farm ?? null);
     }
     if (Object.keys(out).length) await this.ctx.storage.put(out);
+  }
+
+  /** 게임 상태 저장: 접속 중이면 모아서, 아무도 없으면(알람 등) 바로 */
+  private async persistSoon() {
+    if (this.ctx.getWebSockets().length === 0) return this.flush();
+    if (this.flushTimer) return;
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      this.run(() => this.persist()).catch((e) => console.error('flush failed', e));
+    }, FLUSH_MS);
+  }
+
+  private async flush() {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
+    await this.persist();
   }
 
   private run<T>(fn: () => Promise<T>): Promise<T> {
@@ -223,6 +248,9 @@ export class UserDO extends DurableObject<Env> {
       if (!h) return fail(401, '다시 로그인해 주세요.');
       if (!(await verifyPassword(password, this.auth!.pw))) return fail(403, '비밀번호가 맞지 않아요.');
       this.closeSessions(Object.keys(this.sessions), 'deleted');
+      if (this.flushTimer) clearTimeout(this.flushTimer);
+      if (this.watchTimer) clearTimeout(this.watchTimer);
+      this.flushTimer = this.watchTimer = null;
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
       this.auth = null;
@@ -286,6 +314,12 @@ export class UserDO extends DurableObject<Env> {
     } catch {
       /* 이미 닫힘 */
     }
+    // 화면이 닫히면 모아 둔 것을 바로 저장하고, 접속 없음 기준으로 알람을 다시 잡는다
+    await this.run(async () => {
+      if (!this.state) return;
+      await this.flush();
+      await this.schedule();
+    });
   }
 
   async webSocketError() {
@@ -334,7 +368,7 @@ export class UserDO extends DurableObject<Env> {
     const mb = settleCents(draft, now);
     if (mb) events.push(mb);
     this.state = draft;
-    await this.persist();
+    await this.persistSoon();
     const sync: Sync = {};
     const view = viewState(draft);
     if (!this.lastView) sync.state = view;
@@ -376,26 +410,41 @@ export class UserDO extends DurableObject<Env> {
 
   // ── 알람: 접속하지 않아도 시간 기반 처리 ───────────────────────
   async alarm() {
-    await this.run(async () => {
-      if (!this.state) return;
-      try {
-        await this.commit(async (d, now, ev) => {
-          advanceSync(d, now, ev);
-          await advanceBinary(d, now, market, ev);
-          if (hasFutures(d)) await advanceFutures(d, now, market, ev);
-          else d.lastSeen = now;
-        });
-      } catch (e) {
-        console.error('alarm failed', e);
-      }
-      await this.schedule();
-    });
+    await this.run(() => this.tick());
+  }
+
+  private async tick() {
+    if (!this.state) return;
+    try {
+      await this.commit(async (d, now, ev) => {
+        advanceSync(d, now, ev);
+        await advanceBinary(d, now, market, ev);
+        if (hasFutures(d)) await advanceFutures(d, now, market, ev);
+        else d.lastSeen = now;
+      });
+    } catch (e) {
+      console.error('tick failed', e);
+    }
+    await this.schedule();
   }
 
   private async schedule() {
     if (!this.state) return;
     const now = Date.now();
-    const t = nextWake(this.state, now, this.ctx.getWebSockets().length > 0);
+    const online = this.ctx.getWebSockets().length > 0;
+    // 접속 중: 짧은 주기는 메모리 타이머
+    if (this.watchTimer) clearTimeout(this.watchTimer);
+    this.watchTimer = null;
+    if (online) {
+      const w = nextWake(this.state, now, true);
+      if (w !== null)
+        this.watchTimer = setTimeout(() => {
+          this.watchTimer = null;
+          this.run(() => this.tick()).catch((e) => console.error('watch failed', e));
+        }, w - now);
+    }
+    // 알람은 접속이 끊겨도 처리돼야 하는 것만 (선물은 30초 주기) — 서버가 재시작돼도 이어지게
+    const t = nextWake(this.state, now, false);
     const cur = await this.ctx.storage.getAlarm();
     if (t === null) {
       if (cur !== null) await this.ctx.storage.deleteAlarm();
