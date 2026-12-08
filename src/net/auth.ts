@@ -4,10 +4,14 @@ import { PREF_EXCLUDE, PREF_PREFIX } from './protocol';
 const TOKEN_KEY = 'muffin-trade:token';
 const USER_KEY = 'muffin-trade:user';
 
-/** 배포 시 VITE_API_URL 로 지정. 로컬 개발은 wrangler dev(8787) */
+/** 배포 시 VITE_API_URL(https://… 전체 주소)로 지정. 로컬 개발은 wrangler dev(8787) */
+const envUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/$/, '');
 export const API_URL: string =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
-  (typeof location !== 'undefined' && /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname) ? `http://${location.hostname}:8787` : 'https://muffin-api.workers.dev');
+  typeof location !== 'undefined' && /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname)
+    ? `http://${location.hostname}:8787`
+    : envUrl && /^https?:\/\/.+/.test(envUrl)
+      ? envUrl
+      : 'https://muffin-api.yousungcake.workers.dev';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const getUsername = () => localStorage.getItem(USER_KEY);
