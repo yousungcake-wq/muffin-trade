@@ -39,6 +39,11 @@ export interface BrowserOpts {
   hijack: boolean;
   autoNext: boolean;
 }
+/** 브라우저 소리 (0~100) · 음소거 */
+export interface BrowserSound {
+  vol: number;
+  mute: boolean;
+}
 export interface Link {
   title: string;
   url: string;
@@ -54,7 +59,7 @@ interface WebPanelPlugin {
   setMode(o: { mode: Mode; rect?: Rect }): Promise<void>;
   nav(o: { a: 'back' | 'forward' | 'reload' | 'stop' }): Promise<void>;
   media(o: { c: 'toggle' | 'play' | 'pause' | 'fwd' | 'rew' | 'next' }): Promise<void>;
-  setOptions(o: Partial<BrowserOpts>): Promise<void>;
+  setOptions(o: Partial<BrowserOpts> & { vol?: number; mute?: boolean }): Promise<void>;
   getState(): Promise<PanelState>;
   addListener(ev: string, fn: (d: never) => void): Promise<PluginListenerHandle>;
 }
@@ -108,7 +113,7 @@ export function coverWhile(on: boolean) {
 const OPTS_KEY = 'muffin-trade:browser';
 const RECENT_KEY = 'mx-browser-recent'; // 방문 기록은 서버에 올리지 않는다 (기기에만)
 
-interface Saved extends BrowserOpts {
+interface Saved extends BrowserOpts, BrowserSound {
   bookmarks: Link[];
 }
 function load<T>(k: string, d: T): T {
@@ -119,7 +124,7 @@ function load<T>(k: string, d: T): T {
     return d;
   }
 }
-export const settings = createStore<Saved>({ adblock: true, popups: true, hijack: true, autoNext: true, bookmarks: [], ...load<Partial<Saved>>(OPTS_KEY, {}) });
+export const settings = createStore<Saved>({ adblock: true, popups: true, hijack: true, autoNext: true, vol: 100, mute: false, bookmarks: [], ...load<Partial<Saved>>(OPTS_KEY, {}) });
 settings.subscribe(() => localStorage.setItem(OPTS_KEY, JSON.stringify(settings.get())));
 
 export const recent = createStore<Link[]>(load<Link[]>(RECENT_KEY, []));
@@ -132,6 +137,12 @@ export const blockedCount = createStore(0);
 export function setOption(k: keyof BrowserOpts, v: boolean) {
   settings.set((s) => ({ ...s, [k]: v }));
   WebPanel.setOptions({ [k]: v });
+}
+
+export function setSound(o: Partial<BrowserSound>) {
+  settings.set((s) => ({ ...s, ...o }));
+  const s = settings.get();
+  WebPanel.setOptions({ vol: s.vol / 100, mute: s.mute }).catch(() => {});
 }
 
 export function toggleBookmark(l: Link) {
@@ -212,7 +223,7 @@ const BLOCK_TEXT: Record<Blocked['kind'], string> = {
 export function startBrowser() {
   if (!browserAvailable) return;
   const s = settings.get();
-  WebPanel.setOptions({ adblock: s.adblock, popups: s.popups, hijack: s.hijack, autoNext: s.autoNext }).catch(() => {});
+  WebPanel.setOptions({ adblock: s.adblock, popups: s.popups, hijack: s.hijack, autoNext: s.autoNext, vol: s.vol / 100, mute: s.mute }).catch(() => {});
 
   WebPanel.addListener('state', ((st: PanelState) => {
     const prev = panel.get();

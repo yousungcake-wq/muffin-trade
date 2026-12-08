@@ -19,7 +19,6 @@ import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -33,6 +32,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
@@ -87,7 +87,7 @@ final class WebPanel {
     private WebView web;
     private View shield;
     private FrameLayout controls;
-    private TextView playBtn;
+    private ImageView playBtn;
     private TextView cover;
     private View customView;
     private WebChromeClient.CustomViewCallback customCb;
@@ -106,13 +106,15 @@ final class WebPanel {
 
     // 옵션
     private volatile boolean optAdblock = true;
-    private boolean optPopups = true, optHijack = true, optAutoNext = true;
+    private boolean optPopups = true, optHijack = true, optAutoNext = true, optMute = false;
+    private double optVol = 1.0;
 
     // 프레임
     private final List<JavaScriptReplyProxy> frames = new ArrayList<>();
     private JavaScriptReplyProxy topFrame = null;
     private JavaScriptReplyProxy active = null;
     private boolean autoplayPending = false;
+    private boolean autoplayFailed = false;
 
     // 링크 납치 판별
     private String lastTapHref = "";
@@ -500,14 +502,27 @@ final class WebPanel {
             case "video":
                 onVideo(proxy, m);
                 break;
+            case "autoplay":
+                if (!m.optBoolean("ok")) {
+                    autoplayPending = false;
+                    autoplayFailed = true;
+                    updateCover();
+                    emitState();
+                }
+                break;
             case "next":
                 String next = m.optString("url");
-                if (next.isEmpty()) {
+                if (next.isEmpty() && m.optBoolean("clicked")) {
+                    // 사이트의 다음 버튼을 눌렀음: 같은 페이지 안에서 바뀌므로 자동 재생만 다시 켜 둔다
+                    autoplayPending = true;
+                    broadcast(optMsg());
+                } else if (next.isEmpty()) {
                     JSObject o = new JSObject();
                     o.put("byUser", nextByUser);
                     out.emit("nonext", o);
                 } else {
                     autoplayPending = true;
+                    autoplayFailed = false;
                     web.loadUrl(next);
                 }
                 break;
@@ -527,7 +542,10 @@ final class WebPanel {
         if (proxy != active) return;
         hasVideo = true;
         playing = isPlaying;
-        if (isPlaying) autoplayPending = false;
+        if (isPlaying) {
+            autoplayPending = false;
+            autoplayFailed = false;
+        }
         if (w > 0 && h > 0) {
             float a = Math.max(0.5f, Math.min(2.4f, (float) w / h));
             if (Math.abs(a - aspect) > 0.01f) {
@@ -535,7 +553,8 @@ final class WebPanel {
                 if ("pip".equals(mode)) layout();
             }
         }
-        if ("pip".equals(mode) && isPlaying) post(active, pipMsg(true));
+        // 작은 창에서는 멈춰 있어도 영상만 보이게 (재생 버튼을 누를 수 있도록)
+        if ("pip".equals(mode)) post(active, pipMsg(true));
         if (m.optBoolean("ended") && "ended".equals(ev) && optAutoNext) scheduleNext(false);
         updateCover();
         emitState();
@@ -589,6 +608,8 @@ final class WebPanel {
             o.put("adblock", optAdblock);
             o.put("popups", optPopups);
             o.put("autoplay", autoplayPending);
+            o.put("vol", optVol);
+            o.put("mute", optMute);
             JSONObject m = new JSONObject();
             m.put("t", "opt");
             m.put("o", o);
@@ -632,7 +653,7 @@ final class WebPanel {
             box.setY(y);
         } else if ("pip".equals(mode)) {
             if (pipW <= 0) pipW = Math.min(W * 0.62f, 420 * dp);
-            pipW = Math.max(140 * dp, Math.min(W, pipW));
+            pipW = Math.max(minPipW(), Math.min(W, pipW));
             float h = pipW / aspect;
             if (Float.isNaN(pipX) || Float.isNaN(pipY)) {
                 pipX = W - pipW - 12 * dp;
@@ -660,17 +681,20 @@ final class WebPanel {
         prefs.edit().putFloat("pipX", pipX).putFloat("pipY", pipY).putFloat("pipW", pipW).apply();
     }
 
+    private boolean coverWanted() {
+        return "pip".equals(mode) && !(hasVideo && playing) && (loading || autoplayPending || !hasVideo);
+    }
+
     private void updateCover() {
         if (cover == null) return;
-        boolean show = "pip".equals(mode) && !(hasVideo && playing) && (loading || autoplayPending || !hasVideo);
-        if (show) {
-            cover.setText(autoplayPending || loading ? "영상을 불러오는 중…" : "영상이 없어요\n두 번 탭하면 크게");
+        if (coverWanted()) {
+            cover.setText(autoplayPending || loading ? "영상을 불러오는 중…" : autoplayFailed ? "탭해서 재생" : "영상이 없어요\n두 번 탭하면 크게");
             cover.setVisibility(View.VISIBLE);
         } else if (cover.getVisibility() == View.VISIBLE) {
             // 페이지 쪽 "영상만 보이기" 스타일이 적용될 틈을 준다
             ui.postDelayed(
                 () -> {
-                    if (!("pip".equals(mode) && !(hasVideo && playing) && (loading || autoplayPending))) cover.setVisibility(View.GONE);
+                    if (!coverWanted()) cover.setVisibility(View.GONE);
                 },
                 250
             );
@@ -679,26 +703,24 @@ final class WebPanel {
 
     // ------------------------------------------------------------------ 작은 창 조작
 
+    private float minPipW() {
+        return 120 * dp;
+    }
+
+    /**
+     * 끌기 + 두 손가락 크기 조절. 안드로이드 기본 ScaleGestureDetector 는 두 손가락이 약 27mm 보다 가까우면
+     * 반응하지 않아 작은 창을 더 줄이기 어렵다 → 손가락 사이 거리로 직접 계산.
+     */
     private void setupGestures() {
-        final ScaleGestureDetector scale = new ScaleGestureDetector(
-            act,
-            new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                @Override
-                public boolean onScale(ScaleGestureDetector d) {
-                    float cx = pipX + pipW / 2, cy = pipY + pipW / aspect / 2;
-                    pipW = Math.max(140 * dp, Math.min(root.getWidth(), pipW * d.getScaleFactor()));
-                    pipX = cx - pipW / 2;
-                    pipY = cy - pipW / aspect / 2;
-                    layout();
-                    return true;
-                }
-            }
-        );
         final GestureDetector tap = new GestureDetector(
             act,
             new GestureDetector.SimpleOnGestureListener() {
                 @Override
                 public boolean onSingleTapConfirmed(MotionEvent e) {
+                    if (autoplayFailed && !playing) {
+                        media("play");
+                        return true;
+                    }
                     showControls(controls.getVisibility() != View.VISIBLE);
                     return true;
                 }
@@ -711,21 +733,40 @@ final class WebPanel {
             }
         );
         final float[] last = new float[2];
-        final boolean[] dragging = { false };
+        final float[] pinch = new float[4]; // 시작 거리, 시작 폭, 시작 중심 x, y
+        final boolean[] state = { false, false }; // dragging, pinching
         shield.setOnTouchListener((v, e) -> {
-            scale.onTouchEvent(e);
-            tap.onTouchEvent(e);
+            if (!state[1]) tap.onTouchEvent(e);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     last[0] = e.getRawX();
                     last[1] = e.getRawY();
-                    dragging[0] = false;
+                    state[0] = false;
+                    state[1] = false;
+                    break;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    if (e.getPointerCount() == 2) {
+                        state[1] = true;
+                        pinch[0] = Math.max(1f, span(e));
+                        pinch[1] = pipW;
+                        pinch[2] = pipX + pipW / 2;
+                        pinch[3] = pipY + pipW / aspect / 2;
+                        MotionEvent c = MotionEvent.obtain(e);
+                        c.setAction(MotionEvent.ACTION_CANCEL);
+                        tap.onTouchEvent(c);
+                        c.recycle();
+                    }
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    if (e.getPointerCount() == 1 && !scale.isInProgress()) {
+                    if (state[1] && e.getPointerCount() >= 2) {
+                        pipW = Math.max(minPipW(), Math.min(root.getWidth(), pinch[1] * span(e) / pinch[0]));
+                        pipX = pinch[2] - pipW / 2;
+                        pipY = pinch[3] - pipW / aspect / 2;
+                        layout();
+                    } else if (!state[1] && e.getPointerCount() == 1) {
                         float dx = e.getRawX() - last[0], dy = e.getRawY() - last[1];
-                        if (dragging[0] || Math.hypot(dx, dy) > 6 * dp) {
-                            dragging[0] = true;
+                        if (state[0] || Math.hypot(dx, dy) > 6 * dp) {
+                            state[0] = true;
                             pipX += dx;
                             pipY += dy;
                             last[0] = e.getRawX();
@@ -734,23 +775,12 @@ final class WebPanel {
                             box.setX(pipX);
                             box.setY(pipY);
                         }
-                    } else {
-                        last[0] = e.getRawX();
-                        last[1] = e.getRawY();
                     }
-                    break;
-                case MotionEvent.ACTION_POINTER_UP:
-                    // 손가락 하나를 뗐을 때 남은 손가락 기준으로 다시 잡기 (튀지 않게)
-                    int idx = e.getActionIndex() == 0 ? 1 : 0;
-                    last[0] = e.getX(idx) + box.getX();
-                    last[1] = e.getY(idx) + box.getY();
-                    int[] loc = new int[2];
-                    root.getLocationOnScreen(loc);
-                    last[0] += loc[0];
-                    last[1] += loc[1];
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    state[0] = false;
+                    state[1] = false;
                     savePip();
                     break;
                 default:
@@ -760,72 +790,99 @@ final class WebPanel {
         });
     }
 
+    private static float span(MotionEvent e) {
+        return (float) Math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1));
+    }
+
     private final Runnable hideControls = () -> showControls(false);
 
     private void showControls(boolean on) {
         ui.removeCallbacks(hideControls);
         controls.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) {
-            playBtn.setText(playing ? "❚❚" : "▶");
-            ui.postDelayed(hideControls, 3000);
+            playBtn.setImageResource(playing ? R.drawable.wp_pause : R.drawable.wp_play);
+            ui.postDelayed(hideControls, 3500);
         }
     }
 
+    /** 위: 크게 · 닫기 / 영상 안 아래쪽: 10초 뒤로 · 재생/일시정지 · 10초 앞으로 · 다음 영상 */
     private FrameLayout buildControls() {
         FrameLayout f = new FrameLayout(act);
-        f.setBackgroundColor(0x80000000);
-        // 컨트롤 바깥(어두운 곳)을 누르면 닫힘
+        f.setBackgroundResource(R.drawable.wp_scrim);
         f.setOnClickListener(v -> showControls(false));
+
+        f.addView(icon(R.drawable.wp_expand, "크게", false, v -> out.emit("expand", new JSObject())), corner(Gravity.TOP | Gravity.START));
+        f.addView(
+            icon(R.drawable.wp_close, "닫기", false, v -> {
+                media("pause");
+                showControls(false);
+                out.emit("closed", new JSObject());
+            }),
+            corner(Gravity.TOP | Gravity.END)
+        );
 
         LinearLayout row = new LinearLayout(act);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
-        row.addView(btn("−10", v -> media("rew")));
-        playBtn = btn("▶", v -> {
+        int pad = Math.round(4 * dp);
+        row.setPadding(pad, 0, pad, pad);
+        row.addView(seek(false), weight());
+        playBtn = icon(R.drawable.wp_play, "재생", false, v -> {
             media("toggle");
-            playBtn.setText(playing ? "▶" : "❚❚");
+            playBtn.setImageResource(playing ? R.drawable.wp_play : R.drawable.wp_pause);
         });
-        row.addView(playBtn);
-        row.addView(btn("+10", v -> media("fwd")));
-        row.addView(btn("⏭︎", v -> next()));
-        f.addView(row, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-
-        TextView expand = btn("⤢", v -> out.emit("expand", new JSObject()));
-        f.addView(expand, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
-        TextView close = btn("✕", v -> {
-            media("pause");
-            showControls(false);
-            out.emit("closed", new JSObject());
-        });
-        f.addView(close, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+        row.addView(playBtn, weight());
+        row.addView(seek(true), weight());
+        row.addView(icon(R.drawable.wp_next, "다음 영상", false, v -> next()), weight());
+        f.addView(row, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         return f;
     }
 
-    private TextView btn(String label, View.OnClickListener l) {
-        TextView t = new TextView(act);
-        t.setText(label);
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        t.setGravity(Gravity.CENTER);
-        int p = Math.round(10 * dp);
-        t.setPadding(p, Math.round(6 * dp), p, Math.round(6 * dp));
-        t.setMinWidth(Math.round(40 * dp));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0x33FFFFFF);
-        bg.setCornerRadius(20 * dp);
-        t.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        int m = Math.round(4 * dp);
+    private FrameLayout.LayoutParams corner(int gravity) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(40 * dp), Math.round(40 * dp), gravity);
+        int m = Math.round(2 * dp);
         lp.setMargins(m, m, m, m);
-        t.setLayoutParams(lp);
-        t.setOnClickListener(v -> {
+        return lp;
+    }
+
+    private LinearLayout.LayoutParams weight() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Math.round(40 * dp), 1f);
+        return lp;
+    }
+
+    private ImageView icon(int res, String desc, boolean mirror, View.OnClickListener l) {
+        ImageView b = new ImageView(act);
+        b.setImageResource(res);
+        b.setContentDescription(desc);
+        b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        int p = Math.round(8 * dp);
+        b.setPadding(p, p, p, p);
+        if (mirror) b.setScaleX(-1f);
+        b.setOnClickListener(v -> {
             l.onClick(v);
             if (controls != null && controls.getVisibility() == View.VISIBLE) {
                 ui.removeCallbacks(hideControls);
-                ui.postDelayed(hideControls, 3000);
+                ui.postDelayed(hideControls, 3500);
             }
         });
-        return t;
+        return b;
+    }
+
+    /** 원형 화살표 아이콘 + 가운데 작은 "10" */
+    private View seek(boolean forward) {
+        FrameLayout f = new FrameLayout(act);
+        ImageView ic = icon(R.drawable.wp_replay, forward ? "10초 앞으로" : "10초 뒤로", forward, v -> media(forward ? "fwd" : "rew"));
+        f.addView(ic, new FrameLayout.LayoutParams(-1, -1));
+        TextView t = new TextView(act);
+        t.setText("10");
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7.5f);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Math.round(2 * dp), 0, 0);
+        t.setClickable(false);
+        f.addView(t, new FrameLayout.LayoutParams(-1, -1));
+        return f;
     }
 
     // ------------------------------------------------------------------ 전체화면 영상 (사이트의 전체화면 버튼)
@@ -861,6 +918,7 @@ final class WebPanel {
     void open(String url) {
         ensure();
         autoplayPending = false;
+        autoplayFailed = false;
         web.loadUrl(url);
         emitState();
     }
@@ -877,6 +935,12 @@ final class WebPanel {
             } else broadcast(pipMsg(false));
         }
         shield.setVisibility(pip ? View.VISIBLE : View.GONE);
+        web.setVerticalScrollBarEnabled(!pip);
+        web.setHorizontalScrollBarEnabled(!pip);
+        if (pip && !wasPip) {
+            // 확대해 둔 페이지면 작은 창에 확대된 일부만 보여 영상이 잘린다 → 원래 배율로
+            for (int i = 0; i < 12 && web.zoomOut(); i++) {}
+        }
         if (!pip) showControls(false);
         box.setElevation(pip ? 12 * dp : 0);
         if ("hidden".equals(m)) {
@@ -923,7 +987,9 @@ final class WebPanel {
         scheduleNext(true);
     }
 
-    void setOptions(Boolean adblock, Boolean popups, Boolean hijack, Boolean autoNext) {
+    void setOptions(Boolean adblock, Boolean popups, Boolean hijack, Boolean autoNext, Double vol, Boolean mute) {
+        if (vol != null) optVol = Math.max(0, Math.min(1, vol));
+        if (mute != null) optMute = mute;
         if (adblock != null) optAdblock = adblock;
         if (popups != null) optPopups = popups;
         if (hijack != null) optHijack = hijack;

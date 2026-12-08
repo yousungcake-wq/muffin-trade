@@ -3,6 +3,8 @@ import { useStore } from '../lib/store';
 import { closeBanner, fxState } from './fx';
 import { fxSettings, setFx } from './settings';
 import { sfx } from './sound';
+import { browserAvailable, setSound, settings as browserSettings } from '../browser/panel';
+import { I } from '../components/Icons';
 
 const fmt = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -156,9 +158,29 @@ export function FxSettingsMenu({ onClose }: { onClose: () => void }) {
       <label>
         <input type="checkbox" checked={!s.lite} onChange={(e) => setFx({ lite: !e.target.checked })} /> 화려한 연출
       </label>
+      {browserAvailable && <BrowserSoundRow />}
       <button className="link-btn" onClick={onClose}>
         닫기
       </button>
+    </div>
+  );
+}
+
+/** 인앱 브라우저(영상) 소리: 음소거 버튼 + 음량 */
+function BrowserSoundRow() {
+  const vol = useStore(browserSettings, (s) => s.vol);
+  const mute = useStore(browserSettings, (s) => s.mute);
+  const off = mute || vol === 0;
+  return (
+    <div className="fxm-bro">
+      <span className="fxm-sub">브라우저 소리</span>
+      <div className="fxm-vol">
+        <button className={'icon-btn sm' + (off ? ' off' : '')} onClick={() => setSound({ mute: !mute, vol: !mute || vol > 0 ? vol : 50 })} aria-label={mute ? '브라우저 소리 켜기' : '브라우저 음소거'}>
+          {off ? <I.Mute size={16} /> : <I.Volume size={16} />}
+        </button>
+        <input type="range" min={0} max={100} step={5} value={mute ? 0 : vol} onChange={(e) => setSound({ vol: Number(e.target.value), mute: false })} aria-label="브라우저 음량" />
+        <b>{mute ? 0 : vol}</b>
+      </div>
     </div>
   );
 }

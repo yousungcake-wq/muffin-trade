@@ -13,7 +13,7 @@
   window[KEY + '_on'] = 1;
   var B = window[KEY];
   var isTop = window === window.top;
-  var opt = { pip: false, adblock: true, popups: true, autoplay: false };
+  var opt = { pip: false, adblock: true, popups: true, autoplay: false, vol: 1, mute: false };
 
   function send(o) {
     try {
@@ -76,6 +76,29 @@
   }
   applyAd();
 
+  /* ---------- 음량 (앱 상단 소리 메뉴의 '브라우저 소리') ---------- */
+  function applyVol(el) {
+    try {
+      if (Math.abs(el.volume - opt.vol) > 0.001) el.volume = opt.vol;
+      if (opt.mute && !el.muted) el.muted = true;
+      else if (!opt.mute && el.__mxMuted) el.muted = false;
+      el.__mxMuted = opt.mute;
+    } catch (e) {}
+  }
+  function applyVolAll() {
+    var ms = document.querySelectorAll('video,audio');
+    for (var i = 0; i < ms.length; i++) applyVol(ms[i]);
+  }
+  ['play', 'loadedmetadata'].forEach(function (n) {
+    document.addEventListener(
+      n,
+      function (e) {
+        if (e.target instanceof HTMLMediaElement) applyVol(e.target);
+      },
+      true
+    );
+  });
+
   /* ---------- 영상 ---------- */
   var PIP_CSS =
     'html.mxpip,html.mxpip body{background:#000!important;overflow:hidden!important}' +
@@ -121,7 +144,41 @@
       h: v.videoHeight || 0,
     });
   }
-  ['play', 'playing', 'pause', 'ended', 'loadedmetadata'].forEach(function (n) {
+  // 반복 재생(쇼츠 등)이나 끝 직전에 멈추는 플레이어는 ended 가 안 온다 → 직접 판단
+  var lastT = 0;
+  var endedSent = null;
+  function sendEnded(v) {
+    var id = (v.currentSrc || v.src || '') + '|' + location.href;
+    if (endedSent === id) return;
+    endedSent = id;
+    send({ t: 'video', ev: 'ended', playing: false, ended: true, dur: v.duration || 0, time: v.currentTime || 0, w: v.videoWidth || 0, h: v.videoHeight || 0 });
+  }
+  document.addEventListener(
+    'timeupdate',
+    function (e) {
+      var v = e.target;
+      if (!(v instanceof HTMLVideoElement) || v !== cur) return;
+      var d = v.duration;
+      if (isFinite(d) && d > 3) {
+        if (lastT > d - 1.2 && v.currentTime < 1) sendEnded(v); // 처음으로 되감김 = 한 바퀴 끝
+        else if (v.paused && v.currentTime >= d - 0.4) sendEnded(v);
+      }
+      lastT = v.currentTime;
+    },
+    true
+  );
+  document.addEventListener(
+    'emptied',
+    function (e) {
+      if (e.target === cur) {
+        endedSent = null;
+        lastT = 0;
+      }
+    },
+    true
+  );
+
+  ['play', 'playing', 'pause', 'ended', 'loadedmetadata', 'resize'].forEach(function (n) {
     document.addEventListener(
       n,
       function (e) {
@@ -131,6 +188,7 @@
         if (area(v) < 120 * 68 && v !== cur && !(marked && marked === v)) return;
         if (n === 'play' || n === 'playing' || !cur || !cur.isConnected) cur = v;
         if (v !== cur) return;
+        if (n === 'ended') return sendEnded(v);
         report(v, n);
         if (opt.pip && (n === 'play' || n === 'playing')) focus(true);
       },
@@ -205,38 +263,56 @@
     '.ytp-large-play-button,.vjs-big-play-button,.jw-display-icon-display,.plyr__control--overlaid,.mejs__overlay-button,' +
     '.fp-play,.dplayer-mobile-play,.art-control-play,[aria-label="Play"],[aria-label="재생"],[aria-label*="play" i][role="button"],button[class*="play" i]';
   var autoTimer = 0;
+  function play(v) {
+    var p = v.play();
+    if (p && p.catch)
+      p.catch(function () {
+        // 소리 있는 자동 재생이 막히면 음소거로 시작한 뒤 소리를 켠다
+        if (v.muted) return;
+        v.muted = true;
+        var q = v.play();
+        var unmute = function () {
+          v.removeEventListener('playing', unmute);
+          setTimeout(function () {
+            v.muted = opt.mute;
+          }, 300);
+        };
+        v.addEventListener('playing', unmute);
+        if (q && q.catch) q.catch(function () {});
+      });
+  }
   function tryAutoplay() {
     var t0 = Date.now();
-    var clicked = false;
+    var clicks = 0;
     clearInterval(autoTimer);
     autoTimer = setInterval(function () {
       var v = pick();
       if (v && !v.paused && !v.ended) return clearInterval(autoTimer);
-      if (Date.now() - t0 > 12000) return clearInterval(autoTimer);
-      if (v && area(v) >= 160 * 90) {
-        var p = v.play();
-        if (p && p.catch) p.catch(function () {});
+      if (Date.now() - t0 > 30000) {
+        clearInterval(autoTimer);
+        if (isTop) send({ t: 'autoplay', ok: false });
+        return;
       }
-      if (!clicked && Date.now() - t0 > 1500) {
+      if (v && area(v) >= 160 * 90) play(v);
+      // 플레이어가 재생 버튼을 눌러야 영상을 불러오는 경우
+      if (clicks < 3 && Date.now() - t0 > 1500 + clicks * 4000) {
         var b = document.querySelector(PLAY_BTN);
         if (b && area(b) > 0) {
-          clicked = true;
+          clicks++;
           try {
             b.click();
           } catch (e) {}
         }
       }
-    }, 500);
+    }, 600);
   }
 
   function media(c) {
     var v = cur && cur.isConnected ? cur : pick();
     if (!v) return;
     if (c === 'toggle') c = v.paused || v.ended ? 'play' : 'pause';
-    if (c === 'play') {
-      var p = v.play();
-      if (p && p.catch) p.catch(function () {});
-    } else if (c === 'pause') v.pause();
+    if (c === 'play') play(v);
+    else if (c === 'pause') v.pause();
     else if (c === 'fwd') v.currentTime = Math.min((v.duration || 1e9) - 0.2, v.currentTime + 10);
     else if (c === 'rew') v.currentTime = Math.max(0, v.currentTime - 10);
   }
@@ -318,6 +394,7 @@
       if (m.t === 'opt') {
         for (var k in m.o) opt[k] = m.o[k];
         applyAd();
+        applyVolAll();
         if (opt.autoplay) tryAutoplay();
         if (cur && cur.isConnected) report(cur, 'sync');
       } else if (m.t === 'pip') {
@@ -326,7 +403,19 @@
       } else if (m.t === 'media') {
         media(m.c);
       } else if (m.t === 'next') {
-        send({ t: 'next', url: findNext(m.visited) });
+        var u = findNext(m.visited);
+        if (!u) {
+          // 링크가 없으면 사이트의 '다음' 버튼을 눌러 본다
+          var nb = document.querySelector('.ytp-next-button,[aria-label*="다음 동영상"],[aria-label*="Next video" i],[aria-label="다음"],[aria-label="Next" i],[class*="next-video" i],[class*="btn-next" i]');
+          if (nb && area(nb) > 0) {
+            try {
+              nb.click();
+              send({ t: 'next', url: '', clicked: true });
+              return;
+            } catch (e) {}
+          }
+        }
+        send({ t: 'next', url: u });
       }
     };
   send({ t: 'hello', top: isTop });

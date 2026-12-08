@@ -67,7 +67,9 @@ public class WebPanelPlugin extends Plugin {
         Boolean popups = call.getBoolean("popups");
         Boolean hijack = call.getBoolean("hijack");
         Boolean autoNext = call.getBoolean("autoNext");
-        onMain(call, () -> panel().setOptions(adblock, popups, hijack, autoNext));
+        Double vol = call.getDouble("vol");
+        Boolean mute = call.getBoolean("mute");
+        onMain(call, () -> panel().setOptions(adblock, popups, hijack, autoNext, vol, mute));
     }
 
     @PluginMethod
