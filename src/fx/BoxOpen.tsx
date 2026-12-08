@@ -85,7 +85,7 @@ export function BoxOpen({ prize, tier, release, onClose, onNext }: Props) {
   return (
     <div className={`box-open lv${level}` + (opened ? ' opened' : '')} style={{ ['--c' as string]: color }}>
       <div className="bo-rays" />
-      <div className="bo-stage" onPointerDown={down} onPointerUp={up} onPointerLeave={() => press.current && clearTimeout(press.current)}>
+      <div className="bo-stage" onContextMenu={(e) => e.preventDefault()} onPointerDown={down} onPointerUp={up} onPointerLeave={() => press.current && clearTimeout(press.current)}>
         <div ref={boxRef} className={`bo-box ${phase} t${taps}`} key={opened ? 'o' : taps}>
           <div className="bo-glow" />
           <div className="bo-lid" />

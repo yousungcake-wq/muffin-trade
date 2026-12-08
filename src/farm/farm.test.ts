@@ -45,7 +45,7 @@ describe('farm', () => {
     f.gardens[0].tiles[SOIL] = { k: 'soil', crop: 'pumpkin', stage: 3, wetAt: null };
     const r = F.harvest(s, 0, [SOIL], T0);
     expect(r.gold).toBe(28);
-    expect(r.usdt).toBe(2.4);
+    expect(r.usdt).toBe(0.08);
     expect(s.balance).toBe(2.4);
     expect(s.ledger[0].kind).toBe('farm');
     f.todayUsdt = 5000;
@@ -53,10 +53,10 @@ describe('farm', () => {
     expect(F.harvest(s, 0, [SOIL], T0 + HOUR).usdt).toBe(2.4);
   });
 
-  it('theoretical max is about 2,000 USDT a day', () => {
+  it('theoretical max is about 70 USDT a day', () => {
     const max = [0, 1, 2].reduce((a, g) => a + Math.max(...F.CROPS.filter((c) => c.garden === g).map((c) => c.usdt / (c.stages * c.hours))) * 24 * F.TILES * F.fertMult(4), 0);
-    expect(max).toBeGreaterThan(1900);
-    expect(max).toBeLessThan(2100);
+    expect(max).toBeGreaterThan(65);
+    expect(max).toBeLessThan(72);
   });
 
   it('hoe clears wild, weeds and stones (stones take two)', () => {
@@ -110,7 +110,7 @@ describe('farm', () => {
     expect(() => F.buy(s, 0, 'frostbean', 1, T0)).toThrow(/팔지 않/);
     F.upgradeFert(s, 1, T0);
     f.gardens[1].tiles[5] = { k: 'soil', crop: 'frostbean', stage: 3, wetAt: null };
-    expect(F.harvest(s, 1, [5], T0).usdt).toBeCloseTo(5.5 * 1.25);
+    expect(F.harvest(s, 1, [5], T0).usdt).toBeCloseTo(Math.round(0.19 * 1.25 * 100) / 100);
   });
 
   it('attendance gives a watering can and gold', () => {

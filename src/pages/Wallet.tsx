@@ -238,29 +238,13 @@ export function WalletPage() {
         <div className="rules-grid">
           <div>
             <h3>출석 보상</h3>
-            <p className="muted">매일 한국 시간 00:00에 초기화되며 {DAILY_REWARD.toLocaleString()} USDT와 농장 물뿌리개 1개, 골드 2G를 받아요.</p>
+            <p className="muted">매일 한국 시간 22:00에 초기화되며 {DAILY_REWARD.toLocaleString()} USDT와 농장 물뿌리개 1개, 골드 2G를 받아요.</p>
             <h3>랜덤박스</h3>
             <p className="muted">
               선물 포지션·진행 중 게임·바이너리가 없고 잔고가 {BANKRUPT_THRESHOLD} USDT 이하일 때 열 수 있어요. 슬롯 {BOX_SLOTS}개, 빈 슬롯은 20분마다 1개씩
-              충전되고, 하루에 {BOX_DAILY}개까지 열 수 있어요.
+              충전되고, 하루에 {BOX_DAILY}개까지 열 수 있어요. 금액은 20 ~ 1,000 USDT 중 무작위예요.
             </p>
           </div>
-          <table className="table compact-table narrow">
-            <thead>
-              <tr>
-                <th>금액 (USDT)</th>
-                <th className="right">확률</th>
-              </tr>
-            </thead>
-            <tbody>
-              {BOX_TABLE.map((b) => (
-                <tr key={b.amount}>
-                  <td>{b.amount.toLocaleString()}</td>
-                  <td className="right">{b.weight.toFixed(1)}%</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </section>
 

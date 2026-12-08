@@ -38,11 +38,12 @@ export const MONEY_BOX_GOAL = 100;
 /** 하루(KST)에 열 수 있는 랜덤박스 수 */
 export const BOX_DAILY = 5;
 export const BOX_TABLE: { amount: number; weight: number }[] = [
-  { amount: 20, weight: 70 },
-  { amount: 50, weight: 20 },
-  { amount: 150, weight: 7 },
-  { amount: 500, weight: 1.5 },
-  { amount: 1_000, weight: 1.5 },
+  // 기댓값 ≈ 40 USDT
+  { amount: 20, weight: 78 },
+  { amount: 50, weight: 16 },
+  { amount: 150, weight: 4.6 },
+  { amount: 500, weight: 0.8 },
+  { amount: 1_000, weight: 0.55 },
 ];
 
 // ── 카지노 · 바이너리 ─────────────────────────────────────────

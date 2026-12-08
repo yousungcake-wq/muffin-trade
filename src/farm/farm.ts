@@ -5,7 +5,7 @@
  * - 개간 안 된 땅 · 잡초 · 돌은 괭이로 일궈야 흙이 된다 (돌은 두 번).
  * - 작물은 단계마다 물이 한 번 필요하다. 물 준 시점부터 단계 시간이 지나면 한 단계 자라고 흙이 마른다.
  * - 다 자라면 눌러서 수확 → 골드 + USDT. 하루 상한은 없고, 밭 수 · 정원 · 비옥도에 상한이 있어
- *   이론상 최대(항상 접속해 바로 물을 주는 경우)가 하루 약 2,000 USDT.
+ *   이론상 최대(항상 접속해 바로 물을 주는 경우)가 하루 약 70 USDT.
  * - 골드는 농장 안에서만 쓰인다 (USDT로 살 수 없음). 시간으로만 진행되므로 다시 시작해도 이득이 없다.
  */
 import { HOUR } from '../engine/config';
@@ -45,15 +45,15 @@ export interface Crop {
 }
 
 export const CROPS: Crop[] = [
-  { id: 'radish', name: '무', garden: 0, seed: 2, stages: 2, hours: 1, gold: 6, usdt: 0.4 },
-  { id: 'carrot', name: '당근', garden: 0, seed: 5, stages: 3, hours: 2, gold: 14, usdt: 1.2 },
-  { id: 'pumpkin', name: '호박', garden: 0, seed: 10, stages: 3, hours: 4, gold: 28, usdt: 2.4 },
-  { id: 'frostbean', name: '서리콩', garden: 1, seed: 16, stages: 3, hours: 4, gold: 40, usdt: 5.5 },
-  { id: 'snowleaf', name: '눈꽃배추', garden: 1, seed: 28, stages: 4, hours: 5, gold: 70, usdt: 10 },
-  { id: 'icemelon', name: '얼음수박', garden: 1, seed: 45, stages: 4, hours: 7, gold: 110, usdt: 14.5 },
-  { id: 'starfruit', name: '별열매', garden: 2, seed: 70, stages: 4, hours: 6, gold: 160, usdt: 23 },
-  { id: 'moonbloom', name: '달꽃', garden: 2, seed: 110, stages: 5, hours: 6, gold: 240, usdt: 30 },
-  { id: 'comet', name: '혜성박', garden: 2, seed: 180, stages: 5, hours: 9, gold: 380, usdt: 47 },
+  { id: 'radish', name: '무', garden: 0, seed: 2, stages: 2, hours: 1, gold: 6, usdt: 0.01 },
+  { id: 'carrot', name: '당근', garden: 0, seed: 5, stages: 3, hours: 2, gold: 14, usdt: 0.04 },
+  { id: 'pumpkin', name: '호박', garden: 0, seed: 10, stages: 3, hours: 4, gold: 28, usdt: 0.08 },
+  { id: 'frostbean', name: '서리콩', garden: 1, seed: 16, stages: 3, hours: 4, gold: 40, usdt: 0.19 },
+  { id: 'snowleaf', name: '눈꽃배추', garden: 1, seed: 28, stages: 4, hours: 5, gold: 70, usdt: 0.34 },
+  { id: 'icemelon', name: '얼음수박', garden: 1, seed: 45, stages: 4, hours: 7, gold: 110, usdt: 0.5 },
+  { id: 'starfruit', name: '별열매', garden: 2, seed: 70, stages: 4, hours: 6, gold: 160, usdt: 0.79 },
+  { id: 'moonbloom', name: '달꽃', garden: 2, seed: 110, stages: 5, hours: 6, gold: 240, usdt: 1.03 },
+  { id: 'comet', name: '혜성박', garden: 2, seed: 180, stages: 5, hours: 9, gold: 380, usdt: 1.62 },
 ];
 export const CROP = Object.fromEntries(CROPS.map((c) => [c.id, c])) as Record<CropId, Crop>;
 

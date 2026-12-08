@@ -322,6 +322,13 @@
   touch-action: manipulation;
   transition: background 0.4s;
 }
+/* 두드리거나 길게 누를 때 안드로이드가 칠하는 파란 선택 표시 없애기 */
+.box-open,
+.box-open * {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  outline: none;
+}
 .bo-rays {
   position: absolute;
   width: 160vmax;
