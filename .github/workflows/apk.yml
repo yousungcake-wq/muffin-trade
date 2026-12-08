@@ -46,7 +46,11 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - uses: android-actions/setup-android@v3
+      # 러너에 설치된 Android SDK 사용 — 라이선스만 동의하면 부족한 플랫폼은 Gradle 이 받아 온다
+      - name: Android SDK licenses
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager
+          yes | "$SDKM" --licenses > /dev/null || true
 
       - name: Keystore
         env:
