@@ -2363,7 +2363,7 @@ select {
 .slot-stage {
   gap: 10px;
   user-select: none;
-  background: radial-gradient(ellipse at 50% 0, rgba(255, 122, 61, 0.14), transparent 60%);
+  background: radial-gradient(ellipse at 50% 0, var(--sl-glow, rgba(255, 122, 61, 0.14)), transparent 60%);
   transition: background 0.6s;
 }
 .slot-stage.free {
@@ -2380,7 +2380,7 @@ select {
   font-weight: 900;
   letter-spacing: 0.14em;
   font-size: 18px;
-  background: linear-gradient(90deg, #ffd257, #ff7a3d, #ff5fa2, #c77dff);
+  background: var(--sl-title, linear-gradient(90deg, #ffd257, #ff7a3d, #ff5fa2, #c77dff));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -2409,8 +2409,30 @@ select {
   margin: 0 auto;
   border-radius: 14px;
   overflow: hidden;
-  background: linear-gradient(180deg, #2a1838, #1a1226);
+  background: linear-gradient(180deg, var(--sl-b1, #2a1838), var(--sl-b2, #1a1226));
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.06), 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.sl-title-wrap {
+  display: grid;
+  justify-items: center;
+  line-height: 1.1;
+}
+.sl-title-wrap small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.sl-svg {
+  width: 80%;
+  height: 80%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+.sl-pay-sym {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .slot-stage.free .sl-board {
   background: linear-gradient(180deg, #3a1d54, #22123a);
@@ -2485,8 +2507,8 @@ select {
   width: 86%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #b9f3ff, #2e8bd6 55%, #123e78);
-  box-shadow: 0 0 14px rgba(80, 180, 255, 0.7);
+  background: radial-gradient(circle at 35% 30%, var(--orb1, #b9f3ff), var(--orb2, #2e8bd6) 55%, var(--orb3, #123e78));
+  box-shadow: 0 0 14px var(--orb2, rgba(80, 180, 255, 0.7));
   font-weight: 900;
   font-size: clamp(11px, 3vw, 17px);
   color: #fff;

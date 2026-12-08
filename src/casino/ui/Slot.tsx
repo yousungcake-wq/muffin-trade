@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BetPanel, SelectField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
 import { playSlot } from '../play';
@@ -6,10 +6,8 @@ import { BOMB, FS_RETRIGGER, MAX_WIN, PAYS, SCATTER, SCATTER_PAY, SLOT_COLS, SLO
 import { hold } from '../reveal';
 import { fmtUsd } from '../../lib/format';
 import { sfx } from '../../fx/sound';
+import { SLOT_THEMES, themeIndex } from './slotThemes';
 
-/** 그림 (0 이 가장 비쌈) */
-const ART = ['🍰', '🍩', '🥐', '🍪', '🥨', '🥯', '🍞', '🍮', '🧁'];
-const NAMES = ['케이크', '도넛', '크루아상', '쿠키', '프레첼', '베이글', '식빵', '푸딩'];
 const TURBO_KEY = 'muffin-trade:slot:turbo';
 
 interface Tile {
@@ -28,6 +26,18 @@ interface Banner {
 }
 
 let nextId = 1;
+
+/** 대기 화면 판: 그림이 고루 섞이고 스캐터 2개 · 배율 폭탄 2개 */
+const IDLE: Cell[] = (() => {
+  let x = 7;
+  const r = () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const g: Cell[] = Array.from({ length: SLOT_COLS * SLOT_ROWS }, () => ({ s: Math.floor(r() * 8) }));
+  g[7] = { s: SCATTER };
+  g[22] = { s: SCATTER };
+  g[13] = { s: BOMB, m: 10 };
+  g[26] = { s: BOMB, m: 100 };
+  return g;
+})();
 const fmtX = (m: number) => (m >= 1000 ? Math.round(m).toLocaleString() : m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2)) + '×';
 
 function freshTiles(grid: Cell[], stagger: number): Tile[] {
@@ -40,7 +50,7 @@ function freshTiles(grid: Cell[], stagger: number): Tile[] {
 
 export function SlotGame() {
   const [amount, amountText, setAmount] = useBetAmount('slot');
-  const [tiles, setTiles] = useState<Tile[]>(() => freshTiles(Array.from({ length: SLOT_COLS * SLOT_ROWS }, (_, i) => ({ s: (i * 7 + (i >> 2)) % 9 })), 0));
+  const [tiles, setTiles] = useState<Tile[]>(() => freshTiles(IDLE, 0));
   const [exploding, setExploding] = useState<Set<number>>(new Set());
   const [glow, setGlow] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -51,6 +61,8 @@ export function SlotGame() {
   const [fs, setFs] = useState<{ left: number; total: number; played: number } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [turbo, setTurboRaw] = useState(() => localStorage.getItem(TURBO_KEY) === '1');
+  const [ti, setTi] = useState(() => themeIndex());
+  const T = SLOT_THEMES[ti];
   const spd = useRef(1);
   const alive = useRef(true);
   const releaseRef = useRef<() => void>(() => {});
@@ -92,7 +104,7 @@ export function SlotGame() {
       if (!alive.current) return;
       const cells = new Set(st.wins.flatMap((w) => w.cells));
       setGlow(cells);
-      setStepText(st.wins.map((w) => `${ART[w.s]}×${w.n} ${fmtX(w.pay)}`).join('  '));
+      setStepText(st.wins.map((w) => `${T.names[w.s]} ×${w.n} ${fmtX(w.pay)}`).join(' · '));
       sfx.ping(i * 2 + 3, 0.16);
       await wait(320);
       setGlow(new Set());
@@ -150,6 +162,7 @@ export function SlotGame() {
   const run = async (amt: number) => {
     if (busy) return undefined;
     setBusy(true);
+    setTi(themeIndex());
     spd.current = turbo ? 0.45 : 1;
     setWin(0);
     setFs(null);
@@ -178,7 +191,7 @@ export function SlotGame() {
         setGlow(new Set());
       }
       sfx.fanfare(true);
-      await showBanner({ kind: 'fs', big: 'FREE SPINS', small: `머핀 ${sc}개 · 10회${res.base?.scatterPay ? ` · +${fmtX(res.base.scatterPay)}` : ''}` }, 1700);
+      await showBanner({ kind: 'fs', big: 'FREE SPINS', small: `${T.scatter.name} ${sc}개 · 10회${res.base?.scatterPay ? ` · +${fmtX(res.base.scatterPay)}` : ''}` }, 1700);
       let left = 10;
       let tot = 0;
       setFs({ left, total: 0, played: 0 });
@@ -192,7 +205,7 @@ export function SlotGame() {
         if (s.award) {
           left += s.award;
           sfx.fanfare(false);
-          await showBanner({ kind: 'retrigger', big: `+${FS_RETRIGGER} SPINS`, small: '황금 머핀 3개' }, 1200);
+          await showBanner({ kind: 'retrigger', big: `+${FS_RETRIGGER} SPINS`, small: `${T.scatter.name} 3개` }, 1200);
         }
         setFs({ left, total: tot, played: i + 1 });
         await wait(s.win > 0 ? 380 : 200);
@@ -238,7 +251,21 @@ export function SlotGame() {
         </BetPanel>
       }
       stage={
-        <div className={'stage slot-stage' + (fs ? ' free' : '')} onClick={() => busy && (spd.current = 0.12)}>
+        <div
+          className={'stage slot-stage' + (fs ? ' free' : '')}
+          onClick={() => busy && (spd.current = 0.12)}
+          style={
+            {
+              '--sl-glow': T.glow,
+              '--sl-b1': T.board[0],
+              '--sl-b2': T.board[1],
+              '--sl-title': `linear-gradient(90deg, ${T.titleGrad.join(', ')})`,
+              '--orb1': T.orb[0],
+              '--orb2': T.orb[1],
+              '--orb3': T.orb[2],
+            } as CSSProperties
+          }
+        >
           <RecentStrip game="slot" />
           <div className="sl-head">
             {fs ? (
@@ -247,7 +274,10 @@ export function SlotGame() {
                 <span className={'sl-chip total' + (fs.total ? ' on' : '')}>TOTAL ×{fs.total || 0}</span>
               </>
             ) : (
-              <span className="sl-title">SLOT</span>
+              <span className="sl-title-wrap">
+                <span className="sl-title">{T.title}</span>
+                <small>오늘의 테마 · {T.ko}</small>
+              </span>
             )}
           </div>
           <div className={'sl-board' + (falling ? ' out' : '')}>
@@ -272,11 +302,22 @@ export function SlotGame() {
                     animationDelay: t.delay + 'ms',
                   }}
                 >
-                  <div className="sl-tile">
+                  <div
+                    className="sl-tile"
+                    style={
+                      sym === BOMB
+                        ? undefined
+                        : sym === SCATTER
+                          ? { background: `radial-gradient(circle at 50% 40%, ${T.scatter.bg[0]}, ${T.scatter.bg[1]} 60%, ${T.scatter.bg[2]})` }
+                          : { background: `linear-gradient(160deg, ${T.tiles[sym][0]}, ${T.tiles[sym][1]})` }
+                    }
+                  >
                     {sym === BOMB ? (
                       <span className={'sl-orb' + (t.c.m! >= 50 ? ' gold' : t.c.m! >= 10 ? ' hot' : '')}>×{t.c.m}</span>
                     ) : (
-                      <span className="sl-art">{ART[sym]}</span>
+                      <svg viewBox="0 0 64 64" className="sl-svg" aria-label={sym === SCATTER ? T.scatter.name : T.names[sym]}>
+                        {sym === SCATTER ? T.scatter.art : T.art[sym]}
+                      </svg>
                     )}
                   </div>
                   {exploding.has(i) && (
@@ -309,9 +350,12 @@ export function SlotGame() {
       info={
         <div className="muted sl-info">
           <p>
+            오늘의 테마는 <b>{T.ko}</b> — {T.tag}. 테마는 매일 자정(KST)에 바뀌고, 배당과 확률은 모든 테마가 같아요.
+          </p>
+          <p>
             6×5 판 어디에든 같은 그림이 8개 이상이면 당첨. 당첨 그림은 터지고 위에서 새 그림이 떨어져 연쇄(텀블)가 이어져요. 배율 폭탄(×2~×500)은 그 스핀에 당첨이 있을 때
-            모두 더해 곱해져요. 황금 머핀 🧁 4개 이상이면 프리스핀 10회 (4개 {SCATTER_PAY[4]}× · 5개 {SCATTER_PAY[5]}× · 6개 이상 {SCATTER_PAY[6]}×). 프리스핀에선 배율 폭탄이
-            TOTAL 에 계속 쌓이고, 머핀 3개면 +{FS_RETRIGGER}회. 최대 당첨 {MAX_WIN.toLocaleString()}×. RTP 약 {(SLOT_RTP * 100).toFixed(1)}% (시뮬레이션).
+            모두 더해 곱해져요. {T.scatter.name} 4개 이상이면 프리스핀 10회 (4개 {SCATTER_PAY[4]}× · 5개 {SCATTER_PAY[5]}× · 6개 이상 {SCATTER_PAY[6]}×). 프리스핀에선 배율 폭탄이
+            TOTAL 에 계속 쌓이고, {T.scatter.name} 3개면 +{FS_RETRIGGER}회. 최대 당첨 {MAX_WIN.toLocaleString()}×. RTP 약 {(SLOT_RTP * 100).toFixed(1)}% (시뮬레이션).
           </p>
           <table className="sl-pays">
             <thead>
@@ -325,8 +369,11 @@ export function SlotGame() {
             <tbody>
               {PAYS.map((p, s) => (
                 <tr key={s}>
-                  <td>
-                    {ART[s]} <span className="hide-sm">{NAMES[s]}</span>
+                  <td className="sl-pay-sym">
+                    <svg viewBox="0 0 64 64" width="22" height="22">
+                      {T.art[s]}
+                    </svg>
+                    <span className="hide-sm">{T.names[s]}</span>
                   </td>
                   {p.map((x, k) => (
                     <td key={k}>{x}×</td>
