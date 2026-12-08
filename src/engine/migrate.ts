@@ -5,6 +5,7 @@
  */
 import type { FairState, GameState, LedgerEntry, TradeRecord } from './types';
 import { newGame } from './game';
+import { BOX_RECHARGE, BOX_SLOTS } from './config';
 import { uid } from '../lib/rng';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,6 +18,11 @@ export function migrate(raw: Any, now: number, fair: FairState): GameState {
     const base = newGame(now, fair);
     const s = { ...base, ...raw, stats: { ...base.stats, ...raw.stats }, active: raw.active ?? {}, binary: raw.binary ?? [], bets: raw.bets ?? [] };
     if (!s.fair?.serverSeed) s.fair = fair;
+    // 상자 규칙 개편(슬롯 3 · 20분 충전): 넘치는 상자는 정리하고 남은 충전 시간도 줄인다
+    if (s.boxes >= BOX_SLOTS) {
+      s.boxes = BOX_SLOTS;
+      s.nextBoxAt = null;
+    } else if (s.nextBoxAt !== null && s.nextBoxAt > now + BOX_RECHARGE) s.nextBoxAt = now + BOX_RECHARGE;
     return s;
   }
   const s = newGame(now, fair);

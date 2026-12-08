@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { act, exportSave, resetGame } from '../engine/store';
-import { canAttend, claimAttendance, isBankrupt, openBox } from '../engine/game';
-import { BANKRUPT_THRESHOLD, BOX_SLOTS, BOX_TABLE, DAILY_REWARD } from '../engine/config';
+import { boxesOpenedToday, canAttend, claimAttendance, isBankrupt, openBox } from '../engine/game';
+import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, DAILY_REWARD } from '../engine/config';
 import type { LedgerKind, TradeRecord } from '../engine/types';
 import { fmtDuration, nextDayStart } from '../lib/time';
 import { fmtDateTime, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
@@ -68,6 +68,8 @@ export function WalletPage() {
   const s = useGame((g) => g);
   const attend = canAttend(s, now);
   const bankrupt = isBankrupt(s);
+  const openedToday = boxesOpenedToday(s, now);
+  const dayDone = openedToday >= BOX_DAILY;
   const [prize, setPrize] = useState<number | null>(null);
   const [tab, setTab] = useState<'bets' | 'trades' | 'rewards'>('bets');
   const bets = useMemo(() => s.bets.slice(0, 100), [s.bets]);
@@ -121,11 +123,11 @@ export function WalletPage() {
                   <i key={i} className={i < s.boxes ? 'on' : ''} />
                 ))}
               </span>
-              {s.nextBoxAt ? `충전 ${fmtDuration(s.nextBoxAt - now)}` : '가득 참'}
+              {s.nextBoxAt ? `충전 ${fmtDuration(s.nextBoxAt - now)}` : '가득 참'} · 오늘 {openedToday}/{BOX_DAILY}
             </span>
           </div>
-          <button className="btn-accent" disabled={!bankrupt || s.boxes <= 0} onClick={doOpenBox}>
-            {bankrupt ? (s.boxes > 0 ? '열기' : '없음') : '파산 시'}
+          <button className="btn-accent" disabled={!bankrupt || s.boxes <= 0 || dayDone} onClick={doOpenBox}>
+            {!bankrupt ? '파산 시' : dayDone ? fmtDuration(nextDayStart(now) - now) : s.boxes > 0 ? '열기' : '없음'}
           </button>
         </section>
       </div>
@@ -197,8 +199,8 @@ export function WalletPage() {
             <p className="muted">매일 한국 시간 00:00에 초기화되며 {DAILY_REWARD.toLocaleString()} USDT와 농장 물뿌리개 1개, 골드 2G를 받아요.</p>
             <h3>랜덤박스</h3>
             <p className="muted">
-              선물 포지션·진행 중 게임·바이너리가 없고 잔고가 {BANKRUPT_THRESHOLD} USDT 이하일 때 열 수 있어요. 슬롯 {BOX_SLOTS}개, 빈 슬롯은 8시간마다 1개씩
-              충전돼요.
+              선물 포지션·진행 중 게임·바이너리가 없고 잔고가 {BANKRUPT_THRESHOLD} USDT 이하일 때 열 수 있어요. 슬롯 {BOX_SLOTS}개, 빈 슬롯은 20분마다 1개씩
+              충전되고, 하루에 {BOX_DAILY}개까지 열 수 있어요.
             </p>
           </div>
           <table className="table compact-table narrow">

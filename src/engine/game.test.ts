@@ -82,17 +82,35 @@ describe('rewards', () => {
     expect(s.balance).toBe(200);
   });
 
-  it('boxes only when bankrupt and recharge every 8h up to 5', () => {
+  it('boxes: start 2, bankrupt only, 20m recharge up to 3, 5 per day', () => {
     const s = G.newGame(T0, FAIR);
+    expect(s.boxes).toBe(2);
     s.balance = 100;
     expect(() => G.openBox(s, T0, 0.1)).toThrow();
     s.balance = 5;
     const { amount } = G.openBox(s, T0, 0.1);
     expect(amount).toBe(20);
-    expect(s.boxes).toBe(0);
-    G.refillBoxes(s, T0 + 100 * HOUR);
-    expect(s.boxes).toBe(5);
+    expect(s.boxes).toBe(1);
+    G.refillBoxes(s, T0 + 19 * 60_000);
+    expect(s.boxes).toBe(1);
+    G.refillBoxes(s, T0 + 20 * 60_000);
+    expect(s.boxes).toBe(2);
+    G.refillBoxes(s, T0 + 3 * HOUR);
+    expect(s.boxes).toBe(3);
     expect(s.nextBoxAt).toBeNull();
+    // 같은 날 5개까지
+    let t = T0 + 3 * HOUR;
+    for (let i = 1; i < 5; i++) {
+      s.balance = 5;
+      G.refillBoxes(s, (t += HOUR));
+      G.openBox(s, t, 0.1);
+    }
+    s.balance = 5;
+    G.refillBoxes(s, (t += HOUR));
+    expect(s.boxes).toBeGreaterThan(0);
+    expect(G.canOpenBox(s, t)).toBe(false);
+    expect(() => G.openBox(s, t, 0.1)).toThrow(/하루/);
+    expect(G.canOpenBox(s, T0 + 24 * HOUR)).toBe(true);
   });
 
   it('bankruptcy counts active casino rounds and binaries', () => {

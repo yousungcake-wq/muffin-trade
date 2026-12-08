@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { act } from '../engine/store';
-import { canAttend, claimAttendance, isBankrupt } from '../engine/game';
+import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
 import { fmtUsd } from '../lib/format';
 import { CASINO_GAMES, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
@@ -11,7 +11,7 @@ import { I, Logo } from './Icons';
 export function useBadges() {
   const now = useNow(5000);
   const attend = useGame((g) => canAttend(g, now));
-  const box = useGame((g) => isBankrupt(g) && g.boxes > 0);
+  const box = useGame((g) => canOpenBox(g, now));
   return { attend, box, any: attend || box };
 }
 

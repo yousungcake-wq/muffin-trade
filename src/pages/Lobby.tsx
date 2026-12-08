@@ -3,7 +3,7 @@ import { GameThumb } from '../components/Thumbs';
 import { MyBets } from '../components/Bets';
 import { I } from '../components/Icons';
 import { act } from '../engine/store';
-import { canAttend, claimAttendance, isBankrupt } from '../engine/game';
+import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
 import { DAILY_REWARD } from '../engine/config';
 import { fmtDuration, nextDayStart } from '../lib/time';
 import { fmtPrice } from '../lib/format';
@@ -14,7 +14,7 @@ function Promos() {
   const s = useGame((g) => g);
   const btc = useMarket((m) => m.tickers.BTCUSDT);
   const attend = canAttend(s, now);
-  const box = !attend && isBankrupt(s) && s.boxes > 0;
+  const box = !attend && canOpenBox(s, now);
   return (
     <section className="promos">
       <div className="promo promo-bonus">

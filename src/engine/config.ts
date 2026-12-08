@@ -28,9 +28,12 @@ export const LEVERAGE_BRACKETS: { maxLev: number; maxMargin: number }[] = [
 
 export const DAILY_REWARD = 100;
 
-export const BOX_SLOTS = 5;
-export const BOX_RECHARGE = 8 * HOUR;
-export const BOX_START = 1;
+const MINUTE = 60_000;
+export const BOX_SLOTS = 3;
+export const BOX_RECHARGE = 20 * MINUTE;
+export const BOX_START = 2;
+/** 하루(KST)에 열 수 있는 랜덤박스 수 */
+export const BOX_DAILY = 5;
 export const BOX_TABLE: { amount: number; weight: number }[] = [
   { amount: 20, weight: 70 },
   { amount: 50, weight: 20 },

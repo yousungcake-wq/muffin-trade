@@ -181,6 +181,9 @@ export interface GameState {
   boxes: number;
   /** 다음 상자 충전 시각. 슬롯이 가득 차면 null */
   nextBoxAt: number | null;
+  /** 오늘(KST) 연 랜덤박스 수 — boxDay 가 오늘이 아니면 0 */
+  boxDay?: string;
+  boxDayCount?: number;
   trades: TradeRecord[];
   ledger: LedgerEntry[];
   bets: BetRecord[];
