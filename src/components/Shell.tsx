@@ -6,6 +6,7 @@ import { DAILY_REWARD } from '../engine/config';
 import { fmtUsd } from '../lib/format';
 import { HOME_PAGES, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
+import { APP_VERSION, isNative } from '../native';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
 import { FxSettingsMenu, useRollingNumber } from '../fx/FxLayer';
@@ -101,6 +102,7 @@ function SideNav() {
           <I.Github size={18} />
           <span className="sb-label">소스 코드</span>
         </a>
+        {isNative && <div className="sb-ver muted">앱 버전 {APP_VERSION}</div>}
       </div>
     </nav>
   );

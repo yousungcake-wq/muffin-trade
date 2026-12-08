@@ -8,7 +8,7 @@ import { startPrefsSync } from './net/prefs';
 import { net } from './net/client';
 import { useStore } from './lib/store';
 import { AuthPage, Splash } from './pages/Auth';
-import { openExternal, startNative, update } from './native';
+import { APP_VERSION, openExternal, snoozeUpdate, startNative, update, updateHidden } from './native';
 import { startBrowser } from './browser/panel';
 import { startWatchBonus } from './browser/watch';
 import { startActivityLog } from './records/activity';
@@ -33,18 +33,29 @@ startTicker();
 startEngine(startFxWatch);
 startMarket();
 
+/** 새 버전 안내: 받을 때까지 앱을 열거나 돌아올 때마다, 그리고 '나중에' 5분 뒤 다시 뜬다 */
 function UpdateBanner() {
   const u = useStore(update, (x) => x);
-  if (!u) return null;
+  const hidden = useStore(updateHidden, (x) => x);
+  if (!u || hidden) return null;
   return (
-    <div className="update-banner">
-      <span>새 버전 {u.version}이 나왔어요</span>
-      <button className="btn-accent sm" onClick={() => openExternal(u.url)}>
-        받기
-      </button>
-      <button className="ub-x" aria-label="닫기" onClick={() => update.set(null)}>
-        ×
-      </button>
+    <div className="update-modal" role="dialog" aria-modal="true">
+      <div className="um-card">
+        <div className="um-badge">UPDATE</div>
+        <h2>새 버전이 나왔어요</h2>
+        <div className="um-ver">
+          <span>{APP_VERSION}</span>
+          <b>→</b>
+          <span className="new">{u.version}</span>
+        </div>
+        <p>새 게임과 수정 사항은 업데이트해야 앱에 들어와요. 받은 APK 를 눌러 설치하면 기록은 그대로 이어져요.</p>
+        <button className="btn-accent um-go" onClick={() => openExternal(u.url)}>
+          지금 업데이트
+        </button>
+        <button className="um-later" onClick={snoozeUpdate}>
+          나중에 (5분 뒤 다시 알림)
+        </button>
+      </div>
     </div>
   );
 }

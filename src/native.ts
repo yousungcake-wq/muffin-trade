@@ -12,6 +12,15 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 const REPO = 'yousungcake-wq/muffin-trade';
 export const update = createStore<{ version: string; url: string } | null>(null);
+/** '나중에'를 눌러 잠시 숨긴 상태. 앱으로 돌아오거나 몇 분 지나면 다시 뜬다 */
+export const updateHidden = createStore(false);
+const NAG_MS = 5 * 60_000;
+let nagTimer: ReturnType<typeof setTimeout> | undefined;
+export function snoozeUpdate() {
+  updateHidden.set(true);
+  clearTimeout(nagTimer);
+  nagTimer = setTimeout(() => updateHidden.set(false), NAG_MS);
+}
 
 /** "1.2.3" 비교 */
 function newer(a: string, b: string) {
@@ -52,12 +61,28 @@ export function startNative() {
     else App.minimizeApp();
   });
   checkUpdate();
-  // 오래 켜 두는 경우를 위해 앱으로 돌아올 때 다시 확인 (하루 1번 정도)
+  // 앱으로 돌아올 때마다: 새 버전을 이미 알면 다시 띄우고, 모르면 30분에 한 번 확인 (GitHub API 한도)
   let last = Date.now();
   App.addListener('resume', () => {
-    if (Date.now() - last > 6 * 3600_000) {
+    if (update.get()) {
+      clearTimeout(nagTimer);
+      updateHidden.set(false);
+    } else if (Date.now() - last > 30 * 60_000) {
       last = Date.now();
       checkUpdate();
     }
+  });
+  // 켜 둔 채로 오래 쓰는 경우
+  setInterval(() => {
+    if (!update.get()) {
+      last = Date.now();
+      checkUpdate();
+    }
+  }, 30 * 60_000);
+  // 업데이트 창이 떠 있으면 뒤로가기는 '나중에'
+  backHooks.push(() => {
+    if (!update.get() || updateHidden.get()) return false;
+    snoozeUpdate();
+    return true;
   });
 }
