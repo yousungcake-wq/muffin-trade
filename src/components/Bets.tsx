@@ -20,7 +20,7 @@ export const GAME_NAME: Record<GameId, string> = {
   flip: 'Flip',
   viper: 'Viper',
   balloon: 'Balloon',
-  slot: 'Muffin Blast',
+  slot: 'SLOT',
   binary: '바이너리',
 };
 

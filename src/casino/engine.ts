@@ -485,15 +485,14 @@ function finishBalloon(s: GameState, mult: number, now: number): BetRecord {
   });
 }
 
-// ── Muffin Blast (슬롯) ──────────────────────────────────────
+// ── SLOT (슬롯) ──────────────────────────────────────
 
 /** 슬롯 비용 검사 (결과 계산 전에 서버가 먼저 부른다) */
 export function checkSlot(s: GameState, inp: { amount: number; buy: boolean }) {
+  if (inp.buy) throw new GameError('보너스 구매는 없어졌어요.');
   checkAmount(inp.amount);
-  const cost = inp.buy ? Math.round(inp.amount * S.BUY_COST * 100) / 100 : inp.amount;
-  if (cost > MAX_BET) throw new GameError(`보너스 구매 비용은 최대 ${MAX_BET.toLocaleString()} USDT 예요.`);
-  if (cost > s.balance + 1e-9) throw new GameError('잔고가 부족해요.');
-  return cost;
+  if (inp.amount > s.balance + 1e-9) throw new GameError('잔고가 부족해요.');
+  return inp.amount;
 }
 
 /** 결과(res)는 서버가 시드로 미리 계산해 넘긴다. 기록 금액 = 실제 비용, 배당 = 당첨 / 비용 */

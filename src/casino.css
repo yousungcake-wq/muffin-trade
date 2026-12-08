@@ -2359,7 +2359,7 @@ select {
   }
 }
 
-/* ── Muffin Blast ─────────────────────────── */
+/* ── SLOT ─────────────────────────── */
 .slot-stage {
   gap: 10px;
   user-select: none;
@@ -2610,52 +2610,6 @@ select {
 .slot-spin {
   height: 56px;
   font-size: 18px;
-}
-.slot-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-}
-.slot-buy,
-.slot-turbo {
-  height: 44px;
-  border-radius: var(--r-field);
-  background: var(--raise);
-  font-weight: 800;
-  padding: 0 12px;
-}
-.slot-buy {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(90deg, rgba(199, 125, 255, 0.3), rgba(255, 122, 61, 0.3));
-  line-height: 1.15;
-}
-.slot-buy small {
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.85;
-}
-.slot-buy:disabled,
-.slot-turbo:disabled {
-  opacity: 0.5;
-}
-.slot-turbo.on {
-  background: rgba(255, 210, 87, 0.2);
-  color: #ffd257;
-  box-shadow: inset 0 0 0 1px rgba(255, 210, 87, 0.5);
-}
-.slot-buy-confirm {
-  display: grid;
-  gap: 8px;
-  padding: 10px;
-  border-radius: var(--r-field);
-  background: var(--field);
-  font-size: 13px;
-}
-.slot-buy-confirm p {
-  margin: 0;
 }
 .sl-info p {
   margin: 0 0 10px;

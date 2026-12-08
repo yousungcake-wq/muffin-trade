@@ -58,15 +58,14 @@ describe('server ops', () => {
     expect(s.active.balloon!.pop).toBeGreaterThanOrEqual(0);
   });
 
-  it('슬롯: 구매는 100배를 받고 nonce 를 하나 쓴다', async () => {
+  it('슬롯: 스핀은 nonce 를 하나 쓰고, 보너스 구매는 거절한다', async () => {
     const s = await fresh(1000);
     const n = s.fair.nonce;
-    const r = (await run(s, 'slot', { amount: 1, buy: true })) as { rec: { amount: number; payout: number }; res: { free: unknown[] } };
-    expect(r.rec.amount).toBe(100);
-    expect(r.res.free.length).toBeGreaterThanOrEqual(10);
+    const r = (await run(s, 'slot', { amount: 1 })) as { rec: { amount: number; payout: number } };
+    expect(r.rec.amount).toBe(1);
     expect(s.fair.nonce).toBe(n + 1);
-    expect(s.balance).toBeCloseTo(900 + r.rec.payout, 6);
-    await expect(run(s, 'slot', { amount: 100, buy: true })).rejects.toThrow();
+    expect(s.balance).toBeCloseTo(999 + r.rec.payout, 6);
+    await expect(run(s, 'slot', { amount: 1, buy: true })).rejects.toThrow();
   });
 
   it('잘못된 인자는 거절한다', async () => {

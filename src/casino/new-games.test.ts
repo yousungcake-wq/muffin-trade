@@ -141,30 +141,24 @@ describe('muffin blast slot', () => {
     }
     expect(checked).toBeGreaterThan(10);
   });
-  it('simulated RTP ≈ 97% (spin) and buy ≈ 97%', async () => {
+  it('simulated RTP is in the 98–99% neighbourhood (wide bounds; precise calibration is offline)', async () => {
     const rnd = mulberry(11);
     const gen = () => Array.from({ length: S.SPIN_FLOATS }, rnd);
     let total = 0;
     const N = 150_000;
     for (let i = 0; i < N; i++) total += (await S.playSlot(false, gen)).win;
-    let buy = 0;
-    const B = 6_000;
-    for (let i = 0; i < B; i++) buy += (await S.playSlot(true, gen)).win;
-    // 변동성이 커서 범위를 넓게 잡는다 (정밀 보정은 scratch 시뮬레이션 수백만 회로)
     expect(total / N).toBeGreaterThan(0.85);
     expect(total / N).toBeLessThan(1.1);
-    expect(buy / B / S.BUY_COST).toBeGreaterThan(0.85);
-    expect(buy / B / S.BUY_COST).toBeLessThan(1.1);
   }, 120_000);
-  it('engine charges 100× for buy and pays win × bet', async () => {
+  it('bonus buy is refused; a spin costs the bet and pays win × bet', async () => {
     const s = rich();
-    const res = await S.playSlot(true, (j) => floatsAt('x', 'y', 0, j * S.SPIN_ROUNDS, S.SPIN_FLOATS));
+    const res = await S.playSlot(false, (j) => floatsAt('x', 'y', 0, j * S.SPIN_ROUNDS, S.SPIN_FLOATS));
     const before = s.balance;
-    const { rec } = E.betSlot(s, { amount: 0.5, buy: true }, res, META, T0);
-    expect(rec.amount).toBe(50);
+    const { rec } = E.betSlot(s, { amount: 0.5, buy: false }, res, META, T0);
+    expect(rec.amount).toBe(0.5);
     expect(rec.payout).toBeCloseTo(0.5 * res.win, 6);
-    expect(s.balance).toBeCloseTo(before - 50 + rec.payout, 6);
-    expect(() => E.betSlot({ ...rich(), balance: 10 }, { amount: 0.5, buy: true }, res, META, T0)).toThrow();
+    expect(s.balance).toBeCloseTo(before - 0.5 + rec.payout, 6);
+    expect(() => E.betSlot(rich(), { amount: 0.5, buy: true }, res, META, T0)).toThrow();
   });
   it('never exceeds max win', async () => {
     const rnd = mulberry(5);

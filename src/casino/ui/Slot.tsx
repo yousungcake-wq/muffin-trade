@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { BetPanel, useBetAmount } from './BetPanel';
+import { BetPanel, SelectField, useBetAmount } from './BetPanel';
 import { GameLayout, RecentStrip } from './Layout';
 import { playSlot } from '../play';
-import { BOMB, BUY_COST, FS_RETRIGGER, MAX_WIN, PAYS, SCATTER, SCATTER_PAY, SLOT_COLS, SLOT_ROWS, fallMap, type Cell, type SlotSpin } from '../slot';
+import { BOMB, FS_RETRIGGER, MAX_WIN, PAYS, SCATTER, SCATTER_PAY, SLOT_COLS, SLOT_ROWS, SLOT_RTP, fallMap, type Cell, type SlotSpin } from '../slot';
 import { hold } from '../reveal';
-import { useGame } from '../../ui';
 import { fmtUsd } from '../../lib/format';
 import { sfx } from '../../fx/sound';
 
@@ -41,7 +40,6 @@ function freshTiles(grid: Cell[], stagger: number): Tile[] {
 
 export function SlotGame() {
   const [amount, amountText, setAmount] = useBetAmount('slot');
-  const balance = useGame((g) => g.balance);
   const [tiles, setTiles] = useState<Tile[]>(() => freshTiles(Array.from({ length: SLOT_COLS * SLOT_ROWS }, (_, i) => ({ s: (i * 7 + (i >> 2)) % 9 })), 0));
   const [exploding, setExploding] = useState<Set<number>>(new Set());
   const [glow, setGlow] = useState<Set<number>>(new Set());
@@ -53,7 +51,6 @@ export function SlotGame() {
   const [fs, setFs] = useState<{ left: number; total: number; played: number } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [turbo, setTurboRaw] = useState(() => localStorage.getItem(TURBO_KEY) === '1');
-  const [buyOpen, setBuyOpen] = useState(false);
   const spd = useRef(1);
   const alive = useRef(true);
   const releaseRef = useRef<() => void>(() => {});
@@ -150,15 +147,14 @@ export function SlotGame() {
     void amt;
   };
 
-  const run = async (amt: number, buy: boolean) => {
+  const run = async (amt: number) => {
     if (busy) return undefined;
     setBusy(true);
-    setBuyOpen(false);
     spd.current = turbo ? 0.45 : 1;
     setWin(0);
     setFs(null);
     setStepText(null);
-    const r = await playSlot({ amount: amt, buy });
+    const r = await playSlot({ amount: amt, buy: false });
     if (!r) {
       setBusy(false);
       return undefined;
@@ -182,7 +178,7 @@ export function SlotGame() {
         setGlow(new Set());
       }
       sfx.fanfare(true);
-      await showBanner({ kind: 'fs', big: 'FREE SPINS', small: buy ? `보너스 구매 · 10회` : `머핀 ${sc}개 · 10회${res.base?.scatterPay ? ` · +${fmtX(res.base.scatterPay)}` : ''}` }, 1700);
+      await showBanner({ kind: 'fs', big: 'FREE SPINS', small: `머핀 ${sc}개 · 10회${res.base?.scatterPay ? ` · +${fmtX(res.base.scatterPay)}` : ''}` }, 1700);
       let left = 10;
       let tot = 0;
       setFs({ left, total: 0, played: 0 });
@@ -213,41 +209,12 @@ export function SlotGame() {
     return r.rec;
   };
 
-  const buyCost = Math.round(amount * BUY_COST * 100) / 100;
-  const canBuy = !busy && buyCost <= balance + 1e-9 && amount > 0;
-
-  const action = (
-    <>
-      <button className="btn-bet slot-spin" disabled={busy} onClick={() => run(amount, false)}>
-        {busy ? (fs ? '프리스핀 중' : '스핀 중') : '스핀'}
-      </button>
-      <div className="slot-row">
-        <button className={'slot-buy' + (buyOpen ? ' open' : '')} disabled={busy} onClick={() => setBuyOpen((v) => !v)}>
-          보너스 구매 <small>{fmtUsd(buyCost)} USDT</small>
-        </button>
-        <button className={'slot-turbo' + (turbo ? ' on' : '')} onClick={() => setTurbo(!turbo)} aria-pressed={turbo}>
-          ⚡ 터보
-        </button>
-      </div>
-      {buyOpen && (
-        <div className="slot-buy-confirm">
-          <p>
-            베팅의 <b>{BUY_COST}배</b>로 프리스핀 10회를 바로 시작해요.
-          </p>
-          <button className="btn-bet" disabled={!canBuy} onClick={() => run(amount, true)}>
-            {fmtUsd(buyCost)} USDT 구매
-          </button>
-        </div>
-      )}
-    </>
-  );
-
   const cellAt = (i: number) => ({ col: Math.floor(i / SLOT_ROWS), row: i % SLOT_ROWS });
 
   return (
     <GameLayout
       game="slot"
-      rtp={97}
+      rtp={Math.round(SLOT_RTP * 1000) / 10}
       panel={
         <BetPanel
           game="slot"
@@ -255,11 +222,20 @@ export function SlotGame() {
           amountText={amountText}
           setAmount={setAmount}
           locked={busy}
-          action={action}
-          onBet={(amt) => run(amt, false)}
+          onBet={(amt) => run(amt)}
           autoGap={turbo ? 150 : 400}
           betLabel="스핀"
-        />
+        >
+          <SelectField
+            label="속도"
+            value={turbo ? 'turbo' : 'normal'}
+            options={[
+              { value: 'normal', label: '보통' },
+              { value: 'turbo', label: '터보' },
+            ]}
+            onChange={(v) => setTurbo(v === 'turbo')}
+          />
+        </BetPanel>
       }
       stage={
         <div className={'stage slot-stage' + (fs ? ' free' : '')} onClick={() => busy && (spd.current = 0.12)}>
@@ -271,7 +247,7 @@ export function SlotGame() {
                 <span className={'sl-chip total' + (fs.total ? ' on' : '')}>TOTAL ×{fs.total || 0}</span>
               </>
             ) : (
-              <span className="sl-title">MUFFIN BLAST</span>
+              <span className="sl-title">SLOT</span>
             )}
           </div>
           <div className={'sl-board' + (falling ? ' out' : '')}>
@@ -335,7 +311,7 @@ export function SlotGame() {
           <p>
             6×5 판 어디에든 같은 그림이 8개 이상이면 당첨. 당첨 그림은 터지고 위에서 새 그림이 떨어져 연쇄(텀블)가 이어져요. 배율 폭탄(×2~×500)은 그 스핀에 당첨이 있을 때
             모두 더해 곱해져요. 황금 머핀 🧁 4개 이상이면 프리스핀 10회 (4개 {SCATTER_PAY[4]}× · 5개 {SCATTER_PAY[5]}× · 6개 이상 {SCATTER_PAY[6]}×). 프리스핀에선 배율 폭탄이
-            TOTAL 에 계속 쌓이고, 머핀 3개면 +{FS_RETRIGGER}회. 최대 당첨 {MAX_WIN.toLocaleString()}×. RTP 약 97% (시뮬레이션).
+            TOTAL 에 계속 쌓이고, 머핀 3개면 +{FS_RETRIGGER}회. 최대 당첨 {MAX_WIN.toLocaleString()}×. RTP 약 {(SLOT_RTP * 100).toFixed(1)}% (시뮬레이션).
           </p>
           <table className="sl-pays">
             <thead>
