@@ -30,9 +30,6 @@ const RELEASES = 'https://github.com/yousungcake-wq/muffin-trade/releases/latest
 /** 바로가기 (주소만 담은 링크) */
 const QUICK: Link[] = [
   { title: 'YouTube', url: 'https://m.youtube.com' },
-  { title: '치지직', url: 'https://chzzk.naver.com' },
-  { title: 'SOOP', url: 'https://www.sooplive.co.kr' },
-  { title: 'Twitch', url: 'https://m.twitch.tv' },
   { title: '네이버', url: 'https://m.naver.com' },
   { title: 'Google', url: 'https://www.google.com' },
 ];

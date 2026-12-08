@@ -243,6 +243,22 @@ export class UserDO extends DurableObject<Env> {
     });
   }
 
+  /** 사용 기록(베팅·거래·입출금 내역) 삭제. 잔고·자산은 그대로 */
+  wipeHistory(secret: string, password: string): Promise<Simple> {
+    return this.run(async () => {
+      const h = await this.check(secret);
+      if (!h) return fail(401, '다시 로그인해 주세요.');
+      if (!(await verifyPassword(password, this.auth!.pw))) return fail(403, '비밀번호가 맞지 않아요.');
+      if (!this.state) return fail(404, '계정을 찾을 수 없어요.');
+      await this.commit(async (d) => {
+        d.bets = [];
+        d.trades = [];
+        d.ledger = [];
+      });
+      return { ok: true as const };
+    });
+  }
+
   deleteAccount(secret: string, password: string): Promise<Simple> {
     return this.run(async () => {
       const h = await this.check(secret);

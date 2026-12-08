@@ -5,9 +5,10 @@ import { market } from './market/feed';
 import { equityOf, inPlay, lockedInOrders, pnlOf } from './engine/game';
 import { getPrices } from './market/feed';
 import { DEFAULT_LEVERAGE } from './engine/config';
+import type { GameState } from './engine/types';
 
 /** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
-export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser';
+export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records';
 export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot';
 export const CASINO_GAMES: CasinoGame[] = ['slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno'];
 
@@ -36,7 +37,7 @@ function parseHash(): { page: Page; game: CasinoGame | null } {
   if (a === 'casino') return (CASINO_GAMES as string[]).includes(b) ? { page: 'casino', game: b as CasinoGame } : { page: 'games', game: null };
   if (a === 'crypto') return { page: 'markets', game: null };
   if (a === 'futures' || a === 'trade') return { page: 'futures', game: null };
-  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness' || a === 'browser') return { page: a, game: null };
+  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness' || a === 'browser' || a === 'records') return { page: a, game: null };
   return { page: 'lobby', game: null };
 }
 
@@ -112,11 +113,8 @@ export function useNow(ms = 1000) {
   return now;
 }
 
-/** 계정 요약 (가격 변동마다 재계산) */
-export function useAccount() {
-  useMarket((m) => m.rev);
-  const s = useGame((g) => g);
-  const prices = getPrices();
+/** 계정 요약: 총 자산 · 증거금 · 미실현 손익 · 게임 진행 중 */
+export function accountOf(s: GameState, prices: ReturnType<typeof getPrices>) {
   let upnl = 0;
   let posMargin = 0;
   for (const p of Object.values(s.positions)) {
@@ -132,6 +130,13 @@ export function useAccount() {
     posMargin,
     orderMargin: lockedInOrders(s),
   };
+}
+
+/** 계정 요약 (가격 변동마다 재계산) */
+export function useAccount() {
+  useMarket((m) => m.rev);
+  const s = useGame((g) => g);
+  return accountOf(s, getPrices());
 }
 
 export function useSymbolLeverage(symbol: string) {

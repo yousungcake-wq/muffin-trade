@@ -228,6 +228,18 @@ export const I = {
       <path d="M4 10h16M9 3v4M15 3v4M9.5 14.5l1.8 1.8 3.5-3.5" />
     </svg>
   ),
+  Lock: (p: P) => (
+    <svg {...base(p)}>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" />
+    </svg>
+  ),
+  Share: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M12 15V4M8 8l4-4 4 4" />
+      <path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
+    </svg>
+  ),
   Receipt: (p: P) => (
     <svg {...base(p)}>
       <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />

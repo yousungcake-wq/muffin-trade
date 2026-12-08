@@ -11,6 +11,7 @@ import { AuthPage, Splash } from './pages/Auth';
 import { openExternal, startNative, update } from './native';
 import { startBrowser } from './browser/panel';
 import { startWatchBonus } from './browser/watch';
+import { startActivityLog } from './records/activity';
 import './fx.css';
 import '@fontsource-variable/outfit';
 import './styles.css';
@@ -25,6 +26,7 @@ startPrefsSync();
 startNative();
 startBrowser();
 startWatchBonus();
+startActivityLog();
 // 서버에서 첫 상태를 받은 뒤에 결과 연출 감시를 시작 (예전 기록에 연출이 터지지 않게)
 startEngine(startFxWatch);
 startMarket();

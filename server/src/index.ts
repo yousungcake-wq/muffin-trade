@@ -5,6 +5,7 @@
  *  POST /api/logout   (Authorization: Bearer token)
  *  POST /api/password {old, new} (Bearer)
  *  POST /api/delete   {password} (Bearer)             → 계정과 모든 데이터 삭제
+ *  POST /api/wipe     {password} (Bearer)             → 사용 기록만 삭제
  *  GET  /api/ws?token=…                                → 실시간 연결 (게임 요청·상태 동기화)
  *  GET  /api/session (Bearer)                         → 토큰 확인
  *  GET  /api/health
@@ -105,6 +106,14 @@ export default {
           if (!t) return err(401, '다시 로그인해 주세요.');
           const b = await body(req);
           const r = await userStub(env, t.username).deleteAccount(t.secret, String(b.password ?? ''));
+          return r.ok ? json(r) : err(r.status, r.error);
+        }
+
+        case '/api/wipe': {
+          const t = bearer(req);
+          if (!t) return err(401, '다시 로그인해 주세요.');
+          const b = await body(req);
+          const r = await userStub(env, t.username).wipeHistory(t.secret, String(b.password ?? ''));
           return r.ok ? json(r) : err(r.status, r.error);
         }
 

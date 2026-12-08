@@ -76,3 +76,6 @@ export async function deleteAccount(password: string) {
   replacePrefs({});
   location.reload();
 }
+
+/** 서버에 남은 사용 기록(베팅·거래·입출금 내역) 삭제. 비밀번호 확인 */
+export const wipeHistory = (password: string) => post('/api/wipe', { password }, getToken());

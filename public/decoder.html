@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>MuffinX 기록 열기</title>
+<!--
+  MuffinX 기록 열기 도구. 이 파일 하나로 동작하고, 아무 데도 접속하지 않는다.
+  - 새 열쇠 만들기: P-256 열쇠 쌍을 만들고, 여는 열쇠(개인 키)는 내 비밀번호로 잠가 파일로 저장한다.
+    공개 열쇠만 앱에 넣는다. 공개 열쇠로는 잠그기만 할 수 있다.
+  - 기록 열기: 열쇠 파일 + 비밀번호로 개인 키를 풀고, 기록(.txt)을 복호화해 보여 준다.
+  형식은 src/records/seal.ts 와 같다.
+-->
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --line:#2a313c; --text:#e6edf3; --muted:#8b949e; --acc:#a3e635; --bad:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 14px 60px; }
+  h1 { font-size: 20px; margin: 0 0 14px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .muted { color:var(--muted); }
+  .small { font-size: 13px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin: 8px 0; }
+  input[type=password], input[type=text], textarea { background:#0b0f14; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; flex:1; min-width: 200px; }
+  textarea { width:100%; min-height: 90px; font: 12px/1.4 ui-monospace, monospace; }
+  button { background:var(--acc); color:#0b0f14; border:0; border-radius:10px; padding:10px 16px; font:inherit; font-weight:700; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  .err { color:var(--bad); }
+  .ok { color:var(--acc); }
+  code.key { display:block; word-break:break-all; background:#0b0f14; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:12px; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin: 10px 0; }
+  .tabs button { background:transparent; color:var(--muted); border:1px solid var(--line); padding:6px 12px; font-weight:600; }
+  .tabs button.on { color:#0b0f14; background:var(--acc); border-color:var(--acc); }
+  table { width:100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align: top; }
+  th { color:var(--muted); font-weight:600; position: sticky; top: 0; background: var(--card); }
+  td.t { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+  td.k { white-space: nowrap; font-weight: 600; }
+  td a { color: #7dd3fc; word-break: break-all; }
+  .scroll { max-height: 70vh; overflow: auto; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; margin:0; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:8px; }
+  .stat { background:#0b0f14; border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .stat b { display:block; font-size: 15px; }
+  label.chk { display:flex; gap:6px; align-items:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MuffinX 기록 열기</h1>
+
+  <section class="card" id="keyCard">
+    <h2>1. 열쇠</h2>
+    <div id="keyState" class="muted small">열쇠가 없어요.</div>
+    <div class="row">
+      <label class="ghost"><input type="file" id="keyFile" accept=".txt,text/plain" hidden /><button class="ghost" type="button" onclick="keyFile.click()">열쇠 파일 불러오기</button></label>
+      <button class="ghost" type="button" id="newKeyBtn">새 열쇠 만들기</button>
+      <button class="ghost" type="button" id="forgetBtn" hidden>이 브라우저에서 열쇠 지우기</button>
+    </div>
+    <div id="newKey" hidden>
+      <p class="small muted">비밀번호는 어디에도 저장되지 않아요. 잊어버리면 기록을 열 수 없어요. 길게(12자 이상) 만드세요.</p>
+      <div class="row"><input type="password" id="np1" placeholder="비밀번호" autocomplete="new-password" /></div>
+      <div class="row"><input type="password" id="np2" placeholder="비밀번호 확인" autocomplete="new-password" /></div>
+      <div class="row"><button type="button" id="makeBtn">만들기</button><span id="makeMsg" class="small"></span></div>
+    </div>
+    <div id="pubBox" hidden>
+      <p class="small">공개 열쇠 (앱에 넣는 값 · 남에게 보여도 안전해요)</p>
+      <code class="key" id="pubKey"></code>
+      <div class="row"><button class="ghost" type="button" id="copyPub">복사</button></div>
+    </div>
+    <label class="chk small muted"><input type="checkbox" id="remember" /> 이 브라우저에 열쇠 파일 기억하기 (비밀번호는 기억하지 않아요)</label>
+  </section>
+
+  <section class="card">
+    <h2>2. 기록 열기</h2>
+    <div class="row"><input type="password" id="pass" placeholder="열쇠 비밀번호" autocomplete="current-password" /></div>
+    <div class="row">
+      <input type="file" id="logFiles" accept=".txt,text/plain" multiple hidden />
+      <button class="ghost" type="button" onclick="logFiles.click()">기록 파일 고르기 (.txt, 여러 개 가능)</button>
+      <span id="fileNames" class="small muted"></span>
+    </div>
+    <textarea id="paste" placeholder="또는 기록 내용을 여기에 붙여넣기"></textarea>
+    <div class="row"><button type="button" id="openBtn">열기</button><span id="openMsg" class="small"></span></div>
+  </section>
+
+  <div id="out"></div>
+</main>
+
+<script>
+'use strict';
+const C = crypto.subtle;
+const te = new TextEncoder();
+const td = new TextDecoder();
+const KEY_MAGIC = 'MUFFINX-KEY-1';
+const INFO = 'muffinx-log-v1';
+const PBKDF2_ITER = 600000;
+const STORE = 'muffinx-decoder-key';
+const $ = (id) => document.getElementById(id);
+
+const toB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = (s) => { const b = atob(s.replace(/\s+/g, '')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+if (!window.isSecureContext || !C) document.body.innerHTML = '<main><p class="err">이 브라우저에서는 암호 기능을 쓸 수 없어요. 최신 Chrome/Edge/Safari/Firefox 에서 파일을 직접 열거나 https 주소로 열어 주세요.</p></main>';
+
+// ── 열쇠 ───────────────────────────────────────────────────
+let keyText = null;    // 열쇠 파일 내용 (개인 키는 비밀번호로 잠긴 상태)
+let privKey = null;    // 풀린 개인 키 (이 탭 메모리에만)
+let privFor = null;    // 어떤 비밀번호/열쇠로 풀었는지
+
+function parseKey(text) {
+  const lines = text.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines[0] !== KEY_MAGIC) throw new Error('열쇠 파일이 아니에요.');
+  const pub = (lines.find((l) => l.startsWith('PUBLIC ')) || '').slice(7);
+  const sealed = lines.slice(1).filter((l) => !l.startsWith('PUBLIC ') && !l.startsWith('#')).join('');
+  if (!pub || !sealed) throw new Error('열쇠 파일이 손상됐어요.');
+  return { pub, sealed: fromB64(sealed) };
+}
+
+async function passKey(pass, salt, usage) {
+  const base = await C.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return C.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITER }, base, { name: 'AES-GCM', length: 256 }, false, [usage]);
+}
+
+function setKey(text, fromStore) {
+  const k = parseKey(text);
+  keyText = text;
+  privKey = null;
+  $('keyState').innerHTML = '<span class="ok">열쇠 준비됨</span>' + (fromStore ? ' · 이 브라우저에 기억된 열쇠' : '');
+  $('pubKey').textContent = k.pub;
+  $('pubBox').hidden = false;
+  $('forgetBtn').hidden = !localStorage.getItem(STORE);
+  if ($('remember').checked) { localStorage.setItem(STORE, text); $('forgetBtn').hidden = false; }
+}
+
+function download(name, text, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+$('newKeyBtn').onclick = () => {
+  if (keyText && !confirm('이미 열쇠가 있어요. 새로 만들면 예전 열쇠로 잠긴 기록은 예전 열쇠로만 열 수 있어요. 계속할까요?')) return;
+  $('newKey').hidden = !$('newKey').hidden;
+};
+
+$('makeBtn').onclick = async () => {
+  const a = $('np1').value, b = $('np2').value;
+  const msg = $('makeMsg');
+  msg.className = 'small err';
+  if (a.length < 12) return (msg.textContent = '12자 이상으로 만들어 주세요.');
+  if (a !== b) return (msg.textContent = '두 비밀번호가 달라요.');
+  msg.className = 'small muted'; msg.textContent = '만드는 중…';
+  $('makeBtn').disabled = true;
+  try {
+    const pair = await C.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const pub = new Uint8Array(await C.exportKey('raw', pair.publicKey));
+    const pkcs8 = new Uint8Array(await C.exportKey('pkcs8', pair.privateKey));
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const k = await passKey(a, salt, 'encrypt');
+    const ct = new Uint8Array(await C.encrypt({ name: 'AES-GCM', iv, additionalData: pub }, k, pkcs8));
+    pkcs8.fill(0);
+    const blob = new Uint8Array(salt.length + iv.length + ct.length);
+    blob.set(salt, 0); blob.set(iv, 16); blob.set(ct, 28);
+    const text = `${KEY_MAGIC}\n# MuffinX 기록 열쇠. 비밀번호와 함께 있어야 열려요. 다른 사람에게 주지 마세요.\nPUBLIC ${toB64(pub)}\n${toB64(blob).replace(/.{1,76}/g, '$&\n')}`;
+    download('muffinx-private-key.txt', text);
+    setKey(text, false);
+    $('np1').value = $('np2').value = '';
+    $('newKey').hidden = true;
+    msg.className = 'small ok';
+    msg.textContent = '';
+    $('keyState').innerHTML = '<span class="ok">새 열쇠를 만들고 muffinx-private-key.txt 로 저장했어요.</span> 파일을 안전한 곳에 백업하고, 아래 공개 열쇠를 앱에 넣으세요.';
+  } catch (e) {
+    msg.className = 'small err'; msg.textContent = '실패: ' + e.message;
+  }
+  $('makeBtn').disabled = false;
+};
+
+$('keyFile').onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { setKey(await f.text(), false); } catch (err) { $('keyState').innerHTML = '<span class="err">' + esc(err.message) + '</span>'; }
+  e.target.value = '';
+};
+
+$('remember').onchange = () => {
+  if ($('remember').checked && keyText) { localStorage.setItem(STORE, keyText); $('forgetBtn').hidden = false; }
+  if (!$('remember').checked) { localStorage.removeItem(STORE); $('forgetBtn').hidden = true; }
+};
+$('forgetBtn').onclick = () => { localStorage.removeItem(STORE); $('remember').checked = false; $('forgetBtn').hidden = true; };
+$('copyPub').onclick = () => navigator.clipboard?.writeText($('pubKey').textContent).then(() => ($('copyPub').textContent = '복사됨'));
+
+try { const saved = localStorage.getItem(STORE); if (saved) { $('remember').checked = true; setKey(saved, true); } } catch {}
+
+async function unlock(pass) {
+  if (!keyText) throw new Error('먼저 열쇠 파일을 불러오세요.');
+  if (privKey && privFor === keyText + '\0' + pass) return privKey;
+  const { pub, sealed } = parseKey(keyText);
+  const k = await passKey(pass, sealed.slice(0, 16), 'decrypt');
+  let pkcs8;
+  try { pkcs8 = await C.decrypt({ name: 'AES-GCM', iv: sealed.slice(16, 28), additionalData: fromB64(pub) }, k, sealed.slice(28)); }
+  catch { throw new Error('열쇠 비밀번호가 맞지 않아요.'); }
+  privKey = await C.importKey('pkcs8', pkcs8, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+  privFor = keyText + '\0' + pass;
+  return privKey;
+}
+
+// ── 기록 복호화 ─────────────────────────────────────────────
+async function gunzip(u8) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 압축 해제를 지원하지 않아요. 최신 브라우저를 써 주세요.');
+  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+async function openLog(text, priv) {
+  const b64 = text.replace(/[^A-Za-z0-9+/=]/g, '');
+  let raw;
+  try { raw = fromB64(b64); } catch { throw new Error('기록 파일이 아니에요.'); }
+  if (raw.length < 64 + 12 + 16 + 5) throw new Error('기록 파일이 아니에요.');
+  const head = raw.slice(0, 64);
+  const iv = raw.slice(64, 76);
+  const ct = raw.slice(76);
+  const ephRaw = new Uint8Array(65);
+  ephRaw[0] = 4;
+  ephRaw.set(head, 1);
+  let key;
+  try {
+    const eph = await C.importKey('raw', ephRaw, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const shared = await C.deriveBits({ name: 'ECDH', public: eph }, priv, 256);
+    const hk = await C.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+    key = await C.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: ephRaw, info: te.encode(INFO) }, hk, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  } catch { throw new Error('기록 파일이 아니거나 손상됐어요.'); }
+  let inner;
+  try { inner = new Uint8Array(await C.decrypt({ name: 'AES-GCM', iv, additionalData: head }, key, ct)); }
+  catch { throw new Error('이 열쇠로 잠긴 기록이 아니거나 파일이 손상됐어요.'); }
+  const len = new DataView(inner.buffer).getUint32(1);
+  let body = inner.slice(5, 5 + len);
+  if (inner[0] === 1) body = await gunzip(body);
+  return JSON.parse(td.decode(body));
+}
+
+let pending = [];
+$('logFiles').onchange = (e) => {
+  pending = [...e.target.files];
+  $('fileNames').textContent = pending.map((f) => f.name).join(', ');
+};
+
+$('openBtn').onclick = async () => {
+  const msg = $('openMsg');
+  msg.className = 'small muted'; msg.textContent = '여는 중…';
+  $('openBtn').disabled = true;
+  try {
+    const priv = await unlock($('pass').value);
+    const items = [];
+    for (const f of pending) items.push({ name: f.name, text: await f.text() });
+    if ($('paste').value.trim()) items.push({ name: '붙여넣은 기록', text: $('paste').value });
+    if (!items.length) throw new Error('기록 파일을 고르거나 붙여넣어 주세요.');
+    $('out').innerHTML = '';
+    let ok = 0;
+    for (const it of items) {
+      try { render(it.name, await openLog(it.text, priv)); ok++; }
+      catch (err) { const d = document.createElement('section'); d.className = 'card'; d.innerHTML = `<h2>${esc(it.name)}</h2><p class="err">${esc(err.message)}</p>`; $('out').append(d); }
+    }
+    msg.className = 'small ' + (ok ? 'ok' : 'err');
+    msg.textContent = `${ok}/${items.length}개 열었어요.`;
+  } catch (err) {
+    msg.className = 'small err'; msg.textContent = err.message;
+  }
+  $('openBtn').disabled = false;
+};
+
+// ── 보여 주기 ───────────────────────────────────────────────
+const KST = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const when = (t) => (t ? KST.format(new Date(t)) : '');
+const num = (n, d = 2) => (typeof n === 'number' ? n.toLocaleString('ko-KR', { maximumFractionDigits: d }) : esc(n));
+const link = (u) => (u ? `<a href="${esc(u)}" target="_blank" rel="noreferrer noopener">${esc(u)}</a>` : '');
+
+const ACT_LABEL = { open: '앱 열기', page: '화면', web: '방문', video: '영상 시작', 'video-end': '영상 끝', error: '오류', hide: '백그라운드', show: '돌아옴', export: '내보내기' };
+
+function actDetail(a) {
+  const d = a.d || {};
+  switch (a.k) {
+    case 'page': return esc(d.p);
+    case 'web': return `${esc(d.title)}<br>${link(d.url)}`;
+    case 'video': return `${esc(d.title)} <span class="muted">(${esc(d.mode)})</span><br>${link(d.url)}`;
+    case 'video-end': return `${esc(d.title)} · <b>${Math.floor((d.sec || 0) / 60)}분 ${(d.sec || 0) % 60}초</b><br>${link(d.url)}`;
+    case 'open': return `v${esc(d.v)} · ${d.native ? '앱' : '웹'} · ${esc(d.screen)}<br><span class="muted small">${esc(d.ua)}</span>`;
+    case 'error': return `<span class="err">${esc(d.msg)}</span> <span class="muted small">${esc(d.src)}${d.line ? ':' + d.line : ''}</span>`;
+    default: return Object.keys(d).length ? `<pre>${esc(JSON.stringify(d))}</pre>` : '';
+  }
+}
+
+function table(head, rows) {
+  if (!rows.length) return '<p class="muted">없어요.</p>';
+  return `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+const GAME_NAME = { dice: 'Dice', limbo: 'Limbo', mines: 'Mines', hilo: 'HiLo', plinko: 'Plinko', keno: 'Keno', crash: 'Crash', chicken: 'Chicken', moles: 'Moles', flip: 'Flip', viper: 'Viper', balloon: 'Balloon', slot: 'SLOT', binary: '바이너리' };
+const LEDGER_NAME = { attendance: '출석', box: '랜덤박스', migration: '이전', farm: '농장', moneybox: '저금통', watch: '영상 보너스', night: '야간 보너스' };
+const usd = (n) => (typeof n === 'number' ? n.toFixed(2) : '-');
+const signed = (n) => (typeof n === 'number' ? (n >= 0 ? '+' : '') + n.toFixed(2) : '-');
+
+/** 사람이 읽는 텍스트 로그 */
+function textLog(L) {
+  const g = L.game || {};
+  const w = L.wallet || {};
+  const out = [];
+  const line = (s = '') => out.push(s);
+  const hr = (t) => { line(); line('━━━━ ' + t + ' ' + '━'.repeat(Math.max(4, 40 - t.length))); };
+  line('MuffinX 사용 기록');
+  line(`계정      ${L.user}`);
+  line(`내보낸 시각 ${when(L.at)} (KST)`);
+  line(`앱        v${L.app} · ${L.device && L.device.native ? '안드로이드 앱' : '웹'}`);
+  line(`기기      ${L.device && L.device.ua}`);
+  line(`화면/언어  ${L.device && L.device.screen} · ${L.device && L.device.lang} · ${L.device && L.device.tz}`);
+
+  hr('지갑');
+  line(`총 자산가치   ${usd(w.total)} USDT`);
+  line(`사용 가능     ${usd(w.available)}`);
+  line(`선물 증거금   ${usd(w.futuresMargin)}  (포지션 ${usd(w.positionMargin)} · 주문 ${usd(w.orderMargin)})`);
+  line(`미실현 PnL    ${signed(w.upnl)}`);
+  line(`게임 진행 중  ${usd(w.inPlay)}`);
+  if (g.stats) line(`누적: 베팅 ${usd(g.stats.wagered)} · 카지노 손익 ${signed(g.stats.betProfit)} · 선물 실현 ${signed(g.stats.realized)}`);
+  const pos = Object.values(g.positions || {});
+  if (pos.length) {
+    line('포지션:');
+    for (const p of pos) line(`  ${p.symbol} ${p.side} ${p.leverage}x · 수량 ${p.qty} · 진입 ${p.entry} · 현재 ${(w.marks || {})[p.symbol] ?? '-'} · 증거금 ${usd(p.margin)}`);
+  }
+  if ((g.orders || []).length) { line('대기 주문:'); for (const o of g.orders) line(`  ${o.symbol} ${o.side} ${o.type || ''} ${o.price ?? ''} · 수량 ${o.qty}`); }
+  if ((g.binary || []).length) { line('바이너리 진행 중:'); for (const b of g.binary) line(`  ${b.symbol} ${b.direction === 'up' ? '상승' : '하락'} · ${usd(b.amount)} USDT · 행사가 ${b.strike} · 만기 ${when(b.expiresAt)}`); }
+  const act = Object.entries(g.active || {}).filter(([, v]) => v);
+  if (act.length) { line('진행 중인 게임:'); for (const [k, v] of act) line(`  ${GAME_NAME[k] || k} · ${usd(v.amount)} USDT${v.multiplier ? ' · ' + v.multiplier + '×' : ''}`); }
+
+  const acts = L.activity || [];
+  const vids = acts.filter((a) => a.k === 'video-end');
+  hr(`영상 시청 (${vids.length}회 · ${Math.round(vids.reduce((s, a) => s + (a.d.sec || 0), 0) / 60)}분)`);
+  for (const a of vids) line(`${when(a.t)}  ${String(Math.floor(a.d.sec / 60)).padStart(3)}분 ${String(a.d.sec % 60).padStart(2, '0')}초  ${a.d.title}  ${a.d.url}`);
+
+  const webs = acts.filter((a) => a.k === 'web');
+  hr(`브라우징 (${webs.length}건)`);
+  for (const a of webs) line(`${when(a.t)}  ${a.d.title || '(제목 없음)'}  ${a.d.url}`);
+
+  const bets = L.bets || [];
+  hr(`최근 게임 (${bets.length}판)`);
+  for (const b of bets) line(`${when(b.time)}  ${(GAME_NAME[b.game] || b.game).padEnd(8)} 베팅 ${usd(b.amount).padStart(9)}  ${String(b.multiplier).padStart(8)}×  받음 ${usd(b.payout).padStart(10)}  ${b.detail || ''}`);
+
+  hr(`선물 거래 (${(g.trades || []).length}건)`);
+  for (const t of g.trades || []) line(`${when(t.time)}  ${t.symbol} ${t.side} ${t.action} · 수량 ${t.qty} @ ${t.price} · ${t.leverage}x · 손익 ${signed(t.pnl)}`);
+
+  hr(`보상 · 입출금 (${(g.ledger || []).length}건)`);
+  for (const l of g.ledger || []) line(`${when(l.time)}  ${(LEDGER_NAME[l.kind] || l.kind).padEnd(8)} ${signed(l.amount).padStart(10)}  ${l.note || ''}`);
+
+  hr(`앱 사용 흐름 (${acts.length}건)`);
+  for (const a of acts) {
+    const d = a.d || {};
+    let txt = '';
+    if (a.k === 'page') txt = '화면 ' + d.p;
+    else if (a.k === 'web') txt = '방문 ' + (d.title || '') + ' ' + d.url;
+    else if (a.k === 'video') txt = '영상 시작 ' + (d.title || '') + ' ' + d.url;
+    else if (a.k === 'video-end') txt = `영상 끝 (${d.sec}초) ` + (d.title || '');
+    else if (a.k === 'open') txt = `앱 열기 v${d.v}`;
+    else if (a.k === 'error') txt = '오류 ' + d.msg + (d.src ? ` (${d.src}:${d.line})` : '');
+    else txt = ACT_LABEL[a.k] || a.k;
+    line(`${when(a.t)}  ${txt}`);
+  }
+  return out.join('\n');
+}
+
+function render(name, L) {
+  const g = L.game || {};
+  const w = L.wallet || {};
+  const act = (L.activity || []).slice().reverse();
+  const bets = L.bets || [];
+  const ledger = g.ledger || [];
+  const trades = g.trades || [];
+  const videos = act.filter((a) => a.k === 'video-end');
+  const webs = act.filter((a) => a.k === 'web');
+  const watchSec = videos.reduce((s, a) => s + ((a.d && a.d.sec) || 0), 0);
+  const wager = bets.reduce((s, b) => s + (b.amount || 0), 0);
+  const won = bets.reduce((s, b) => s + (b.payout || 0), 0);
+  const games = {};
+  for (const b of bets) games[b.game] = (games[b.game] || 0) + 1;
+  const text = textLog(L);
+  const base = name.replace(/\.txt$/, '');
+
+  const sec = document.createElement('section');
+  sec.className = 'card';
+  const tabs = {
+    요약: `<div class="grid">
+      <div class="stat"><span class="muted small">계정</span><b>${esc(L.user)}</b></div>
+      <div class="stat"><span class="muted small">내보낸 시각 (KST)</span><b>${when(L.at)}</b></div>
+      <div class="stat"><span class="muted small">앱 버전</span><b>${esc(L.app)} · ${L.device && L.device.native ? '앱' : '웹'}</b></div>
+      <div class="stat"><span class="muted small">총 자산가치</span><b>${num(w.total)} USDT</b></div>
+      <div class="stat"><span class="muted small">사용 가능</span><b>${num(w.available)}</b></div>
+      <div class="stat"><span class="muted small">선물 증거금</span><b>${num(w.futuresMargin)}</b></div>
+      <div class="stat"><span class="muted small">미실현 PnL</span><b>${num(w.upnl)}</b></div>
+      <div class="stat"><span class="muted small">게임 진행 중</span><b>${num(w.inPlay)}</b></div>
+      <div class="stat"><span class="muted small">브라우징</span><b>${webs.length}건</b></div>
+      <div class="stat"><span class="muted small">영상 시청</span><b>${videos.length}회 · ${Math.round(watchSec / 60)}분</b></div>
+      <div class="stat"><span class="muted small">최근 게임</span><b>${bets.length}판</b></div>
+      <div class="stat"><span class="muted small">베팅 / 받은 금액</span><b>${num(wager)} / ${num(won)}</b></div>
+      <div class="stat"><span class="muted small">오류</span><b>${act.filter((a) => a.k === 'error').length}건</b></div>
+    </div>
+    <p class="small muted">많이 한 게임: ${Object.entries(games).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(GAME_NAME[k] || k)} ${v}`).join(' · ') || '없음'}</p>
+    <p class="small muted">기기: ${esc(L.device && L.device.ua)} · ${esc(L.device && L.device.screen)} · ${esc(L.device && L.device.tz)}</p>`,
+    로그: `<div class="row"><button class="ghost" type="button" data-dl="txt">텍스트로 저장</button></div><div class="scroll"><pre>${esc(text)}</pre></div>`,
+    '사용 흐름': table(['시각', '종류', '내용'], act.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td class="k">${esc(ACT_LABEL[a.k] || a.k)}</td>`, `<td>${actDetail(a)}</td>`])),
+    영상: table(['끝난 시각', '시청', '제목 / 주소'], videos.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td class="k">${Math.floor(a.d.sec / 60)}:${String(a.d.sec % 60).padStart(2, '0')}</td>`, `<td>${esc(a.d.title)}<br>${link(a.d.url)}</td>`])),
+    브라우징: table(['시각', '제목 / 주소'], webs.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td>${esc(a.d.title)}<br>${link(a.d.url)}</td>`])),
+    게임: table(['시각', '게임', '베팅', '배율', '받음', '내용'], bets.map((b) => [`<td class="t">${when(b.time)}</td>`, `<td class="k">${esc(GAME_NAME[b.game] || b.game)}</td>`, `<td>${num(b.amount)}</td>`, `<td>${num(b.multiplier, 4)}×</td>`, `<td>${num(b.payout)}</td>`, `<td class="small">${esc(b.detail)}</td>`])),
+    '보상·입출금': table(['시각', '종류', '금액', '메모'], ledger.map((l) => [`<td class="t">${when(l.time)}</td>`, `<td class="k">${esc(LEDGER_NAME[l.kind] || l.kind)}</td>`, `<td>${num(l.amount)}</td>`, `<td>${esc(l.note)}</td>`])),
+    선물: table(['시각', '종목', '방향', '구분', '가격', '손익'], trades.map((t) => [`<td class="t">${when(t.time)}</td>`, `<td class="k">${esc(t.symbol)}</td>`, `<td>${esc(t.side)} ${t.leverage}x</td>`, `<td>${esc(t.action)}</td>`, `<td>${num(t.price, 6)}</td>`, `<td>${num(t.pnl)}</td>`])),
+    원본: `<div class="row"><button class="ghost" type="button" data-dl="json">JSON 저장</button></div><div class="scroll"><pre>${esc(JSON.stringify(L, null, 2))}</pre></div>`,
+  };
+  const names = Object.keys(tabs);
+  sec.innerHTML = `<h2>${esc(L.user || name)} <span class="muted small">${when(L.at)}</span></h2><div class="tabs">${names.map((n, i) => `<button type="button" class="${i ? '' : 'on'}" data-t="${i}">${n}</button>`).join('')}</div><div class="body"></div>`;
+  const body = sec.querySelector('.body');
+  const show = (i) => {
+    body.innerHTML = tabs[names[i]];
+    sec.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', +b.dataset.t === i));
+    const dl = body.querySelector('[data-dl]');
+    if (dl) dl.onclick = () => (dl.dataset.dl === 'txt' ? download(base + '-읽기.txt', text) : download(base + '.json', JSON.stringify(L, null, 2), 'application/json'));
+  };
+  sec.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => show(+b.dataset.t)));
+  show(0);
+  $('out').append(sec);
+}
+</script>
+</body>
+</html>

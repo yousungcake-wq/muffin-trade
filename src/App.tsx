@@ -14,6 +14,7 @@ import { watchFast } from './market/feed';
 import { GamesPage } from './pages/Games';
 import { MarketsPage } from './pages/Markets';
 import { BrowserPage } from './pages/Browser';
+import { RecordsPage } from './pages/Records';
 
 /**
  * 빠른 시세(최우선 호가)는 어느 화면에 있든 계속 받는다.
@@ -62,6 +63,7 @@ export function App() {
       {page === 'farm' && <FarmPage />}
       {page === 'wallet' && <WalletPage />}
       {page === 'fairness' && <FairnessPage />}
+      {page === 'records' && <RecordsPage />}
       <Toasts />
       <FxLayer />
     </Shell>
