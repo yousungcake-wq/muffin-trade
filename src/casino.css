@@ -2126,7 +2126,7 @@ select {
   width: 15%;
   aspect-ratio: 1;
   transform: translate(-50%, -62%);
-  transition: left 0.07s ease-out, top 0.07s ease-out;
+  transition: left 0.12s ease-out, top 0.12s ease-out;
   pointer-events: none;
   z-index: 2;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
@@ -2134,7 +2134,7 @@ select {
 .vp-token svg {
   width: 100%;
   height: 100%;
-  animation: vp-hop 0.075s ease;
+  animation: vp-hop 0.13s ease;
 }
 .vp-token.dead {
   opacity: 0.35;
@@ -2731,4 +2731,21 @@ select {
   .bl-sky {
     height: 290px;
   }
+}
+.mb-cool {
+  pointer-events: none;
+  display: contents;
+}
+.vp-sum {
+  min-height: 18px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.vp-sum.on {
+  color: #ffd257;
+  animation: pop 0.25s ease;
+}
+.vp-die.landed {
+  animation: vp-land 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
 }

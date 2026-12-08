@@ -174,8 +174,8 @@ export function BalloonGame() {
   );
   const bar = active ? (
     <div className="chicken-btns row">
-      {pumpBtn}
       {cashBtn}
+      {pumpBtn}
     </div>
   ) : undefined;
 

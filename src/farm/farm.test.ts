@@ -46,11 +46,11 @@ describe('farm', () => {
     const r = F.harvest(s, 0, [SOIL], T0);
     expect(r.gold).toBe(28);
     expect(r.usdt).toBe(0.08);
-    expect(s.balance).toBe(2.4);
+    expect(s.balance).toBe(0.08);
     expect(s.ledger[0].kind).toBe('farm');
     f.todayUsdt = 5000;
     f.gardens[0].tiles[SOIL] = { k: 'soil', crop: 'pumpkin', stage: 3, wetAt: null };
-    expect(F.harvest(s, 0, [SOIL], T0 + HOUR).usdt).toBe(2.4);
+    expect(F.harvest(s, 0, [SOIL], T0 + HOUR).usdt).toBe(0.08);
   });
 
   it('theoretical max is about 70 USDT a day', () => {

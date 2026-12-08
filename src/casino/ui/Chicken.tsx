@@ -193,8 +193,8 @@ export function ChickenGame() {
 
   const bar = active ? (
     <div className="chicken-btns row">
-      {goBtn}
       {cashBtn}
+      {goBtn}
     </div>
   ) : undefined;
 

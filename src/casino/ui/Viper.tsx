@@ -40,6 +40,9 @@ export function ViperGame() {
   // 화면에 보이는 말 위치 · 주사위 · 누적 배율 (애니메이션용, 엔진 상태와 분리)
   const [pos, setPos] = useState(0);
   const [dice, setDice] = useState<[number, number]>([3, 4]);
+  // 주사위가 멈춘 뒤 합계 표시 (말이 다 움직일 때까지)
+  const [sum, setSum] = useState<number | null>(null);
+  const [tumbling, setTumbling] = useState(false);
   const [diceKey, setDiceKey] = useState(0);
   const [prod, setProd] = useState(1);
   const [bite, setBite] = useState<number | null>(null);
@@ -99,15 +102,21 @@ export function ViperGame() {
     });
     // 주사위가 구르는 동안 무작위 눈을 보여 준다
     const spin = setInterval(() => setDice([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]), 60);
-    const [r] = await Promise.all([res, sleep(420)]);
+    setSum(null);
+    setTumbling(true);
+    const [r] = await Promise.all([res, sleep(650)]);
+    setTumbling(false);
     clearInterval(spin);
     if (!r) {
+      setTumbling(false);
       setRolling(false);
       return;
     }
     setDice(r.dice);
     sfx.thud();
-    await sleep(160);
+    setSum(r.dice[0] + r.dice[1]);
+    // 결과를 먼저 충분히 보여 준 뒤 말이 움직인다
+    await sleep(650);
     // 말이 한 칸씩 이동
     const steps = r.dice[0] + r.dice[1];
     const path: number[] = [];
@@ -118,7 +127,7 @@ export function ViperGame() {
       setPos(p);
       setTrail(path.slice(-4));
       sfx.tick(i % 6);
-      await sleep(i === steps ? 120 : 75);
+      await sleep(i === steps ? 160 : 130);
     }
     setTrail([]);
     if (r.dead) {
@@ -203,8 +212,8 @@ export function ViperGame() {
   );
   const bar = active ? (
     <div className="chicken-btns row">
-      {rollBtn}
       {cashBtn}
+      {rollBtn}
     </div>
   ) : undefined;
 
@@ -248,8 +257,11 @@ export function ViperGame() {
             })}
             <div className="vp-center">
               <div className="vp-dice">
-                <Die key={'a' + diceKey} n={dice[0]} roll={rolling} />
-                <Die key={'b' + diceKey} n={dice[1]} roll={rolling} delay />
+                <Die key={'a' + diceKey} n={dice[0]} roll={tumbling} />
+                <Die key={'b' + diceKey} n={dice[1]} roll={tumbling} delay />
+              </div>
+              <div key={'s' + diceKey} className={'vp-sum' + (sum !== null ? ' on' : '')}>
+                {sum !== null ? `${sum}칸 이동` : tumbling ? '굴리는 중…' : '\u00a0'}
               </div>
               <div className={'vp-mult' + (shownProd === 0 ? ' dead' : shownProd > 1 ? ' hot' : '')}>{shownProd === 0 ? '물렸다!' : fmtX(viperMultiplier(shownProd) || 0.99)}</div>
               <div className="vp-sub muted">{active ? `${active.rolls}번 굴림` : `${VIPER[lv].label} · 기대값은 언제나 0.99×`}</div>
@@ -280,7 +292,7 @@ function Token({ pos, dead }: { pos: number; dead: boolean }) {
   const [r, c] = CELLS[pos];
   return (
     <div className={'vp-token' + (dead ? ' dead' : '')} style={{ left: `${c * 25 + 12.5}%`, top: `${r * 25 + 12.5}%` }}>
-      <svg viewBox="-20 -20 40 40">
+      <svg key={pos} viewBox="-20 -20 40 40">
         <ellipse cx="0" cy="14" rx="11" ry="3.5" fill="rgba(0,0,0,.35)" />
         <path d="M-9 10c0-9 4-17 9-17s9 8 9 17z" fill="#ffd257" stroke="#9a5b0d" strokeWidth="1.5" />
         <circle cy="-10" r="7" fill="#ffd257" stroke="#9a5b0d" strokeWidth="1.5" />

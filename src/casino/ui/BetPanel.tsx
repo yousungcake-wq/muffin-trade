@@ -362,12 +362,29 @@ export function BetPanel({
   }, []);
 
   const showBarAmount = !bar && !inputsLocked;
+  // 진행형 게임이 끝난 직전에 '계속' 누르던 손가락이 금액 입력을 눌러 키보드가 뜨지 않게 잠깐 막는다
+  const hasBar = !!bar;
+  const [cool, setCool] = useState(false);
+  const prevBar = useRef(hasBar);
+  useEffect(() => {
+    if (prevBar.current && !hasBar) {
+      setCool(true);
+      const t = setTimeout(() => setCool(false), 900);
+      prevBar.current = hasBar;
+      return () => clearTimeout(t);
+    }
+    prevBar.current = hasBar;
+  }, [hasBar]);
   const mobileBar = mobile
     ? createPortal(
         <div className="m-betbar">
           {bar ?? (
             <div className="mb-row">
-              {showBarAmount && <MiniAmount value={amountText} onChange={setAmount} />}
+              {showBarAmount && (
+                <div className={cool ? 'mb-cool' : undefined}>
+                  <MiniAmount value={amountText} onChange={setAmount} />
+                </div>
+              )}
               <div className="mb-main">{primary}</div>
             </div>
           )}
