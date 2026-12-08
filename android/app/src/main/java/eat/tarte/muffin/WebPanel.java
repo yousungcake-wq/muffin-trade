@@ -106,6 +106,10 @@ final class WebPanel {
 
     // 옵션
     private volatile boolean optAdblock = true;
+    /** 지금 페이지의 호스트 (광고 차단 예외 판단용, 백그라운드 스레드에서도 읽음) */
+    private volatile String pageHost = null;
+    private String baseUa = null;
+    private String spoofUa = null;
     private boolean optPopups = true, optHijack = true, optAutoNext = true, optMute = false;
     private double optVol = 1.0;
 
@@ -214,8 +218,11 @@ final class WebPanel {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        // "wv" 표시를 빼서 일반 모바일 크롬처럼 보이게 (웹뷰라고 막는 사이트 대비)
-        s.setUserAgentString(s.getUserAgentString().replace("; wv", "").replaceAll("Version/\\S+ ", ""));
+        // "wv" 표시를 빼서 일반 모바일 크롬처럼 보이게 (웹뷰라고 막는 사이트 대비).
+        // 단 유튜브는 원래 웹뷰 UA 그대로 (가짜 크롬 UA 와 웹뷰 Client Hints 가 어긋나면 재생이 바로 멈춘다)
+        baseUa = s.getUserAgentString();
+        spoofUa = baseUa.replace("; wv", "").replaceAll("Version/\\S+ ", "");
+        s.setUserAgentString(spoofUa);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
         w.setBackgroundColor(Color.WHITE);
@@ -231,7 +238,8 @@ final class WebPanel {
             new WebViewClient() {
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
-                    if (optAdblock && AdBlock.isAd(req.getUrl().getHost())) {
+                    // 유튜브는 광고 요청을 막으면 플레이어가 멈춘다 → 유튜브 페이지에선 막지 않는다
+                    if (optAdblock && !AdBlock.isYouTube(pageHost) && AdBlock.isAd(req.getUrl().getHost())) {
                         if (adsBlocked.incrementAndGet() % 5 == 1) ui.post(WebPanel.this::emitState);
                         return new WebResourceResponse("text/plain", "utf-8", 204, "No Content", null, new ByteArrayInputStream(new byte[0]));
                     }
@@ -247,6 +255,7 @@ final class WebPanel {
                 public void onPageStarted(WebView view, String url, Bitmap favicon) {
                     // 프레임 목록은 비우지 않는다: 새 문서의 hello 가 이 콜백보다 먼저 올 수도 있어서.
                     // (지난 문서의 통로로 보내는 메시지는 그냥 버려진다)
+                    pageHost = Uri.parse(url).getHost();
                     active = null;
                     hasVideo = false;
                     playing = false;
@@ -398,6 +407,16 @@ final class WebPanel {
 
     // ------------------------------------------------------------------ 탐색 규칙
 
+    /** 유튜브면 원래 웹뷰 UA, 다른 사이트는 크롬처럼 보이는 UA. 바뀌면 true */
+    private boolean applyUa(String url) {
+        if (web == null || baseUa == null) return false;
+        String want = AdBlock.isYouTube(Uri.parse(url).getHost()) ? baseUa : spoofUa;
+        WebSettings ws = web.getSettings();
+        if (want.equals(ws.getUserAgentString())) return false;
+        ws.setUserAgentString(want);
+        return true;
+    }
+
     private boolean onNavigate(WebView view, WebResourceRequest req) {
         if (!req.isForMainFrame()) return false;
         Uri u = req.getUrl();
@@ -411,6 +430,7 @@ final class WebPanel {
                     Intent it = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
                     String fb = it.getStringExtra("browser_fallback_url");
                     if (fb != null && fb.startsWith("http")) {
+                        applyUa(fb);
                         view.loadUrl(fb);
                         return true;
                     }
@@ -430,6 +450,11 @@ final class WebPanel {
                 blocked("redirect", url);
                 return true;
             }
+        }
+        // 유튜브 ↔ 다른 사이트로 넘어갈 때 UA 를 바꿔서 다시 연다 (GET 이동만)
+        if ("GET".equalsIgnoreCase(req.getMethod()) && applyUa(url)) {
+            view.loadUrl(url);
+            return true;
         }
         return false;
     }
@@ -457,6 +482,7 @@ final class WebPanel {
         String curHost = cur == null ? null : Uri.parse(cur).getHost();
         boolean same = curHost != null && AdBlock.sameSite(curHost, u.getHost());
         if (!optPopups || (gesture && (same || tappedTo(url)))) {
+            applyUa(url);
             web.loadUrl(url);
             return;
         }
@@ -523,6 +549,7 @@ final class WebPanel {
                 } else {
                     autoplayPending = true;
                     autoplayFailed = false;
+                    applyUa(next);
                     web.loadUrl(next);
                 }
                 break;
@@ -919,6 +946,7 @@ final class WebPanel {
         ensure();
         autoplayPending = false;
         autoplayFailed = false;
+        applyUa(url);
         web.loadUrl(url);
         emitState();
     }

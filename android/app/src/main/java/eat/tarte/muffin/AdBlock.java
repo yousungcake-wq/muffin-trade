@@ -56,6 +56,13 @@ final class AdBlock {
         }
     }
 
+    /** 유튜브 계열 (광고 차단·UA 예외) */
+    static boolean isYouTube(String host) {
+        if (host == null) return false;
+        String st = site(host);
+        return st.equals("youtube.com") || st.equals("youtu.be") || st.equals("youtube-nocookie.com");
+    }
+
     private static final Set<String> SLD = new HashSet<>();
 
     static {

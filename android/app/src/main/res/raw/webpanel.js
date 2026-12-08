@@ -13,6 +13,8 @@
   window[KEY + '_on'] = 1;
   var B = window[KEY];
   var isTop = window === window.top;
+  // 유튜브: 광고 숨김·차단을 하면 플레이어가 멈추므로 끄고, 대신 '건너뛰기' 버튼을 자동으로 누른다
+  var YT = /(^|\.)youtube\.com$/.test(location.hostname) || /(^|\.)youtube-nocookie\.com$/.test(location.hostname);
   var opt = { pip: false, adblock: true, popups: true, autoplay: false, vol: 1, mute: false };
 
   function send(o) {
@@ -63,7 +65,7 @@
     '.advertisement,.adsbox,.ad-wrapper,#ad-banner,#ad_banner{display:none!important}';
   var adStyle = null;
   function applyAd() {
-    if (opt.adblock && !adStyle) {
+    if (opt.adblock && !YT && !adStyle) {
       adStyle = document.createElement('style');
       adStyle.textContent = AD_CSS;
       whenRoot(function () {
@@ -75,6 +77,15 @@
     }
   }
   applyAd();
+  if (YT)
+    setInterval(function () {
+      var sk = document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,button[class*="skip-button" i],[id^="skip-button"] button');
+      if (sk && sk.getBoundingClientRect().width > 0) {
+        try {
+          sk.click();
+        } catch (e) {}
+      }
+    }, 700);
 
   /* ---------- 음량 (앱 상단 소리 메뉴의 '브라우저 소리') ---------- */
   function applyVol(el) {
@@ -285,7 +296,6 @@
    * 유튜브는 자체 플레이어가 재생을 관리한다. 바깥에서 재생 버튼을 누르거나 play()·음소거를 건드리면
    * 시작하자마자 멈추는 일이 생겨서, 유튜브 플레이어 API(playVideo·nextVideo)만 쓴다.
    * 쇼츠는 링크가 아니라 아래로 넘기는 방식이라 '다음'은 다음 쇼츠로 스크롤한다. */
-  var YT = /(^|\.)youtube\.com$/.test(location.hostname) || /(^|\.)youtube-nocookie\.com$/.test(location.hostname);
   function ytShorts() {
     return YT && /^\/shorts\//.test(location.pathname);
   }
