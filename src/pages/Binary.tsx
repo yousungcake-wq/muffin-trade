@@ -166,7 +166,9 @@ export function BinaryPage() {
         createPortal(
           <div className="m-betbar">
             <div className="mb-row">
-              <MiniAmount value={amountText} onChange={setAmount} />
+              <div className="mb-amt-wrap">
+                <MiniAmount value={amountText} onChange={setAmount} />
+              </div>
               <div className="mb-main bin-btns">
                 <button className="btn-up" disabled={!ticker || placing} onClick={() => place('up')}>
                   <I.ArrowUp size={16} /> 상승

@@ -264,7 +264,7 @@ export function ViperGame() {
                 {sum !== null ? `${sum}칸 이동` : tumbling ? '굴리는 중…' : '\u00a0'}
               </div>
               <div className={'vp-mult' + (shownProd === 0 ? ' dead' : shownProd > 1 ? ' hot' : '')}>{shownProd === 0 ? '물렸다!' : fmtX(viperMultiplier(shownProd) || 0.99)}</div>
-              <div className="vp-sub muted">{active ? `${active.rolls}번 굴림` : `${VIPER[lv].label} · 기대값은 언제나 0.99×`}</div>
+              <div className="vp-sub muted">{active ? `${active.rolls}번 굴림` : VIPER[lv].label}</div>
             </div>
             <Token pos={pos} dead={bite !== null} />
           </div>

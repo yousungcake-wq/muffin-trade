@@ -1242,11 +1242,15 @@ select {
     padding: 0;
     flex-shrink: 0;
   }
+  .mb-amt-wrap {
+    display: flex;
+    flex: 0 0 42%;
+    max-width: 180px;
+  }
   .mb-amount {
     display: flex;
     align-items: stretch;
-    width: 42%;
-    max-width: 180px;
+    width: 100%;
     border-radius: var(--r-field);
     background: var(--field);
     border: 2px solid var(--chip);
@@ -2710,7 +2714,6 @@ select {
 }
 .mb-cool {
   pointer-events: none;
-  display: contents;
 }
 .vp-sum {
   min-height: 18px;

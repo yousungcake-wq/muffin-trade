@@ -98,6 +98,10 @@ final class WebPanel {
     private int[] fullRect = null; // 앱 웹뷰 기준 CSS px: x, y, w, h
     private float pipX = Float.NaN, pipY = Float.NaN, pipW = 0;
     private float aspect = 16f / 9f;
+    /** 마지막으로 꽉 찬 화면일 때 웹뷰 크기(px). 작은 창에서도 웹뷰는 이 크기 그대로 두고 줄여서 그리기만 한다 */
+    private int keepW = 0, keepH = 0;
+    /** 유튜브 영상의 화면 속 위치 (웹뷰 크기 대비 비율 x, y, w, h). 없으면 영상이 웹뷰 전체를 채운다고 본다 */
+    private float[] vrect = null;
     private boolean loading = false;
     private int progress = 0;
     private boolean hasVideo = false;
@@ -253,6 +257,7 @@ final class WebPanel {
 
                 @Override
                 public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                    vrect = null;
                     // 프레임 목록은 비우지 않는다: 새 문서의 hello 가 이 콜백보다 먼저 올 수도 있어서.
                     // (지난 문서의 통로로 보내는 메시지는 그냥 버려진다)
                     pageHost = Uri.parse(url).getHost();
@@ -528,6 +533,18 @@ final class WebPanel {
             case "video":
                 onVideo(proxy, m);
                 break;
+            case "rect":
+                // 유튜브(최상위 문서): 페이지는 건드리지 않고 영상 위치만 받아서 그 부분을 작은 창에 맞춘다
+                if (isMainFrame) {
+                    if (m.optBoolean("off")) vrect = null;
+                    else {
+                        float vw = (float) m.optDouble("vw", 0), vh = (float) m.optDouble("vh", 0);
+                        if (vw > 0 && vh > 0 && m.optDouble("w", 0) > 1 && m.optDouble("h", 0) > 1)
+                            vrect = new float[] { (float) m.optDouble("x") / vw, (float) m.optDouble("y") / vh, (float) m.optDouble("w") / vw, (float) m.optDouble("h") / vh };
+                    }
+                    if ("pip".equals(mode)) layout();
+                }
+                break;
             case "autoplay":
                 if (!m.optBoolean("ok")) {
                     autoplayPending = false;
@@ -678,6 +695,9 @@ final class WebPanel {
             box.setLayoutParams(lp);
             box.setX(x);
             box.setY(y);
+            keepW = lp.width;
+            keepH = lp.height;
+            placeWeb(false, 0, 0);
         } else if ("pip".equals(mode)) {
             if (pipW <= 0) pipW = Math.min(W * 0.62f, 420 * dp);
             pipW = Math.max(minPipW(), Math.min(W, pipW));
@@ -692,8 +712,65 @@ final class WebPanel {
             clampPip();
             box.setX(pipX);
             box.setY(pipY);
+            placeWeb(true, pipW, h);
         }
         box.invalidateOutline();
+    }
+
+    /**
+     * 작은 창: 웹뷰 크기를 바꾸면 페이지가 창 크기 변화(가로 화면 판정, 쇼츠 현재 영상 다시 계산)를 보고
+     * 유튜브 플레이어가 재생하자마자 멈춘다. 그래서 웹뷰는 꽉 찬 화면 크기 그대로 두고,
+     * 영상이 그려지는 부분(가득 채운 영상의 contain 영역)만 창에 맞게 줄여서 보여 준다.
+     */
+    private void placeWeb(boolean pip, float boxW, float boxH) {
+        if (web == null) return;
+        FrameLayout.LayoutParams wl = (FrameLayout.LayoutParams) web.getLayoutParams();
+        if (!pip) {
+            if (wl.width != -1 || wl.height != -1) {
+                wl.width = -1;
+                wl.height = -1;
+                web.setLayoutParams(wl);
+            }
+            web.setPivotX(0);
+            web.setPivotY(0);
+            web.setScaleX(1);
+            web.setScaleY(1);
+            web.setTranslationX(0);
+            web.setTranslationY(0);
+            return;
+        }
+        int vw = keepW > 0 ? keepW : root.getWidth();
+        int vh = keepH > 0 ? keepH : root.getHeight();
+        if (wl.width != vw || wl.height != vh) {
+            wl.width = vw;
+            wl.height = vh;
+            web.setLayoutParams(wl);
+        }
+        float dw, dh, dx, dy;
+        if (vrect != null) {
+            dx = vrect[0] * vw;
+            dy = vrect[1] * vh;
+            dw = vrect[2] * vw;
+            dh = vrect[3] * vh;
+        } else {
+            // 영상은 웹뷰 전체에 object-fit: contain 으로 그려진다 → 실제 영상 영역
+            if ((float) vw / vh > aspect) {
+                dh = vh;
+                dw = vh * aspect;
+            } else {
+                dw = vw;
+                dh = vw / aspect;
+            }
+            dx = (vw - dw) / 2;
+            dy = (vh - dh) / 2;
+        }
+        float sc = Math.max(boxW / dw, boxH / dh);
+        web.setPivotX(0);
+        web.setPivotY(0);
+        web.setScaleX(sc);
+        web.setScaleY(sc);
+        web.setTranslationX(-dx * sc + (boxW - dw * sc) / 2);
+        web.setTranslationY(-dy * sc + (boxH - dh * sc) / 2);
     }
 
     /** 화면 밖으로 밀어 둘 수 있지만 가장자리에 손잡이(48dp)는 남긴다 */

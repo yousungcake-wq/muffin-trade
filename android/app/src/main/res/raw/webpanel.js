@@ -253,7 +253,30 @@
       window.parent.postMessage({ __mxf: KEY, on: on }, '*');
     } catch (e) {}
   }
+  /* 유튜브(최상위 문서)는 페이지를 전혀 건드리지 않는다. CSS 로 영상을 띄우면 플레이어가
+   * 화면 배치가 바뀐 것을 보고 바로 멈춘다(쇼츠는 '지금 영상'이 바뀐 것으로 본다).
+   * 대신 영상의 위치만 앱에 알려 주고, 앱이 웹뷰를 그 부분만 보이게 줄여서 그린다. */
+  var RECT_MODE = YT && isTop;
+  var rectTimer = 0;
+  var lastRect = '';
+  function sendRect() {
+    var v = cur && cur.isConnected && area(cur) > 0 ? cur : pick();
+    if (!v) return;
+    var r = v.getBoundingClientRect();
+    var k = [r.left, r.top, r.width, r.height, innerWidth, innerHeight].map(Math.round).join(',');
+    if (k === lastRect) return;
+    lastRect = k;
+    send({ t: 'rect', x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight });
+  }
+  function rectWatch(on) {
+    clearInterval(rectTimer);
+    lastRect = '';
+    if (!on) return send({ t: 'rect', off: true });
+    sendRect();
+    rectTimer = setInterval(sendRect, 400);
+  }
   function focus(on) {
+    if (RECT_MODE) return rectWatch(on);
     if (!on) {
       unmark();
       up(false);
@@ -319,7 +342,7 @@
     if (ytShorts()) {
       // 영상만 띄운 상태(작은 창)면 잠시 풀어야 쇼츠 목록이 제대로 넘어간다. 새 쇼츠가 재생되면 다시 잡힌다
       var wasPip = opt.pip;
-      if (wasPip) unmark();
+      if (wasPip && !RECT_MODE) unmark();
       var b = document.querySelector(
         '#navigation-button-down button,button[aria-label="다음 동영상"],button[aria-label*="Next video" i],ytm-shorts-player-controls [aria-label*="다음"],[class*="navigation-button-down"] button'
       );

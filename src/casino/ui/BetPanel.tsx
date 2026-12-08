@@ -381,7 +381,7 @@ export function BetPanel({
           {bar ?? (
             <div className="mb-row">
               {showBarAmount && (
-                <div className={cool ? 'mb-cool' : undefined}>
+                <div className={'mb-amt-wrap' + (cool ? ' mb-cool' : '')}>
                   <MiniAmount value={amountText} onChange={setAmount} />
                 </div>
               )}
