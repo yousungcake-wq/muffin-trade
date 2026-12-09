@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { closeBanner, finaleFx, fxState, stopStorm, tierFx, WIN_TIERS, winLevel } from './fx';
-import { fxSettings, setFx, VOL_MAX } from './settings';
+import { fxSettings, LIFT_MAX, setFx, VOL_MAX } from './settings';
 import { sfx } from './sound';
 import { I } from '../components/Icons';
 
@@ -53,6 +53,7 @@ export function useCountUp(to: number, ms: number, key: unknown, onTick?: (i: nu
 
 function WinBanner() {
   const b = useStore(fxState, (s) => s.banner);
+  const lite = useStore(fxSettings, (s) => s.lite);
   const level = b?.level ?? 0;
   // 단계가 높을수록 금액이 오래 올라간다 (BIG 1.3초 … UNBELIEVABLE 약 6초). 눌러서 건너뛸 수 있다
   const full = 1300 + level * 780;
@@ -99,9 +100,17 @@ function WinBanner() {
   const t = WIN_TIERS[lvl];
   const style = { ['--c1' as string]: t.colors[0], ['--c2' as string]: t.colors[1], ['--c3' as string]: t.colors[2] };
   return (
-    <div className={`fx-banner lv-${t.key}${lvl >= 3 ? ' mega' : ''}${finished && b.max ? ' max' : ''}${done ? '' : ' live'}`} key={b.id} style={style}>
+    <div className={`fx-banner lv-${t.key}${lvl >= 1 ? ' hype' : ''}${lvl >= 3 ? ' mega' : ''}${finished && b.max ? ' max' : ''}${done ? '' : ' live'}`} key={b.id} style={style}>
       <div className="fxb-rays" />
+      {lvl >= 1 && !lite && <div className="fxb-rays2" />}
       <div className="fxb-glow" key={'g' + lvl} />
+      {lvl >= 1 && !lite && (
+        <div className="fxb-orbit" key={'o' + lvl}>
+          {Array.from({ length: 12 }, (_, i) => (
+            <i key={i} style={{ ['--a' as string]: `${i * 30}deg`, ['--d' as string]: `${(i % 4) * 0.15}s` }} />
+          ))}
+        </div>
+      )}
       <div className="fxb-body" onPointerDown={() => !done && setSkip(true)}>
         {b.label && <div className="fxb-label">{b.label}</div>}
         <div className="fxb-title" key={lvl}>
@@ -201,6 +210,31 @@ export function FxSettingsMenu({ onClose }: { onClose: () => void }) {
       <button className="link-btn" onClick={onClose}>
         닫기
       </button>
+    </div>
+  );
+}
+
+/** 모바일 메뉴(드로어) 맨 아래의 사운드 · 연출 설정 + 베팅 바 높이 */
+export function DrawerSettings() {
+  const s = useStore(fxSettings, (x) => x);
+  return (
+    <div className="drawer-settings">
+      <div className="sb-title">사운드</div>
+      <GameSoundRow />
+      <label>
+        <input type="checkbox" checked={s.vibe} onChange={(e) => setFx({ vibe: e.target.checked })} /> 진동
+      </label>
+      <label>
+        <input type="checkbox" checked={!s.lite} onChange={(e) => setFx({ lite: !e.target.checked })} /> 화려한 연출
+      </label>
+      <div className="sb-title">베팅 바 높이</div>
+      <div className="fxm-row">
+        <span className="fxm-sub">하단 메뉴를 잘못 누르지 않게 베팅 버튼을 위로 띄워요</span>
+        <div className="fxm-vol">
+          <input type="range" min={0} max={LIFT_MAX} step={10} value={s.lift} onChange={(e) => setFx({ lift: Number(e.target.value) })} aria-label="베팅 바 높이" />
+          <b>{s.lift ? `+${s.lift}` : '기본'}</b>
+        </div>
+      </div>
     </div>
   );
 }

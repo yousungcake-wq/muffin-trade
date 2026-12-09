@@ -159,8 +159,9 @@ export const book = createStore<BookState>({ symbol: '', bids: [], asks: [] });
 export const tape = createStore<TradeTick[]>([]);
 export const lastTrade = createStore<{ symbol: string; price: number; up: boolean } | null>(null);
 
-const klineListeners = new Set<(c: Candle, interval: string) => void>();
-export function onKline(fn: (c: Candle, interval: string) => void) {
+/** 봉 갱신. symbol 을 함께 넘겨, 종목을 바꾼 직전에 늦게 도착한 이전 종목 봉이 새 차트에 섞이지 않게 한다 */
+const klineListeners = new Set<(c: Candle, interval: string, symbol: string) => void>();
+export function onKline(fn: (c: Candle, interval: string, symbol: string) => void) {
   klineListeners.add(fn);
   return () => klineListeners.delete(fn);
 }
@@ -204,7 +205,7 @@ export function watchSymbol(symbol: string, interval: string) {
     candleTimer = undefined;
     if (cur && detailKey === key) {
       const c = cur;
-      klineListeners.forEach((f) => f({ ...c }, interval));
+      klineListeners.forEach((f) => f({ ...c }, interval, symbol));
     }
   };
   // Aster 는 체결·봉 스트림이 몇 초씩 비기도 해서, 최우선 호가 중간값(fast, 초당 수 회)으로도
@@ -245,7 +246,7 @@ export function watchSymbol(symbol: string, interval: string) {
         const c: Candle = { time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v };
         if (cur && c.time < cur.time) return; // 체결로 이미 다음 봉을 열었으면 늦게 온 이전 봉은 무시
         cur = { ...c };
-        klineListeners.forEach((f) => f(c, interval));
+        if (detailKey === key) klineListeners.forEach((f) => f(c, interval, symbol));
       }
     },
   );

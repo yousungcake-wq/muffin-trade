@@ -284,6 +284,10 @@ export interface GameState {
     betCount: number;
     betProfit: number;
     bestMultiplier: number;
+    /** 지금 이어지는 연승 (수익 난 베팅 연속) */
+    streak?: number;
+    /** 최장 연승 */
+    bestStreak?: number;
   };
 }
 

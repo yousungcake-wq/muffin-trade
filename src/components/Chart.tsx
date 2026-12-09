@@ -91,10 +91,13 @@ export function Chart({ collapsible = false, toolbar = true, binaries }: ChartPr
     candles.current?.applyOptions({ priceFormat: { type: 'price', precision: prec, minMove } });
     candles.current?.setData([]);
     volume.current?.setData([]);
+    // 가격대가 크게 다른 종목으로 바꿔도 새 시세를 찾아가게: 세로 축을 자동으로 되돌린다
+    chart.current?.priceScale('right').applyOptions({ autoScale: true });
     fetchKlines(symbol, interval, 500)
       .then((data) => {
         if (!alive) return;
         candles.current?.setData(data.map((d) => ({ ...d, time: d.time as UTCTimestamp })));
+        chart.current?.priceScale('right').applyOptions({ autoScale: true });
         volume.current?.setData(
           data.map((d) => ({
             time: d.time as UTCTimestamp,
@@ -105,8 +108,8 @@ export function Chart({ collapsible = false, toolbar = true, binaries }: ChartPr
         chart.current?.timeScale().scrollToRealTime();
       })
       .catch(() => {});
-    const off = onKline((k, iv) => {
-      if (!alive || iv !== interval) return;
+    const off = onKline((k, iv, sym) => {
+      if (!alive || iv !== interval || sym !== symbol) return;
       try {
         candles.current?.update({ ...k, time: k.time as UTCTimestamp });
         volume.current?.update({

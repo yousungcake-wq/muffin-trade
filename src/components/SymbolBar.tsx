@@ -30,24 +30,22 @@ const coinBad = new Set<string>();
 export function CoinIcon({ base, size = 24 }: { base: string; size?: number }) {
   const [, bump] = useState(0);
   const src = coinSrcs(base).find((u) => !coinBad.has(u));
+  // 로고를 못 불러온 코인은 아이콘 자리 자체를 비운다
+  if (!src) return null;
   return (
     <span className="coin" style={{ width: size, height: size, fontSize: size * 0.46 }}>
-      {src ? (
-        <img
-          key={src}
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => {
-            coinBad.add(src);
-            bump((n) => n + 1);
-          }}
-        />
-      ) : (
-        base.replace(/^\d+/, '').slice(0, 1)
-      )}
+      <img
+        key={src}
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => {
+          coinBad.add(src);
+          bump((n) => n + 1);
+        }}
+      />
     </span>
   );
 }

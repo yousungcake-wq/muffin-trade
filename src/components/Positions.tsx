@@ -8,8 +8,22 @@ import { autoPrec, fmtDateTime, fmtPrice, fmtQty, fmtSigned, fmtUsd, pnlClass } 
 import { selectSymbol, useGame, useIsMobile, useMarket } from '../ui';
 import { Empty, Modal, Tabs } from './Common';
 import { CoinIcon } from './SymbolBar';
+import { PnlShareModal, type PnlShot } from './PnlCard';
+import { I } from './Icons';
 
 type Tab = 'positions' | 'orders' | 'history';
+
+const shotOf = (pos: Position, mark: number, pnl: number, roe: number, prec: number): PnlShot => ({
+  symbol: pos.symbol,
+  side: pos.side,
+  leverage: pos.leverage,
+  roe,
+  pnl,
+  entry: pos.entry,
+  mark,
+  prec,
+  time: Date.now(),
+});
 
 const ACTION_LABEL: Record<TradeAction, string> = {
   open: '진입',
@@ -91,6 +105,7 @@ function usePosRows(list: Position[]) {
 function PositionTable({ list }: { list: Position[] }) {
   const rows = usePosRows(list);
   const [modal, setModal] = useState<{ kind: 'tpsl' | 'close'; symbol: string } | null>(null);
+  const [shot, setShot] = useState<PnlShot | null>(null);
   return (
     <>
       <table className="grid-table">
@@ -133,6 +148,9 @@ function PositionTable({ list }: { list: Position[] }) {
                 </button>
               </td>
               <td className="right nowrap">
+                <button className="btn-sm" onClick={() => setShot(shotOf(pos, mark, pnl, roe, prec))} title="수익 공유" aria-label="수익 공유">
+                  <I.Share size={14} />
+                </button>{' '}
                 <button className="btn-sm" onClick={() => setModal({ kind: 'close', symbol: pos.symbol })}>
                   부분 종료
                 </button>{' '}
@@ -145,6 +163,7 @@ function PositionTable({ list }: { list: Position[] }) {
         </tbody>
       </table>
       <PositionModals modal={modal} onClose={() => setModal(null)} />
+      {shot && <PnlShareModal shot={shot} onClose={() => setShot(null)} />}
     </>
   );
 }
@@ -152,6 +171,7 @@ function PositionTable({ list }: { list: Position[] }) {
 function PositionCards({ list }: { list: Position[] }) {
   const rows = usePosRows(list);
   const [modal, setModal] = useState<{ kind: 'tpsl' | 'close'; symbol: string } | null>(null);
+  const [shot, setShot] = useState<PnlShot | null>(null);
   return (
     <div className="pos-cards">
       {rows.map(({ pos, mark, pnl, roe, liq, prec }) => (
@@ -163,6 +183,9 @@ function PositionCards({ list }: { list: Position[] }) {
             <span className={'tag ' + (pos.side === 'long' ? 'up' : 'down')}>
               {pos.side === 'long' ? '롱' : '숏'} {pos.leverage}x
             </span>
+            <button className="icon-btn sm pc-share" onClick={() => setShot(shotOf(pos, mark, pnl, roe, prec))} aria-label="수익 공유">
+              <I.Share size={16} />
+            </button>
           </div>
           <div className="pc-pnl">
             <div>
@@ -214,6 +237,7 @@ function PositionCards({ list }: { list: Position[] }) {
         </div>
       ))}
       <PositionModals modal={modal} onClose={() => setModal(null)} />
+      {shot && <PnlShareModal shot={shot} onClose={() => setShot(null)} />}
     </div>
   );
 }

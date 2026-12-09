@@ -1205,7 +1205,8 @@ select {
     right: 0;
     bottom: calc(60px + var(--sab));
     z-index: 41;
-    padding: 8px 10px;
+    /* 베팅 바 높이 설정: 바탕은 하단 메뉴에 붙어 있고 버튼만 위로 올라간다 */
+    padding: 8px 10px calc(8px + var(--mb-lift, 0px));
     background: rgba(23, 36, 48, 0.97);
     backdrop-filter: blur(8px);
     border-top: 1px solid var(--line-2);
@@ -1305,11 +1306,11 @@ select {
   }
   .content.page-casino,
   .content.page-binary {
-    padding-bottom: calc(150px + var(--sab));
+    padding-bottom: calc(150px + var(--sab) + var(--mb-lift, 0px));
   }
   .content.page-casino .toasts,
   .content.page-binary .toasts {
-    bottom: calc(140px + var(--sab)) !important;
+    bottom: calc(140px + var(--sab) + var(--mb-lift, 0px)) !important;
   }
 
   /* 무대 압축 */

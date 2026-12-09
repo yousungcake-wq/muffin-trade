@@ -63,7 +63,11 @@ ui.subscribe(() => {
   localStorage.setItem('muffin-trade:ui', JSON.stringify({ symbol, interval }));
 });
 
-window.addEventListener('hashchange', () => ui.set((u) => ({ ...u, ...parseHash(), drawer: false })));
+window.addEventListener('hashchange', () => {
+  const h = parseHash();
+  rememberGame(h.page, h.game);
+  ui.set((u) => ({ ...u, ...h, drawer: false }));
+});
 
 export function hrefOf(page: Page, game?: CasinoGame | null) {
   if (page === 'casino' && game) return '#/casino/' + game;
@@ -73,12 +77,38 @@ export function hrefOf(page: Page, game?: CasinoGame | null) {
   return '#/' + page;
 }
 
-/** 홈 아래에 있는 화면들 (하단 메뉴에서 '홈'이 켜짐) */
-export const HOME_PAGES: Page[] = ['lobby', 'games', 'markets', 'casino', 'futures', 'binary'];
+/** 모바일 하단 메뉴 '게임' 탭에 속하는 화면들 */
+export const GAME_PAGES: Page[] = ['games', 'markets', 'casino', 'futures', 'binary'];
+
+/** 게임 탭이 기억하는 마지막 게임 (카지노 게임 하나 · 선물 · 바이너리) */
+const LAST_KEY = 'muffin-trade:last-game';
+type LastGame = { page: 'casino' | 'futures' | 'binary'; game?: CasinoGame };
+function rememberGame(page: Page, game?: CasinoGame | null) {
+  if ((page === 'casino' && game) || page === 'futures' || page === 'binary')
+    localStorage.setItem(LAST_KEY, JSON.stringify(page === 'casino' ? { page, game } : { page }));
+}
+export function lastGame(): LastGame | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) || 'null') as LastGame | null;
+    if (!v) return null;
+    if (v.page === 'casino') return v.game && (CASINO_GAMES as string[]).includes(v.game) ? v : null;
+    return v.page === 'futures' || v.page === 'binary' ? v : null;
+  } catch {
+    return null;
+  }
+}
+/** 하단 '게임' 탭: 게임 화면에 있으면 목록으로, 아니면 마지막 게임(없으면 목록)으로 */
+export function goGameTab() {
+  const cur = ui.get().page;
+  const last = lastGame();
+  if (GAME_PAGES.includes(cur) || !last) return go('games');
+  go(last.page, last.game);
+}
 
 /** 페이지 이동. 'casino' 단독은 카지노 전체보기 */
 export function go(page: Page, game?: CasinoGame) {
   const href = hrefOf(page, game);
+  rememberGame(page, game);
   if (location.hash !== href) location.hash = href.slice(1);
   ui.set((u) => ({ ...u, page: page === 'casino' && !game ? 'games' : page, game: game ?? null, user: null, drawer: false }));
   window.scrollTo(0, 0);

@@ -7,11 +7,11 @@ import { ui, useUi } from '../ui';
 import type { BinaryPosition } from '../engine/types';
 
 export const TICK_WINDOWS: { key: string; label: string; ms: number }[] = [
+  { key: '15s', label: '15초', ms: 15_000 },
+  { key: '30s', label: '30초', ms: 30_000 },
   { key: '1m', label: '1분', ms: 60_000 },
-  { key: '2m', label: '2분', ms: 2 * 60_000 },
   { key: '5m', label: '5분', ms: 5 * 60_000 },
-  { key: '15m', label: '15분', ms: 15 * 60_000 },
-  { key: '1h', label: '1시간', ms: 75 * 60_000 },
+  { key: '30m', label: '30분', ms: 30 * 60_000 },
 ];
 const KEY = 'muffin-trade:binary:chart';
 type Mode = 'line' | 'candle';

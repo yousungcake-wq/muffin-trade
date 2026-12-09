@@ -10,7 +10,7 @@ import { BetTable } from '../components/Bets';
 import { createPortal } from 'react-dom';
 import { AmountField, MiniAmount, useBetAmount } from '../casino/ui/BetPanel';
 import { game, send, toast } from '../engine/store';
-import { BINARY_DURATIONS, BINARY_PAYOUT } from '../engine/config';
+import { BINARY_DURATIONS, BINARY_PAYOUT, BINARY_SYMBOLS } from '../engine/config';
 import { fmtPrice, fmtUsd } from '../lib/format';
 import { fmtDuration } from '../lib/time';
 import { selectSymbol, useGame, useIsMobile, useMarket, useNow, useUi } from '../ui';
@@ -71,7 +71,11 @@ export function BinaryPage() {
   const open = useGame((g) => g.binary);
   const bets = useGame((g) => g.bets);
   const history = useMemo(() => bets.filter((b) => b.game === 'binary').slice(0, 30), [bets]);
-  const top = list.slice(0, 10);
+  const top = BINARY_SYMBOLS.filter((s) => list.includes(s));
+  // 바이너리 종목이 아닌 심볼(선물에서 고른 것)이면 BTC 로
+  useEffect(() => {
+    if (!BINARY_SYMBOLS.includes(symbol)) selectSymbol('BTCUSDT');
+  }, [symbol]);
 
   // 만기 5초 전부터 째깍
   useEffect(() => {
@@ -141,7 +145,7 @@ export function BinaryPage() {
               </div>
             </div>
             <div className="kv">
-              <span className="muted">적중 시 지급</span>
+              <span className="muted">배당</span>
               <span>
                 {fmtUsd(amount * BINARY_PAYOUT)} USDT <span className="muted">({BINARY_PAYOUT}×)</span>
               </span>
@@ -154,7 +158,7 @@ export function BinaryPage() {
                 <I.ArrowDown size={18} /> 하락
               </button>
             </div>
-            <p className="muted small">만기(15초 · 30초 · 1분 · 2분)를 고르고 상승/하락을 누르면 그 순간 시세가 진입가가 돼요. 만기 시점 시세(최우선 매수·매도 호가의 중간값)가 진입가보다 높으면 상승, 낮으면 하락 적중으로 {BINARY_PAYOUT}배 지급. 같으면 원금 환불. 앱이 닫혀 있었다면 만기 직전 체결가로 정산돼요.</p>
+            <p className="muted small">만기(15초 · 30초 · 1분 · 2분)를 고르고 상승/하락을 누르면 그 순간 시세가 진입가가 돼요. 만기 시점 시세(최우선 매수·매도 호가의 중간값)가 진입가보다 높으면 상승, 낮으면 하락 적중으로 배당 {BINARY_PAYOUT}배 지급. 종목은 BTC · ETH · SOL · XRP · HYPE · DOGE · ZEC · BNB · ASTER. 같으면 원금 환불. 앱이 닫혀 있었다면 만기 직전 체결가로 정산돼요.</p>
           </div>
         </div>
         <div className="bin-chart-col">

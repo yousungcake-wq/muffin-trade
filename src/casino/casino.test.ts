@@ -144,14 +144,17 @@ describe('casino state', () => {
     // 정해진 만기만 (15초도 가능)
     expect(() => E.openBinary(structuredClone(s), { symbol: 'BTCUSDT', direction: 'up', amount: 1, durationMs: 15_000 }, 100, T0)).not.toThrow();
     expect(() => E.openBinary(structuredClone(s), { symbol: 'BTCUSDT', direction: 'up', amount: 1, durationMs: 20_000 }, 100, T0)).toThrow();
+    // 바이너리 종목 8개 밖은 거절
+    expect(() => E.openBinary(structuredClone(s), { symbol: 'ASTERUSDT', direction: 'up', amount: 1, durationMs: 15_000 }, 100, T0)).not.toThrow();
+    expect(() => E.openBinary(structuredClone(s), { symbol: 'GRAMUSDT', direction: 'up', amount: 1, durationMs: 15_000 }, 100, T0)).toThrow();
     const a = E.openBinary(s, { symbol: 'BTCUSDT', direction: 'up', amount: 100, durationMs: 60_000 }, 100, T0);
     const b = E.openBinary(s, { symbol: 'BTCUSDT', direction: 'down', amount: 100, durationMs: 60_000 }, 100, T0);
     const c = E.openBinary(s, { symbol: 'BTCUSDT', direction: 'down', amount: 100, durationMs: 60_000 }, 100, T0);
     expect(s.balance).toBe(700);
-    expect(E.settleBinary(s, a.id, 101, T0).payout).toBe(197);
+    expect(E.settleBinary(s, a.id, 101, T0).payout).toBe(195);
     expect(E.settleBinary(s, b.id, 101, T0).payout).toBe(0);
     expect(E.settleBinary(s, c.id, 100, T0).payout).toBe(100);
-    expect(s.balance).toBe(997);
+    expect(s.balance).toBe(995);
   });
 });
 

@@ -19,20 +19,20 @@ import { InvitePage } from './pages/Invite';
 import { RelicPage } from './pages/Relic';
 import { ProfilePage } from './pages/Profile';
 import { loadMine } from './relic/api';
+import { BINARY_SYMBOLS } from './engine/config';
 
 /**
  * 빠른 시세(최우선 호가)는 어느 화면에 있든 계속 받는다.
- * 선택 심볼 + 바이너리 상위 10개 + 진행 중 바이너리 · 선물 포지션 심볼 → 다른 페이지에 다녀와도 틱 차트가 끊기지 않는다.
+ * 선택 심볼 + 바이너리 종목 9개 + 진행 중 바이너리 · 선물 포지션 심볼 → 다른 페이지에 다녀와도 틱 차트가 끊기지 않는다.
  */
 function useFastFeed() {
   const symbol = useUi((u) => u.symbol);
   const ready = useMarket((m) => m.ready);
-  const top = useMarket((m) => m.list.slice(0, 10).slice().sort().join(','));
   const open = useGame((g) => [...g.binary.map((b) => b.symbol), ...Object.keys(g.positions)].sort().join(','));
   useEffect(() => {
     if (!ready) return;
-    watchFast([...(open ? open.split(',') : []), ...(top ? top.split(',') : []), symbol]);
-  }, [ready, open, top, symbol]);
+    watchFast([...(open ? open.split(',') : []), ...BINARY_SYMBOLS, symbol]);
+  }, [ready, open, symbol]);
 }
 
 function Skeleton() {

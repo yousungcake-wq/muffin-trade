@@ -2,7 +2,7 @@
  * 카지노 · 바이너리 상태 전이 (순수 함수). float 은 호출자가 공정성 시드로 미리 계산해 넘긴다.
  * 모든 함수는 GameState 복제본(draft)을 변경하며 규칙 위반 시 GameError 를 던진다.
  */
-import { BINARY_DURATIONS, BINARY_MIN, BINARY_PAYOUT, MAX_BET, MAX_BINARY, MIN_BET } from '../engine/config';
+import { BINARY_DURATIONS, BINARY_MIN, BINARY_PAYOUT, BINARY_SYMBOLS, MAX_BET, MAX_BINARY, MIN_BET } from '../engine/config';
 import { GameError, debit, kstHour, settleBet } from '../engine/game';
 import { dayKey } from '../lib/time';
 import type { BetRecord, BinaryPosition, DlShot, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
@@ -252,6 +252,7 @@ export function openBinary(
   checkAmount(inp.amount, BINARY_MIN);
   if (!(strike > 0)) throw new GameError('가격 정보를 아직 받지 못했어요.');
   if (!BINARY_DURATIONS.some((d) => d.ms === inp.durationMs)) throw new GameError('만기를 선택해 주세요.');
+  if (!BINARY_SYMBOLS.includes(inp.symbol)) throw new GameError('바이너리는 BTC · ETH · SOL · XRP · HYPE · DOGE · ZEC · BNB · ASTER 만 거래할 수 있어요.');
   if (s.binary.length >= MAX_BINARY) throw new GameError(`바이너리는 동시에 ${MAX_BINARY}개까지 열 수 있어요.`);
   debit(s, inp.amount);
   const b: BinaryPosition = {

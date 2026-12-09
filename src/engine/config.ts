@@ -64,7 +64,9 @@ export const MAX_BET = 1_000_000;
 /** 모든 카지노 게임 · 바이너리 최소 베팅 */
 export const MIN_BET = 0.5;
 
-export const BINARY_PAYOUT = 1.97;
+export const BINARY_PAYOUT = 1.95;
+/** 바이너리로 거래할 수 있는 종목 (나머지는 선물만) */
+export const BINARY_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'HYPEUSDT', 'DOGEUSDT', 'ZECUSDT', 'BNBUSDT', 'ASTERUSDT'];
 export const BINARY_MIN = 0.5;
 export const BINARY_DURATIONS: { key: string; label: string; ms: number }[] = [
   { key: '15s', label: '15초', ms: 15_000 },

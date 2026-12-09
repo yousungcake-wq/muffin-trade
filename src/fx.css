@@ -283,6 +283,91 @@
   -webkit-mask: radial-gradient(circle, #000 0, transparent 62%);
   animation: fx-glow-pop 0.7s ease-out both, fx-spin 1.6s linear infinite;
 }
+/* EPIC 이상: 반대로 도는 두 번째 빛줄기 · 제목 위를 훑는 광택 · 주위를 도는 별 */
+.fx-spark-big {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 14px 4px rgba(255, 255, 255, 0.8);
+}
+.hype {
+  background: radial-gradient(circle, color-mix(in srgb, var(--c3) 30%, rgba(0, 0, 0, 0.45)), rgba(0, 0, 0, 0.35) 75%);
+}
+.hype .fxb-rays {
+  animation-duration: 6s;
+}
+.fxb-rays2 {
+  position: absolute;
+  width: 160vmax;
+  height: 160vmax;
+  left: 50%;
+  top: 50%;
+  margin: -80vmax 0 0 -80vmax;
+  background: repeating-conic-gradient(from 5deg, color-mix(in srgb, var(--c1) 26%, transparent) 0 3deg, transparent 3deg 15deg);
+  mask: radial-gradient(circle, #000 0, transparent 50%);
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 50%);
+  animation: fx-spin-r 7s linear infinite;
+  mix-blend-mode: screen;
+}
+@keyframes fx-spin-r {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes fx-sheen {
+  0% {
+    background-position: 130% 0, 0 0;
+  }
+  60%,
+  100% {
+    background-position: -30% 0, 0 0;
+  }
+}
+/* LEGENDARY 이상은 자기만의 글자 연출(불꽃·색 회전·무지개)을 그대로 쓴다 */
+.lv-epic .fxb-title,
+.lv-super .fxb-title,
+.lv-mega .fxb-title {
+  /* 글자 안에서만 흰 광택이 훑고 지나간다 */
+  background:
+    linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%) no-repeat,
+    linear-gradient(180deg, var(--c1), var(--c2) 48%, var(--c3));
+  background-size: 260% 100%, 100% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: fx-tier-in 0.38s cubic-bezier(0.2, 1.6, 0.4, 1) both, fx-throb 0.6s ease-in-out 0.38s infinite alternate, fx-sheen 1.8s ease-in-out 0.4s infinite;
+  filter: drop-shadow(0 5px 0 color-mix(in srgb, var(--c3) 30%, #000)) drop-shadow(0 0 40px var(--c2)) drop-shadow(0 0 80px color-mix(in srgb, var(--c3) 70%, transparent));
+}
+.fxb-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  animation: fx-spin 5s linear infinite;
+}
+.fxb-orbit > i {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  background: var(--c1);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 6px var(--c2));
+  transform: rotate(var(--a)) translateX(min(40vw, 300px));
+  animation: fx-twinkle 0.8s ease-in-out var(--d) infinite alternate, fx-orbit-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes fx-twinkle {
+  to {
+    opacity: 0.35;
+    scale: 0.6;
+  }
+}
+@keyframes fx-orbit-in {
+  from {
+    transform: rotate(var(--a)) translateX(0) scale(0);
+  }
+}
+
 /* 지나온 단계 표시 */
 .fxb-pips {
   display: flex;

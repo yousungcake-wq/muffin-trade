@@ -269,6 +269,12 @@ export const I = {
       <path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
     </svg>
   ),
+  Download: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M12 4v11M8 11l4 4 4-4" />
+      <path d="M5 19h14" />
+    </svg>
+  ),
   Receipt: (p: P) => (
     <svg {...base(p)}>
       <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />

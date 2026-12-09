@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { send } from '../engine/store';
 import { AccountPanel } from '../components/Account';
 import { withdrawMoneyBox, boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, nextAttendAt, NIGHT_FROM, NIGHT_REWARD, NIGHT_TO } from '../engine/game';
@@ -13,6 +13,8 @@ import { BetTable } from '../components/Bets';
 import { I } from '../components/Icons';
 import { BoxOpen } from '../fx/BoxOpen';
 import { hold, useHeld } from '../casino/reveal';
+import { useStore } from '../lib/store';
+import { loadMine, mine } from '../relic/api';
 
 const LEDGER_LABEL: Record<LedgerKind, string> = {
   attendance: '출석 보상',
@@ -28,11 +30,12 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
 
 const ACTION: Record<string, string> = { open: '진입', add: '추가 진입', close: '종료', liquidation: '강제 청산', tp: '익절', sl: '손절' };
 
-function Stat({ label, value, cls }: { label: string; value: string; cls?: string }) {
+function Stat({ label, value, cls, sub }: { label: string; value: string; cls?: string; sub?: string }) {
   return (
     <div className="stat">
       <span className="muted">{label}</span>
       <b className={cls}>{value}</b>
+      {sub && <span className="muted small">{sub}</span>}
     </div>
   );
 }
@@ -136,6 +139,8 @@ export function WalletPage() {
   // 상자 연출 중인 상금은 열리기 전까지 숨긴다
   const held = useHeld();
   const s = useGame((g) => g);
+  const relics = useStore(mine, (m) => (m ? m.relics.length : null));
+  useEffect(() => void loadMine(), []);
   const attend = canAttend(s, now);
   const bankrupt = isBankrupt(s);
   const openedToday = boxesOpenedToday(s, now);
@@ -247,9 +252,9 @@ export function WalletPage() {
         <div className="stat-grid">
           <Stat label="총 베팅액" value={fmtUsd(s.stats.wagered)} />
           <Stat label="베팅 횟수" value={s.stats.betCount.toLocaleString()} />
-          <Stat label="카지노 손익" value={fmtSigned(s.stats.betProfit)} cls={pnlClass(s.stats.betProfit)} />
+          <Stat label="최장 연승" value={s.stats.bestStreak ? `${s.stats.bestStreak}연승` : '--'} sub={s.stats.streak ? `지금 ${s.stats.streak}연승 중` : undefined} />
           <Stat label="최고 배당" value={s.stats.bestMultiplier ? s.stats.bestMultiplier.toFixed(2) + '×' : '--'} />
-          <Stat label="선물 실현 손익" value={fmtSigned(s.stats.realized)} cls={pnlClass(s.stats.realized)} />
+          <Stat label="보유한 유물" value={relics == null ? '--' : `${relics}개`} />
           <Stat label="최고 수익 거래" value={s.stats.bestTrade > 0 ? fmtSigned(s.stats.bestTrade) : '--'} />
           <Stat label="청산 횟수" value={String(s.stats.liquidations || '--')} />
           <Stat label="연 랜덤박스" value={String(s.stats.boxesOpened || '--')} />

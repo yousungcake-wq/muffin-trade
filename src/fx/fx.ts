@@ -430,6 +430,36 @@ export const stopStorm = () => {
   rainStop = null;
 };
 
+/** 양쪽 아래 모서리에서 색종이·불꽃이 솟구친다 (EPIC 이상) */
+export function fountain(n = 30, colors: readonly string[] = COLORS) {
+  if (lite()) return;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  for (let side = 0; side < 2; side++)
+    for (let i = 0; i < n; i++) {
+      const x0 = side ? W + 10 : -10;
+      const el = spawn(i % 3 ? 'fx-conf' : 'fx-spark-big', x0, H + 10);
+      if (!el) return;
+      el.style.background = colors[i % colors.length];
+      if (i % 3) {
+        el.style.width = rand(6, 10) + 'px';
+        el.style.height = rand(10, 16) + 'px';
+      }
+      const dir = side ? -1 : 1;
+      const dx = dir * rand(W * 0.15, W * 0.6);
+      const peak = -rand(H * 0.55, H * 0.95);
+      const a = el.animate(
+        [
+          { transform: 'translate(-50%,-50%) rotate(0deg)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${dx * 0.7}px), ${peak}px) rotate(${rand(-540, 540)}deg)`, opacity: 1, offset: 0.45 },
+          { transform: `translate(calc(-50% + ${dx}px), ${peak * 0.2}px) rotate(${rand(-900, 900)}deg)`, opacity: 0 },
+        ],
+        { duration: rand(1600, 2600), delay: rand(0, 500), easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'backwards' },
+      );
+      done(el, a);
+    }
+}
+
 /** 배너가 한 단계 올라설 때 (0 = BIG … 6 = UNBELIEVABLE) */
 export function tierFx(level: number) {
   const t = WIN_TIERS[Math.max(0, Math.min(WIN_TIERS.length - 1, level))];
@@ -439,8 +469,13 @@ export function tierFx(level: number) {
   flash(hexA(t.colors[1], 0.35 + level * 0.04));
   shockwave(t.colors[1], level / 2);
   confetti(18 + level * 10, t.colors, 'center');
-  if (level >= 3) coinStorm(2400 + level * 400, Math.min(7, level - 1), level >= 5);
-  if (level >= 4) fireworks(level - 2, t.colors);
+  // EPIC 부터는 훨씬 화려하게: 이중 충격파 · 양옆 분수 · 금화(보석) 비 · 폭죽
+  if (level >= 1) {
+    setTimeout(() => shockwave(t.colors[0], level / 2 + 0.6), 160);
+    fountain(14 + level * 6, t.colors);
+    coinStorm(2400 + level * 500, Math.min(8, 2 + level), level >= 2);
+    fireworks(1 + level, t.colors);
+  }
 }
 
 /** 금액이 다 올라간 순간: 마지막 한 방 */
@@ -448,7 +483,12 @@ export function finaleFx(level: number, max: boolean) {
   const t = WIN_TIERS[Math.max(0, level)];
   sfx.fanfare(level >= 3 || max);
   confetti(30 + level * 15, t.colors, 'top');
-  if (level >= 2) fireworks(2 + level, t.colors);
+  if (level >= 1) {
+    fireworks(3 + level * 2, t.colors);
+    fountain(18 + level * 8, t.colors);
+    flash(hexA(t.colors[0], 0.5));
+    shockwave('#ffffff', 2 + level / 2);
+  }
   if (max) {
     sfx.maxWin();
     vibrate([100, 50, 100, 50, 300]);

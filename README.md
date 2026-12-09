@@ -5,7 +5,7 @@
 - 🌐 https://muffin.tarte.eat · 📱 안드로이드 앱(APK, [Releases](https://github.com/yousungcake-wq/muffin-trade/releases))
 - **카지노** — MuffinX Originals 14종: DEADLOCK (새벽 1–4시 한정) · Slot · Viper · Balloon · Dice · Mines · Chicken · Limbo · Crash · Flip · HiLo · Plinko · Moles · Keno.
   모든 게임·옵션 RTP 98–99% (테스트로 검증), Provably Fair
-- **크립토** — USDT 무기한 선물 (최대 125배 · 수수료 0% · 정확한 청산가), 바이너리 (15초~2분 · 적중 1.97배)
+- **크립토** — USDT 무기한 선물 (최대 125배 · 수수료 0% · 정확한 청산가 · 수익 카드 이미지 저장), 바이너리 (BTC·ETH·SOL·XRP·HYPE·DOGE·ZEC·BNB·ASTER · 15초~2분 · 배당 1.95배)
 - **농장** — 시간으로만 자라는 작물, 이론상 최대 하루 약 70 USDT
 - **보상** — 출석 100 USDT (매일 22:00 KST 갱신), 새벽 접속 10 USDT, 영상 시청 하루 최대 30 USDT + 1시간 랜덤박스, 파산 시 랜덤박스
 - **Relic** — 하루 20개 한정 유물 뽑기(400 USDT, 1인 4개) · 고정가 거래소(수수료 25%) · 갈아버리기(5개 → 무료 뽑기) · 도감 · 진열장 6칸 · 대표 유물

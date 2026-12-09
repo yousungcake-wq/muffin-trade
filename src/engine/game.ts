@@ -711,6 +711,11 @@ export function settleBet(s: GameState, rec: Omit<BetRecord, 'id' | 'payout'> & 
   s.balance += payout;
   s.stats.betProfit += payout - rec.amount;
   if (rec.multiplier > s.stats.bestMultiplier && payout > 0) s.stats.bestMultiplier = rec.multiplier;
+  // 연승: 수익이 나면 +1, 잃으면 끊김, 원금 환불(동가)은 그대로
+  if (payout > rec.amount) {
+    s.stats.streak = (s.stats.streak ?? 0) + 1;
+    s.stats.bestStreak = Math.max(s.stats.bestStreak ?? 0, s.stats.streak);
+  } else if (payout < rec.amount) s.stats.streak = 0;
   const full: BetRecord = { ...rec, payout, id: uid() };
   s.bets.unshift(full);
   if (s.bets.length > MAX_BETS) s.bets.length = MAX_BETS;

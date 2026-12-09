@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { coverWhile } from '../browser/panel';
 import { canAttend, canOpenBox } from '../engine/game';
 import { fmtUsd } from '../lib/format';
-import { HOME_PAGES, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
+import { GAME_PAGES, goGameTab, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
 import { avatarOf, mine } from '../relic/api';
 import { Avatar } from '../relic/ui';
 import { APP_VERSION, isNative } from '../native';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
-import { FxSettingsMenu, useRollingNumber } from '../fx/FxLayer';
+import { DrawerSettings, FxSettingsMenu, useRollingNumber } from '../fx/FxLayer';
 import { fxSettings } from '../fx/settings';
 import { useStore } from '../lib/store';
 
@@ -203,6 +203,11 @@ export function Shell({ children }: { children: ReactNode }) {
     else setCollapsed(!userCollapsed);
   };
   const b = useBadges();
+  // 모바일 베팅 바 띄우기 (설정값 → CSS 변수)
+  const lift = useStore(fxSettings, (s) => s.lift);
+  useEffect(() => {
+    document.documentElement.style.setProperty('--mb-lift', (mobile ? lift : 0) + 'px');
+  }, [lift, mobile]);
   const setDrawer = (v: boolean) => ui.set((u) => ({ ...u, drawer: v }));
   return (
     <div className={'shell' + (collapsed && !mobile ? ' collapsed' : '')}>
@@ -224,11 +229,6 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="shell-main">
         <header className="header">
           <div className="hd-left">
-            {mobile && (
-              <button className="icon-btn hd-menu" onClick={() => setDrawer(true)} aria-label="메뉴">
-                <I.Menu size={22} />
-              </button>
-            )}
             {(mobile || collapsed) && (
               <a href="#/" onClick={(e) => (e.preventDefault(), go('lobby'))} aria-label="MuffinX">
                 <Logo compact={mobile} />
@@ -237,7 +237,13 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <Balance alert={b.box} attend={b.attend} />
           <div className="hd-right">
-            <FxButton />
+            {mobile ? (
+              <button className="icon-btn hd-menu" onClick={() => setDrawer(true)} aria-label="메뉴">
+                <I.Menu size={22} />
+              </button>
+            ) : (
+              <FxButton />
+            )}
           </div>
         </header>
         <main className={'content page-' + page}>{children}</main>
@@ -253,6 +259,7 @@ export function Shell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <SideNav />
+            <DrawerSettings />
           </aside>
         </div>
       )}
@@ -272,7 +279,11 @@ function BottomNav() {
   );
   return (
     <nav className="bottom-nav">
-      {item('lobby', '홈', I.Home, HOME_PAGES.includes(page))}
+      {item('lobby', '홈', I.Home, page === 'lobby')}
+      <button className={GAME_PAGES.includes(page) ? 'on' : ''} onClick={goGameTab}>
+        <I.Dice size={20} />
+        <span>게임</span>
+      </button>
       {item('browser', '브라우저', I.Globe, page === 'browser')}
       {item('farm', '농장', I.Sprout, page === 'farm')}
       <button className={page === 'account' ? 'on' : ''} onClick={() => go('account')}>
