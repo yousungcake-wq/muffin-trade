@@ -24,6 +24,8 @@ export interface Env {
   RELIC: DurableObjectNamespace<import('./relic').RelicDO>;
   /** 초대키 관리자 아이디 (쉼표로 여러 개) */
   ADMIN_USERS?: string;
+  /** 토큰 서명 키 (wrangler secret, 배포 워크플로가 없으면 한 번 만든다) */
+  TOKEN_KEY?: string;
 }
 
 interface Auth {
@@ -32,6 +34,8 @@ interface Auth {
   createdAt: number;
   fails: number;
   lockUntil: number;
+  /** 관리자가 정지한 계정: 로그인 · 세션 사용 불가 */
+  suspended?: boolean;
 }
 interface Session {
   created: number;
@@ -149,7 +153,7 @@ export class UserDO extends DurableObject<Env> {
 
   // ── 계정 (Worker 가 RPC 로 호출) ──────────────────────────────
   private async session(ua?: string) {
-    const { token, secret } = newToken(this.auth!.username);
+    const { token, secret } = await newToken(this.auth!.username, this.env.TOKEN_KEY);
     const now = Date.now();
     this.sessions[await sha256(secret)] = { created: now, used: now, ua: ua?.slice(0, 120) };
     const keys = Object.keys(this.sessions).sort((a, b) => this.sessions[b].used - this.sessions[a].used);
@@ -188,6 +192,7 @@ export class UserDO extends DurableObject<Env> {
       const now = Date.now();
       const a = this.auth;
       if (!a) return fail(401, '아이디 또는 비밀번호가 맞지 않아요.');
+      if (a.suspended) return fail(403, '이용이 정지된 계정이에요.');
       if (a.lockUntil > now) return fail(429, `로그인 시도가 너무 많아요. ${Math.ceil((a.lockUntil - now) / 60_000)}분 뒤에 다시 시도해 주세요.`);
       if (!(await verifyPassword(password, a.pw))) {
         a.fails++;
@@ -208,7 +213,7 @@ export class UserDO extends DurableObject<Env> {
   }
 
   private async check(secret: string): Promise<string | null> {
-    if (!this.auth) return null;
+    if (!this.auth || this.auth.suspended) return null;
     const h = await sha256(secret);
     const s = this.sessions[h];
     if (!s) return null;
@@ -295,6 +300,64 @@ export class UserDO extends DurableObject<Env> {
       this.lastView = null;
       this.saved.clear();
       return { ok: true as const };
+    });
+  }
+
+  // ── 관리자 (Worker 가 관리자 확인 뒤 호출) ─────────────────────
+  /** 정지 / 해제. 정지하면 모든 세션을 끊고 지운다. 계정이 없으면 아무것도 쓰지 않는다 */
+  adminSuspend(on: boolean): Promise<boolean> {
+    return this.run(async () => {
+      if (!this.auth) return false;
+      this.auth.suspended = on || undefined;
+      if (on) {
+        const all = Object.keys(this.sessions);
+        this.sessions = {};
+        this.closeSessions(all, 'suspended');
+      }
+      await this.flush();
+      return true;
+    });
+  }
+
+  /** 자금 · 계정 요약 */
+  adminView() {
+    return this.run(async () => {
+      if (!this.auth || !this.state) return null;
+      const s = this.state;
+      const posMargin = Object.values(s.positions).reduce((x, p) => x + p.margin, 0);
+      return {
+        username: this.auth.username,
+        createdAt: this.auth.createdAt,
+        suspended: !!this.auth.suspended,
+        sessions: Object.keys(this.sessions).length,
+        online: this.ctx.getWebSockets().length,
+        balance: s.balance,
+        posMargin,
+        positions: Object.keys(s.positions).length,
+        orderMargin: G.lockedInOrders(s),
+        orders: s.orders.length,
+        inPlay: G.inPlay(s),
+        attend: G.attendCount(s),
+        ledger: s.ledger.slice(0, 15),
+      };
+    });
+  }
+
+  /** 잔고 조정 (+ 지급 / − 회수). 기록에 '관리자 조정' 으로 남는다 */
+  adminAdjust(delta: number, note: string): Promise<{ ok: true; amount: number; balance: number } | { ok: false; error: string }> {
+    return this.run(async () => {
+      if (!this.auth || !this.state) return { ok: false as const, error: '계정을 찾을 수 없어요.' };
+      let amount = 0;
+      try {
+        await this.commit(async (d, now) => {
+          amount = G.adminAdjust(d, delta, note, now);
+        });
+      } catch (e) {
+        if (e instanceof GameError) return { ok: false as const, error: e.message };
+        throw e;
+      }
+      await this.flush();
+      return { ok: true as const, amount, balance: this.state.balance };
     });
   }
 

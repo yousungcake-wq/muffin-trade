@@ -669,6 +669,13 @@ button.sb-item:hover {
   color: var(--cream);
   font-weight: 500;
   flex-shrink: 0;
+  overflow: hidden;
+}
+.coin img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .sym-col {
   display: flex;
@@ -2037,3 +2044,16 @@ body.resizing * {
 .iv-make .iv-count { flex: 0 0 84px; }
 .iv-tree > li > .iv-acct { margin-left: 18px; }
 .iv-tree > li > .iv-acct::before { content: '└'; color: var(--line, #3a404c); margin-left: -16px; margin-right: 2px; }
+.invite .iv-badge.ban { background: rgba(246, 70, 93, 0.16); color: #f6465d; }
+.invite .iv-badge.ok { background: rgba(46, 189, 133, 0.14); color: #2ebd85; }
+.iv-acct.banned .iv-name { color: #f6465d; text-decoration: line-through; }
+.iv-name { font-weight: 700; color: var(--fg); padding: 0; background: none; text-decoration: underline dotted; text-underline-offset: 3px; }
+.iv-exp { width: 24px !important; height: 24px !important; }
+.adm-user h4 { margin: 18px 0 8px; font-size: 14px; }
+.adm-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 12px; }
+.adm-grid > div { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border-radius: 8px; background: var(--bg-2, #1d212a); }
+.adm-ledger { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }
+.adm-ledger > div { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; font-size: 13px; padding: 4px 2px; border-bottom: 1px solid var(--line, #2c313c); }
+.iv-make .iv-amt { flex: 0 0 150px; min-width: 0; }
+.coin { vertical-align: middle; }

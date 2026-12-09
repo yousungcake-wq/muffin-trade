@@ -2,7 +2,9 @@
  * 초대키 장부 (전체에 하나뿐인 DO). 가입은 초대키로만.
  *  - 특수 초대키: 그 키로 가입한 계정은 조건(출석 3번 + 가입 6시간)을 채우면 키를 2개 더 만들 수 있다. 만든 키도 특수.
  *  - 일반 초대키: 그 키로 가입한 계정은 키를 만들 수 없다.
- *  - 관리자: 전체 트리 보기 · 키 생성 · 계정별 생성 막기/허용(한도 조정) · 안 쓴 키 폐기.
+ *  - 관리자: 트리를 한 단계씩 보기 · 아이디 찾기 · 키 생성 · 계정별 생성 막기/허용(한도 조정) · 안 쓴 키 폐기
+ *    · 계정 정지 (하위 트리 전체도 한 번에). 정지 기록('ban:')은 계정 기록과 따로 두어서
+ *    계정을 지우고 같은 아이디로 다시 가입해도 풀리지 않는다.
  */
 import { DurableObject } from 'cloudflare:workers';
 
@@ -38,6 +40,19 @@ export const INVITE_QUOTA = 2;
 export const NEED_ATTEND = 3;
 export const NEED_AGE = 6 * 3600_000;
 export const ADMIN = '@admin';
+/** 한 번에 정지할 수 있는 최대 계정 수 (하위 트리 포함) */
+export const BAN_MAX = 500;
+const PAGE = 50;
+
+export interface Ban {
+  at: number;
+  /** 하위 트리 정지에 함께 묶인 경우 그 시작 계정 */
+  root?: string;
+}
+export type AcctRow = InviteAcct & { banned: boolean };
+export interface KeyNode extends InviteKey {
+  acct?: AcctRow;
+}
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newCode(): string {
@@ -98,10 +113,13 @@ export class InviteDO extends DurableObject {
       const k = code ? await this.getKey(code) : undefined;
       if (!k || k.revoked) return { ok: false as const, error: '초대키가 올바르지 않아요.' };
       if (k.usedBy) return { ok: false as const, error: '이미 사용된 초대키예요.' };
+      if (await this.ctx.storage.get('ban:' + u)) return { ok: false as const, error: '이용이 정지된 아이디예요.' };
       const now = Date.now();
       k.usedBy = u;
       k.usedAt = now;
-      const a: InviteAcct = { u, via: code, type: k.type, at: now, quota: k.type === 'special' ? INVITE_QUOTA : 0, made: [], blocked: false };
+      // 같은 아이디를 지우고 다시 가입해도 막힘 · 이미 만든 키 수는 이어진다 (재가입으로 한도를 새로 받지 못하게)
+      const prev = await this.getAcct(u);
+      const a: InviteAcct = { u, via: code, type: k.type, at: now, quota: k.type === 'special' ? INVITE_QUOTA : 0, made: prev?.made ?? [], blocked: prev?.blocked ?? false };
       await this.ctx.storage.put({ ['k:' + code]: k, ['a:' + u]: a });
       return { ok: true as const, type: k.type };
     });
@@ -117,7 +135,7 @@ export class InviteDO extends DurableObject {
         await this.ctx.storage.put('k:' + code, k);
       }
       const a = await this.getAcct(u);
-      if (a && a.via === code && a.made.length === 0) await this.ctx.storage.delete('a:' + u);
+      if (a && a.via === code && a.made.length === 0 && !a.blocked) await this.ctx.storage.delete('a:' + u);
     });
   }
 
@@ -152,11 +170,125 @@ export class InviteDO extends DurableObject {
   }
 
   // ── 관리자 ──
-  tree() {
+  /** 정지된 아이디인지 (가입 · 로그인 전에 확인) */
+  async isBanned(u: string): Promise<boolean> {
+    return !!(await this.ctx.storage.get('ban:' + u));
+  }
+
+  private async rows(accts: InviteAcct[]): Promise<AcctRow[]> {
+    const bans = new Set<string>();
+    for (let i = 0; i < accts.length; i += 128) {
+      const m = await this.ctx.storage.get<Ban>(accts.slice(i, i + 128).map((a) => 'ban:' + a.u));
+      for (const k of m.keys()) bans.add(k.slice(4));
+    }
+    return accts.map((a) => ({ ...a, banned: bans.has(a.u) }));
+  }
+
+  private async getKeys(codes: string[]): Promise<InviteKey[]> {
+    const out: InviteKey[] = [];
+    for (let i = 0; i < codes.length; i += 128) {
+      const m = await this.ctx.storage.get<InviteKey>(codes.slice(i, i + 128).map((c) => 'k:' + c));
+      out.push(...m.values());
+    }
+    return out;
+  }
+
+  /** 관리자가 만든 키 목록 (없으면 한 번만 전체에서 찾아 만든다) */
+  private async adminCodes(): Promise<string[]> {
+    const have = await this.ctx.storage.get<string[]>('adm');
+    if (have) return have;
+    const codes: string[] = [];
+    let start: string | undefined;
+    for (;;) {
+      const m = await this.ctx.storage.list<InviteKey>({ prefix: 'k:', limit: 1000, ...(start ? { startAfter: start } : {}) });
+      for (const [k, v] of m) {
+        start = k;
+        if (v.by === ADMIN) codes.push(v.code);
+      }
+      if (m.size < 1000) break;
+    }
+    const sorted = (await this.getKeys(codes)).sort((a, b) => a.at - b.at).map((k) => k.code);
+    await this.ctx.storage.put('adm', sorted);
+    return sorted;
+  }
+
+  /** 트리 한 단계: u(또는 '@admin')가 만든 키와 그 키로 가입한 계정. offset 부터 50개 */
+  node(u: string, offset = 0) {
     return this.run(async () => {
-      const keys = [...(await this.ctx.storage.list<InviteKey>({ prefix: 'k:' })).values()];
-      const accts = [...(await this.ctx.storage.list<InviteAcct>({ prefix: 'a:' })).values()];
-      return { keys, accts };
+      const codes = u === ADMIN ? await this.adminCodes() : ((await this.getAcct(u))?.made ?? []);
+      const page = codes.slice(offset, offset + PAGE);
+      const keys = await this.getKeys(page);
+      const accts = (await Promise.all(keys.map((k) => (k.usedBy ? this.getAcct(k.usedBy) : undefined)))).filter(Boolean) as InviteAcct[];
+      const rows = new Map((await this.rows(accts)).map((a) => [a.u, a]));
+      const nodes: KeyNode[] = keys.map((k) => ({ ...k, ...(k.usedBy && rows.has(k.usedBy) ? { acct: rows.get(k.usedBy) } : {}) }));
+      return { nodes, total: codes.length, offset };
+    });
+  }
+
+  /** 아이디 앞부분으로 계정 찾기 (50개씩) · 초대키 모양이면 그 키 */
+  find(q: string, after?: string) {
+    return this.run(async () => {
+      const code = normCode(q);
+      if (/^MX-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+        const k = await this.getKey(code);
+        const a = k?.usedBy ? await this.getAcct(k.usedBy) : undefined;
+        return { accts: a ? await this.rows([a]) : [], key: k ?? null, next: null };
+      }
+      const prefix = 'a:' + q.toLowerCase().replace(/[^a-z0-9_]/g, '');
+      const m = await this.ctx.storage.list<InviteAcct>({ prefix, limit: PAGE + 1, ...(after ? { startAfter: 'a:' + after } : {}) });
+      const list = [...m.values()];
+      const more = list.length > PAGE;
+      const accts = await this.rows(list.slice(0, PAGE));
+      return { accts, key: null, next: more ? accts[accts.length - 1].u : null };
+    });
+  }
+
+  /** 계정 하나: 기록 · 정지 여부 · 누가 초대했는지 · 하위 계정 수 */
+  detail(u: string) {
+    return this.run(async () => {
+      const a = await this.getAcct(u);
+      const ban = (await this.ctx.storage.get<Ban>('ban:' + u)) ?? null;
+      const via = a?.via ? ((await this.getKey(a.via)) ?? null) : null;
+      return { acct: a ? (await this.rows([a]))[0] : null, ban, via };
+    });
+  }
+
+  /** u 와 (subtree 면) u 가 초대한 계정들을 따라 내려가며 모은다 */
+  private async collect(u: string, subtree: boolean): Promise<string[]> {
+    const out = [u];
+    if (!subtree) return out;
+    const seen = new Set(out);
+    for (let i = 0; i < out.length && out.length < BAN_MAX; i++) {
+      const a = await this.getAcct(out[i]);
+      if (!a?.made.length) continue;
+      for (const k of await this.getKeys(a.made))
+        if (k.usedBy && !seen.has(k.usedBy) && out.length < BAN_MAX) {
+          seen.add(k.usedBy);
+          out.push(k.usedBy);
+        }
+    }
+    return out;
+  }
+
+  /** 정지 / 해제. 정지하면 그 계정들이 안 쓴 초대키도 폐기한다. 바뀐 아이디들을 돌려준다 */
+  setBan(u: string, on: boolean, subtree: boolean) {
+    return this.run(async () => {
+      const users = await this.collect(u, subtree);
+      const now = Date.now();
+      let revoked = 0;
+      for (let i = 0; i < users.length; i += 64) {
+        const part = users.slice(i, i + 64);
+        if (!on) {
+          await this.ctx.storage.delete(part.map((x) => 'ban:' + x));
+          continue;
+        }
+        const put: Record<string, unknown> = {};
+        for (const x of part) put['ban:' + x] = { at: now, ...(x !== u ? { root: u } : {}) } satisfies Ban;
+        const accts = (await this.ctx.storage.get<InviteAcct>(part.map((x) => 'a:' + x))).values();
+        for (const a of accts) for (const k of await this.getKeys(a.made)) if (!k.usedBy && !k.revoked) put['k:' + k.code] = { ...k, revoked: true } satisfies InviteKey, revoked++;
+        await this.ctx.storage.put(put);
+      }
+      return { users, revoked, capped: users.length >= BAN_MAX };
     });
   }
 
@@ -172,7 +304,8 @@ export class InviteDO extends DurableObject {
         put['k:' + c] = k;
         out.push(k);
       }
-      await this.ctx.storage.put(put);
+      const adm = await this.adminCodes();
+      await this.ctx.storage.put({ ...put, adm: [...adm, ...out.map((k) => k.code)] });
       return out;
     });
   }

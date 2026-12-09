@@ -830,7 +830,10 @@
 .sym-chip {
   flex-shrink: 0;
   height: 34px;
-  padding: 0 14px;
+  padding: 0 14px 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border-radius: 9999px;
   background: var(--panel);
   font-weight: 600;
@@ -3527,4 +3530,10 @@ select {
   .dl-edge.tense {
     animation: none;
   }
+}
+
+.coin-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }

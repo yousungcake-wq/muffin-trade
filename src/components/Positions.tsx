@@ -5,6 +5,7 @@ import type { Position, TradeAction } from '../engine/types';
 import { autoPrec, fmtDateTime, fmtPrice, fmtQty, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
 import { selectSymbol, useGame, useIsMobile, useMarket } from '../ui';
 import { Empty, Modal, Tabs } from './Common';
+import { CoinIcon } from './SymbolBar';
 
 type Tab = 'positions' | 'orders' | 'history';
 
@@ -148,7 +149,7 @@ function PositionCards({ list }: { list: Position[] }) {
         <div key={pos.symbol} className="pos-card">
           <div className="pc-head">
             <button className="link-btn fg" onClick={() => selectSymbol(pos.symbol)}>
-              <b>{pos.symbol}</b>
+              <CoinIcon base={pos.symbol.replace(/USDT$/, '')} size={16} /> <b>{pos.symbol}</b>
             </button>
             <span className={'tag ' + (pos.side === 'long' ? 'up' : 'down')}>
               {pos.side === 'long' ? '롱' : '숏'} {pos.leverage}x
@@ -303,7 +304,7 @@ function OrderList() {
       {orders.map((o) => (
         <div key={o.id} className="order-item">
           <div>
-            <b>{o.symbol}</b>{' '}
+            <CoinIcon base={o.symbol.replace(/USDT$/, '')} size={16} /> <b>{o.symbol}</b>{' '}
             <span className={'tag ' + (o.side === 'long' ? 'up' : 'down')}>
               지정가 {o.side === 'long' ? '매수' : '매도'} {o.leverage}x
             </span>
@@ -335,7 +336,7 @@ function History() {
       {trades.slice(0, 100).map((t) => (
         <div key={t.id} className="hist-item">
           <div>
-            <b>{t.symbol}</b>{' '}
+            <CoinIcon base={t.symbol.replace(/USDT$/, '')} size={16} /> <b>{t.symbol}</b>{' '}
             <span className={'tag ' + (t.side === 'long' ? 'up' : 'down')}>
               {t.side === 'long' ? '롱' : '숏'} {t.leverage}x
             </span>{' '}

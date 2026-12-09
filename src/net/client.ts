@@ -225,7 +225,7 @@ function handle(m: ServerMsg, opened: number) {
         phase: 'auth',
         online: false,
         username: null,
-        error: m.reason === 'password' ? '비밀번호가 바뀌어 다시 로그인해야 해요.' : m.reason === 'deleted' ? '계정이 삭제됐어요.' : null,
+        error: m.reason === 'password' ? '비밀번호가 바뀌어 다시 로그인해야 해요.' : m.reason === 'deleted' ? '계정이 삭제됐어요.' : m.reason === 'suspended' ? '이용이 정지된 계정이에요.' : null,
       }));
       return;
   }

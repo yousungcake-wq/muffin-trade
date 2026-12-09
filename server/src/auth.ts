@@ -44,14 +44,48 @@ export async function verifyPassword(password: string, h: PasswordHash): Promise
   return diff === 0;
 }
 
-/** 토큰 = "아이디.비밀값". 서버에는 비밀값의 해시만 저장 */
+/**
+ * 토큰 = "아이디.비밀값". 비밀값(48자) = 무작위 24자 + 서명 24자 (HMAC-SHA256(TOKEN_KEY, 아이디.무작위) 앞 12바이트).
+ * Worker 가 서명만 보고 위조 토큰을 거른다 → 아무 아이디로나 Durable Object 를 깨우는 요청을 막는다.
+ * 서버(UserDO)에는 비밀값의 해시만 저장.
+ */
 export function parseToken(token: string | null | undefined): { username: string; secret: string } | null {
   if (!token) return null;
   const m = /^([a-z0-9_]{3,16})\.([0-9a-f]{48})$/.exec(token);
   return m ? { username: m[1], secret: m[2] } : null;
 }
 
-export function newToken(username: string) {
-  const secret = randomHex(24);
+const DEV_KEY = 'dev-only-token-key';
+let warned = false;
+const keyCache = new Map<string, Promise<CryptoKey>>();
+function hmacKey(secret: string | undefined) {
+  if (!secret) {
+    if (!warned) console.warn('TOKEN_KEY 가 없어 개발용 키로 서명합니다');
+    warned = true;
+  }
+  const k = secret || DEV_KEY;
+  let p = keyCache.get(k);
+  if (!p) keyCache.set(k, (p = crypto.subtle.importKey('raw', enc.encode(k), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])));
+  return p;
+}
+async function sig(key: string | undefined, username: string, rnd: string) {
+  const mac = await crypto.subtle.sign('HMAC', await hmacKey(key), enc.encode(`${username}.${rnd}`));
+  return toHex(new Uint8Array(mac).slice(0, 12));
+}
+
+export async function newToken(username: string, key: string | undefined) {
+  const rnd = randomHex(12);
+  const secret = rnd + (await sig(key, username, rnd));
   return { token: `${username}.${secret}`, secret };
+}
+
+/** 형식 + 서명까지 맞는 토큰만 */
+export async function verifyToken(token: string | null | undefined, key: string | undefined) {
+  const t = parseToken(token);
+  if (!t) return null;
+  const want = await sig(key, t.username, t.secret.slice(0, 24));
+  const got = t.secret.slice(24);
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0 ? t : null;
 }

@@ -10,11 +10,14 @@
  *  GET  /api/session (Bearer)                         → 토큰 확인
  *  POST /api/invites (Bearer)                         → 내 초대키 · 생성 조건
  *  POST /api/invites/create (Bearer)                  → 초대키 하나 생성
- *  POST /api/admin/{tree,create,acct,revoke} (Bearer, 관리자)
+ *  POST /api/admin/{node,find,user,suspend,adjust,create,acct,revoke,relic-seed} (Bearer, 관리자)
+ *
+ * 토큰은 서명을 먼저 확인한다 (verifyToken). 위조 토큰으로는 UserDO 를 깨우지 않는다.
+ * 본문은 Content-Length 를 먼저 보고, 읽는 중에도 4KB 를 넘으면 413 으로 끊는다.
  *  GET  /api/health
  */
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_RE } from '../../src/net/protocol';
-import { parseToken } from './auth';
+import { verifyToken } from './auth';
 import type { Env } from './user';
 
 export { UserDO, LimiterDO } from './user';
@@ -32,11 +35,38 @@ const CORS = {
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...CORS } });
 const err = (status: number, error: string) => json({ ok: false, error }, status);
 
+const BODY_MAX = 4096;
+class TooLarge extends Error {}
+class BadBody extends Error {}
+
+/** JSON 본문: 크기를 먼저 보고(Content-Length), 읽는 동안에도 상한을 넘으면 바로 멈춘다 */
 async function body(req: Request): Promise<Record<string, unknown>> {
-  const text = await req.text();
-  if (text.length > 4096) throw new Error('too large');
-  const v = JSON.parse(text || '{}');
-  return v && typeof v === 'object' ? v : {};
+  const len = Number(req.headers.get('content-length') ?? 0);
+  if (len > BODY_MAX) throw new TooLarge();
+  if (!req.body) return {};
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > BODY_MAX) {
+      await reader.cancel().catch(() => {});
+      throw new TooLarge();
+    }
+    parts.push(value);
+  }
+  const buf = new Uint8Array(size);
+  let o = 0;
+  for (const p of parts) buf.set(p, (o += p.byteLength) - p.byteLength);
+  let v: unknown;
+  try {
+    v = JSON.parse(new TextDecoder().decode(buf) || '{}');
+  } catch {
+    throw new BadBody();
+  }
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
 const userStub = (env: Env, username: string) => env.USER.get(env.USER.idFromName('u:' + username));
@@ -63,7 +93,7 @@ const isAdmin = (env: Env, u: string) =>
     .filter(Boolean)
     .includes(u);
 
-const bearer = (req: Request) => parseToken(req.headers.get('authorization')?.replace(/^Bearer\s+/i, ''));
+const bearer = (req: Request, env: Env) => verifyToken(req.headers.get('authorization')?.replace(/^Bearer\s+/i, ''), env.TOKEN_KEY);
 const ua = (req: Request) => req.headers.get('user-agent') ?? undefined;
 
 export default {
@@ -107,19 +137,19 @@ export default {
         }
 
         case '/api/session': {
-          const t = bearer(req);
+          const t = await bearer(req, env);
           const ok = !!t && (await userStub(env, t.username).hasSession(t.secret));
           return ok ? json({ ok: true, username: t!.username }) : err(401, '다시 로그인해 주세요.');
         }
 
         case '/api/logout': {
-          const t = bearer(req);
+          const t = await bearer(req, env);
           if (t) await userStub(env, t.username).logout(t.secret);
           return json({ ok: true });
         }
 
         case '/api/password': {
-          const t = bearer(req);
+          const t = await bearer(req, env);
           if (!t) return err(401, '다시 로그인해 주세요.');
           const b = await body(req);
           const next = typeof b.new === 'string' ? b.new : '';
@@ -129,7 +159,7 @@ export default {
         }
 
         case '/api/delete': {
-          const t = bearer(req);
+          const t = await bearer(req, env);
           if (!t) return err(401, '다시 로그인해 주세요.');
           const b = await body(req);
           const r = await userStub(env, t.username).deleteAccount(t.secret, String(b.password ?? ''));
@@ -137,7 +167,7 @@ export default {
         }
 
         case '/api/wipe': {
-          const t = bearer(req);
+          const t = await bearer(req, env);
           if (!t) return err(401, '다시 로그인해 주세요.');
           const b = await body(req);
           const r = await userStub(env, t.username).wipeHistory(t.secret, String(b.password ?? ''));
@@ -146,13 +176,17 @@ export default {
 
         case '/api/invites':
         case '/api/invites/create':
-        case '/api/admin/tree':
+        case '/api/admin/node':
+        case '/api/admin/find':
+        case '/api/admin/user':
+        case '/api/admin/suspend':
+        case '/api/admin/adjust':
         case '/api/admin/create':
         case '/api/admin/acct':
         case '/api/admin/relic-seed':
         case '/api/admin/revoke': {
           if (req.method !== 'POST') break;
-          const t = bearer(req);
+          const t = await bearer(req, env);
           if (!t) return err(401, '다시 로그인해 주세요.');
           const st = await userStub(env, t.username).inviteStats(t.secret);
           if (!st) return err(401, '다시 로그인해 주세요.');
@@ -166,20 +200,25 @@ export default {
           }
           if (!admin) return err(403, '관리자만 할 수 있어요.');
           const b = await body(req);
-          if (p === '/api/admin/tree') return json({ ok: true, ...(await inv.tree()) });
+          const who = () => {
+            const u = String(b.u ?? '').toLowerCase();
+            return USERNAME_RE.test(u) ? u : null;
+          };
+          if (p === '/api/admin/node') {
+            const u = b.u === '@admin' ? '@admin' : who();
+            if (!u) return err(400, '아이디를 확인해 주세요.');
+            return json({ ok: true, ...(await inv.node(u, Math.max(0, Math.floor(Number(b.offset) || 0)))) });
+          }
+          if (p === '/api/admin/find') {
+            const q = String(b.q ?? '').slice(0, 20);
+            const after = typeof b.after === 'string' && USERNAME_RE.test(b.after) ? b.after : undefined;
+            return json({ ok: true, ...(await inv.find(q, after)) });
+          }
           if (p === '/api/admin/create') {
             const type: KeyType = b.type === 'normal' ? 'normal' : 'special';
             const count = Math.max(1, Math.min(50, Math.floor(Number(b.count) || 1)));
             const note = typeof b.note === 'string' ? b.note.slice(0, 60) : undefined;
             return json({ ok: true, keys: await inv.adminCreate(type, count, note) });
-          }
-          if (p === '/api/admin/acct') {
-            const u = String(b.u ?? '').toLowerCase();
-            if (!USERNAME_RE.test(u)) return err(400, '아이디를 확인해 주세요.');
-            const patch: { blocked?: boolean; quota?: number } = {};
-            if (typeof b.blocked === 'boolean') patch.blocked = b.blocked;
-            if (typeof b.quota === 'number') patch.quota = b.quota;
-            return json({ ok: true, acct: await inv.setAcct(u, patch) });
           }
           if (p === '/api/admin/relic-seed') {
             const stub = env.RELIC.get(env.RELIC.idFromName('global'));
@@ -187,13 +226,43 @@ export default {
             const rr = await stub.seed(count);
             return rr.ok ? json({ ok: true, minted: rr.v }) : err(500, rr.error);
           }
-          const r = await inv.revoke(String(b.code ?? ''));
+          if (p === '/api/admin/revoke') {
+            const r = await inv.revoke(String(b.code ?? ''));
+            return r.ok ? json(r) : err(400, r.error);
+          }
+          const u = who();
+          if (!u) return err(400, '아이디를 확인해 주세요.');
+          if (p === '/api/admin/user') {
+            const [d, user] = await Promise.all([inv.detail(u), userStub(env, u).adminView()]);
+            return json({ ok: true, ...d, user, admin: isAdmin(env, u) });
+          }
+          if (p === '/api/admin/acct') {
+            const patch: { blocked?: boolean; quota?: number } = {};
+            if (typeof b.blocked === 'boolean') patch.blocked = b.blocked;
+            if (typeof b.quota === 'number') patch.quota = b.quota;
+            return json({ ok: true, acct: await inv.setAcct(u, patch) });
+          }
+          if (p === '/api/admin/suspend') {
+            const on = b.on === true;
+            if (on && isAdmin(env, u)) return err(400, '관리자 계정은 정지할 수 없어요.');
+            const r = await inv.setBan(u, on, b.subtree === true);
+            // 관리자는 하위 트리에 섞여 있어도 정지하지 않는다
+            const users = on ? r.users.filter((x) => !isAdmin(env, x)) : r.users;
+            if (on) for (const x of r.users.filter((x) => isAdmin(env, x))) await inv.setBan(x, false, false);
+            for (let i = 0; i < users.length; i += 20) await Promise.all(users.slice(i, i + 20).map((x) => userStub(env, x).adminSuspend(on)));
+            return json({ ok: true, users, revoked: r.revoked, capped: r.capped });
+          }
+          // /api/admin/adjust
+          const delta = Number(b.delta);
+          if (!Number.isFinite(delta) || Math.abs(delta) > 1e9) return err(400, '금액을 확인해 주세요.');
+          const note = typeof b.note === 'string' ? b.note.trim().slice(0, 60) : '';
+          const r = await userStub(env, u).adminAdjust(delta, note);
           return r.ok ? json(r) : err(400, r.error);
         }
 
         case '/api/ws': {
           if (req.headers.get('Upgrade') !== 'websocket') return err(426, 'websocket only');
-          const t = parseToken(url.searchParams.get('token'));
+          const t = await verifyToken(url.searchParams.get('token'), env.TOKEN_KEY);
           if (!t) return new Response('unauthorized', { status: 401 });
           const h = new Headers(req.headers);
           h.set('x-secret', t.secret);
@@ -202,6 +271,8 @@ export default {
       }
       return err(404, 'not found');
     } catch (e) {
+      if (e instanceof TooLarge) return err(413, '요청이 너무 커요.');
+      if (e instanceof BadBody) return err(400, '요청 형식이 올바르지 않아요.');
       console.error(e);
       return err(500, '서버에서 문제가 생겼어요.');
     }

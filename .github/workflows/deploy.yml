@@ -32,6 +32,19 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck:server
+      - name: Ensure token signing key (TOKEN_KEY)
+        # 없을 때만 무작위로 한 번 만든다. 목록을 못 읽으면 실패시켜서 키를 덮어쓰지 않는다 (덮어쓰면 모두 로그아웃)
+        run: |
+          set -euo pipefail
+          list=$(npx wrangler secret list -c server/wrangler.toml --format json)
+          if echo "$list" | grep -q '"TOKEN_KEY"'; then
+            echo "TOKEN_KEY exists"
+          else
+            openssl rand -hex 32 | npx wrangler secret put TOKEN_KEY -c server/wrangler.toml
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy API (Cloudflare Workers)
         run: npx wrangler deploy -c server/wrangler.toml
         env:

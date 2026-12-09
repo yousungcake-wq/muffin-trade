@@ -22,6 +22,7 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
   watch: '영상 시청',
   night: '야간 보너스',
   relic: '유물',
+  admin: '관리자 조정',
 };
 
 const ACTION: Record<string, string> = { open: '진입', add: '추가 진입', close: '종료', liquidation: '강제 청산', tp: '익절', sl: '손절' };

@@ -5,6 +5,7 @@ import { useChartSize } from '../components/chartLayout';
 import { binaryStatus } from '../components/binaryStatus';
 import { I } from '../components/Icons';
 import { Empty } from '../components/Common';
+import { CoinIcon } from '../components/SymbolBar';
 import { BetTable } from '../components/Bets';
 import { createPortal } from 'react-dom';
 import { AmountField, MiniAmount, useBetAmount } from '../casino/ui/BetPanel';
@@ -36,7 +37,7 @@ function OpenRow({ b, prec }: { b: BinaryPosition; prec: number }) {
       <div className="br-main">
         <span className={'br-dir ' + b.direction}>{b.direction === 'up' ? <I.ArrowUp size={14} /> : <I.ArrowDown size={14} />}</span>
         <div>
-          <b>{b.symbol.replace('USDT', '')}</b>
+          <b className="coin-name"><CoinIcon base={b.symbol.replace('USDT', '')} size={16} /> {b.symbol.replace('USDT', '')}</b>
           <span className="muted small">
             진입 {fmtPrice(b.strike, prec)} → 현재 {q ? fmtPrice(q.p, prec) : '--'} · {fmtUsd(b.amount)} USDT
           </span>
@@ -106,6 +107,7 @@ export function BinaryPage() {
       <div className="sym-chips">
         {top.map((s) => (
           <button key={s} className={'sym-chip' + (s === symbol ? ' on' : '')} onClick={() => selectSymbol(s)}>
+            <CoinIcon base={s.replace('USDT', '')} size={16} />
             {s.replace('USDT', '')}
           </button>
         ))}

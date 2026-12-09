@@ -108,7 +108,34 @@ export interface InviteMine {
 }
 export const invitesMine = () => post('/api/invites', {}, getToken()) as Promise<InviteMine>;
 export const inviteCreate = () => post('/api/invites/create', {}, getToken()) as Promise<{ key: InviteKey }>;
-export const adminTree = () => post('/api/admin/tree', {}, getToken()) as Promise<{ keys: InviteKey[]; accts: InviteAcct[] }>;
+export type AdminAcct = InviteAcct & { banned: boolean };
+export type AdminNode = InviteKey & { acct?: AdminAcct };
+export interface AdminUser {
+  acct: AdminAcct | null;
+  ban: { at: number; root?: string } | null;
+  via: InviteKey | null;
+  admin: boolean;
+  user: {
+    username: string;
+    createdAt: number;
+    suspended: boolean;
+    sessions: number;
+    online: number;
+    balance: number;
+    posMargin: number;
+    positions: number;
+    orderMargin: number;
+    orders: number;
+    inPlay: number;
+    attend: number;
+    ledger: { id: string; time: number; kind: string; amount: number; note: string }[];
+  } | null;
+}
+export const adminNode = (u: string, offset = 0) => post('/api/admin/node', { u, offset }, getToken()) as Promise<{ nodes: AdminNode[]; total: number; offset: number }>;
+export const adminFind = (q: string, after?: string) => post('/api/admin/find', { q, after }, getToken()) as Promise<{ accts: AdminAcct[]; key: InviteKey | null; next: string | null }>;
+export const adminUser = (u: string) => post('/api/admin/user', { u }, getToken()) as Promise<AdminUser>;
+export const adminSuspend = (u: string, on: boolean, subtree: boolean) => post('/api/admin/suspend', { u, on, subtree }, getToken()) as Promise<{ users: string[]; revoked: number; capped: boolean }>;
+export const adminAdjust = (u: string, delta: number, note: string) => post('/api/admin/adjust', { u, delta, note }, getToken()) as Promise<{ amount: number; balance: number }>;
 export const adminCreate = (type: 'special' | 'normal', count: number, note: string) => post('/api/admin/create', { type, count, note }, getToken()) as Promise<{ keys: InviteKey[] }>;
 export const adminAcct = (u: string, patch: { blocked?: boolean; quota?: number }) => post('/api/admin/acct', { u, ...patch }, getToken()) as Promise<{ acct: InviteAcct }>;
 export const adminRevoke = (code: string) => post('/api/admin/revoke', { code }, getToken());

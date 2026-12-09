@@ -43,7 +43,7 @@ export interface TradeRecord {
   leverage: number;
 }
 
-export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox' | 'watch' | 'night' | 'relic';
+export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox' | 'watch' | 'night' | 'relic' | 'admin';
 
 export interface LedgerEntry {
   id: string;

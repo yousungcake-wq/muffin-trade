@@ -122,6 +122,15 @@ function ledger(s: GameState, now: number, kind: LedgerKind, amount: number, not
   if (s.ledger.length > MAX_LEDGER) s.ledger.length = MAX_LEDGER;
 }
 
+/** 관리자 잔고 조정. 잔고가 0 아래로 내려가지는 않는다. 실제로 바뀐 금액을 돌려준다 */
+export function adminAdjust(s: GameState, delta: number, note: string, now: number): number {
+  if (!Number.isFinite(delta) || Math.abs(delta) < 0.01) throw new GameError('조정할 금액을 확인해 주세요.');
+  const amt = Math.round(Math.max(delta, -s.balance) * 100) / 100;
+  s.balance = Math.round((s.balance + amt) * 100) / 100;
+  ledger(s, now, 'admin', amt, note || '관리자 조정');
+  return amt;
+}
+
 function record(
   s: GameState,
   now: number,

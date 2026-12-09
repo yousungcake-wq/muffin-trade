@@ -20,10 +20,34 @@ function readFavs(): string[] {
   }
 }
 
+/** 코인 로고: 바이낸스 로고 CDN → CoinCap → 첫 글자. 실패한 주소는 기억해서 다시 요청하지 않는다 */
+const coinSrcs = (base: string) => {
+  const b = base.replace(/^(1000000|100000|10000|1000|1M)(?=[A-Z])/, '');
+  return [`https://bin.bnbstatic.com/static/assets/logos/${b.toUpperCase()}.png`, `https://assets.coincap.io/assets/icons/${b.toLowerCase()}@2x.png`];
+};
+const coinBad = new Set<string>();
+
 export function CoinIcon({ base, size = 24 }: { base: string; size?: number }) {
+  const [, bump] = useState(0);
+  const src = coinSrcs(base).find((u) => !coinBad.has(u));
   return (
     <span className="coin" style={{ width: size, height: size, fontSize: size * 0.46 }}>
-      {base.slice(0, 1)}
+      {src ? (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => {
+            coinBad.add(src);
+            bump((n) => n + 1);
+          }}
+        />
+      ) : (
+        base.replace(/^\d+/, '').slice(0, 1)
+      )}
     </span>
   );
 }
@@ -53,7 +77,7 @@ export function SymbolBar() {
   return (
     <div className="symbolbar panel">
       <button className="sym-main" onClick={openPicker}>
-        {!mobile && <CoinIcon base={base} size={22} />}
+        <CoinIcon base={base} size={mobile ? 18 : 22} />
         <span className="sym-col">
           <span className="sym-line">
             <span className="sym-name">{symbol}</span>
