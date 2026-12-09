@@ -141,6 +141,9 @@ describe('casino state', () => {
   });
   it('binary settles win, loss and tie', () => {
     const s = rich();
+    // 정해진 만기만 (15초도 가능)
+    expect(() => E.openBinary(structuredClone(s), { symbol: 'BTCUSDT', direction: 'up', amount: 1, durationMs: 15_000 }, 100, T0)).not.toThrow();
+    expect(() => E.openBinary(structuredClone(s), { symbol: 'BTCUSDT', direction: 'up', amount: 1, durationMs: 20_000 }, 100, T0)).toThrow();
     const a = E.openBinary(s, { symbol: 'BTCUSDT', direction: 'up', amount: 100, durationMs: 60_000 }, 100, T0);
     const b = E.openBinary(s, { symbol: 'BTCUSDT', direction: 'down', amount: 100, durationMs: 60_000 }, 100, T0);
     const c = E.openBinary(s, { symbol: 'BTCUSDT', direction: 'down', amount: 100, durationMs: 60_000 }, 100, T0);

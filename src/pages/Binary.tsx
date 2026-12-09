@@ -154,7 +154,7 @@ export function BinaryPage() {
                 <I.ArrowDown size={18} /> 하락
               </button>
             </div>
-            <p className="muted small">만기 시점 시세(최우선 매수·매도 호가의 중간값)가 진입가보다 높으면 상승, 낮으면 하락 적중. 같으면 원금 환불. 앱이 닫혀 있었다면 만기 직전 체결가로 정산돼요.</p>
+            <p className="muted small">만기(15초 · 30초 · 1분 · 2분)를 고르고 상승/하락을 누르면 그 순간 시세가 진입가가 돼요. 만기 시점 시세(최우선 매수·매도 호가의 중간값)가 진입가보다 높으면 상승, 낮으면 하락 적중으로 {BINARY_PAYOUT}배 지급. 같으면 원금 환불. 앱이 닫혀 있었다면 만기 직전 체결가로 정산돼요.</p>
           </div>
         </div>
         <div className="bin-chart-col">

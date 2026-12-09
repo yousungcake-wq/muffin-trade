@@ -7,6 +7,7 @@ import { ui, useUi } from '../ui';
 import type { BinaryPosition } from '../engine/types';
 
 export const TICK_WINDOWS: { key: string; label: string; ms: number }[] = [
+  { key: '1m', label: '1분', ms: 60_000 },
   { key: '2m', label: '2분', ms: 2 * 60_000 },
   { key: '5m', label: '5분', ms: 5 * 60_000 },
   { key: '15m', label: '15분', ms: 15 * 60_000 },

@@ -10,7 +10,6 @@ import { APP_VERSION, isNative } from '../native';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
 import { FxSettingsMenu, useRollingNumber } from '../fx/FxLayer';
-import { MusicButton, MusicTitle, useMusicBar } from '../music/MusicBar';
 import { fxSettings } from '../fx/settings';
 import { useStore } from '../lib/store';
 
@@ -204,7 +203,6 @@ export function Shell({ children }: { children: ReactNode }) {
     else setCollapsed(!userCollapsed);
   };
   const b = useBadges();
-  const musicBar = useMusicBar();
   const setDrawer = (v: boolean) => ui.set((u) => ({ ...u, drawer: v }));
   return (
     <div className={'shell' + (collapsed && !mobile ? ' collapsed' : '')}>
@@ -224,8 +222,13 @@ export function Shell({ children }: { children: ReactNode }) {
         </aside>
       )}
       <div className="shell-main">
-        <header className={'header' + (musicBar ? ' with-music' : '')}>
+        <header className="header">
           <div className="hd-left">
+            {mobile && (
+              <button className="icon-btn hd-menu" onClick={() => setDrawer(true)} aria-label="메뉴">
+                <I.Menu size={22} />
+              </button>
+            )}
             {(mobile || collapsed) && (
               <a href="#/" onClick={(e) => (e.preventDefault(), go('lobby'))} aria-label="MuffinX">
                 <Logo compact={mobile} />
@@ -235,12 +238,10 @@ export function Shell({ children }: { children: ReactNode }) {
           <Balance alert={b.box} attend={b.attend} />
           <div className="hd-right">
             <FxButton />
-            {musicBar && <MusicTitle />}
-            <MusicButton />
           </div>
         </header>
         <main className={'content page-' + page}>{children}</main>
-        {mobile && <BottomNav onMenu={() => setDrawer(true)} />}
+        {mobile && <BottomNav />}
       </div>
       {mobile && drawer && (
         <div className="drawer-back" onClick={() => setDrawer(false)}>
@@ -259,7 +260,7 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function BottomNav({ onMenu }: { onMenu: () => void }) {
+function BottomNav() {
   const page = useUi((u) => u.page);
   const av = useStore(mine, (m) => avatarOf(m));
   const item = (p: Page, label: string, Icon: (p: { size?: number }) => JSX.Element, on: boolean, dot = false) => (
@@ -271,10 +272,6 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
   );
   return (
     <nav className="bottom-nav">
-      <button onClick={onMenu}>
-        <I.Menu size={20} />
-        <span>메뉴</span>
-      </button>
       {item('lobby', '홈', I.Home, HOME_PAGES.includes(page))}
       {item('browser', '브라우저', I.Globe, page === 'browser')}
       {item('farm', '농장', I.Sprout, page === 'farm')}

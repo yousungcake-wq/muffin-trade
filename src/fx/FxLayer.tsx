@@ -3,7 +3,6 @@ import { useStore } from '../lib/store';
 import { closeBanner, finaleFx, fxState, stopStorm, tierFx, WIN_TIERS, winLevel } from './fx';
 import { fxSettings, setFx, VOL_MAX } from './settings';
 import { sfx } from './sound';
-import { music, musicAvailable, setMusicVol } from '../music/music';
 import { I } from '../components/Icons';
 
 const fmt = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -193,7 +192,6 @@ export function FxSettingsMenu({ onClose }: { onClose: () => void }) {
   return (
     <div className="fx-menu" onPointerDown={(e) => e.stopPropagation()}>
       <GameSoundRow />
-      {musicAvailable && <MusicVolumeRow />}
       <label>
         <input type="checkbox" checked={s.vibe} onChange={(e) => setFx({ vibe: e.target.checked })} /> 진동 (모바일)
       </label>
@@ -235,21 +233,3 @@ function GameSoundRow() {
   );
 }
 
-/** 음악(스포티파이) 소리 크기 */
-function MusicVolumeRow() {
-  const vol = useStore(music, (m) => m.vol);
-  const on = useStore(music, (m) => m.on);
-  if (!on) return null;
-  return (
-    <div className="fxm-row">
-      <span className="fxm-sub">음악 소리</span>
-      <div className="fxm-vol">
-        <button className={'icon-btn sm' + (vol === 0 ? ' off' : '')} onClick={() => setMusicVol(vol === 0 ? 70 : 0)} aria-label={vol === 0 ? '음악 소리 켜기' : '음악 음소거'}>
-          {vol === 0 ? <I.Mute size={16} /> : <I.Music size={16} />}
-        </button>
-        <input type="range" min={0} max={100} step={5} value={vol} onChange={(e) => setMusicVol(Number(e.target.value))} aria-label="음악 소리 크기" />
-        <b>{vol}%</b>
-      </div>
-    </div>
-  );
-}

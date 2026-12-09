@@ -1,5 +1,5 @@
 import { useCasinoGames, go, hrefOf, useGame, useMarket, useNow, type Page } from '../ui';
-import { GameThumb } from '../components/Thumbs';
+import { CryptoPoster, GameThumb } from '../components/Thumbs';
 import { MyBets } from '../components/Bets';
 import { I } from '../components/Icons';
 import { send } from '../engine/store';
@@ -110,25 +110,22 @@ function Promos() {
 export function CryptoCard({ page, title, desc, symbol }: { page: 'futures' | 'binary'; title: string; desc: string; symbol: string }) {
   const t = useMarket((m) => m.tickers[symbol]);
   return (
-    <a className="crypto-card" href={hrefOf(page)} onClick={(e) => (e.preventDefault(), go(page))}>
-      <div className="cc-icon">{page === 'futures' ? <I.Candles size={22} /> : <I.Binary size={22} />}</div>
+    <a className={'crypto-card cc-' + page} href={hrefOf(page)} onClick={(e) => (e.preventDefault(), go(page))}>
+      <CryptoPoster kind={page} />
       <div className="cc-body">
+        <span className="cc-kicker">MUFFINX CRYPTO</span>
         <b>{title}</b>
-        <span className="muted">{desc}</span>
-      </div>
-      <div className="cc-price">
-        <span className="muted">{symbol.replace('USDT', '/USDT')}</span>
-        {t ? (
-          <>
-            <b>{fmtPrice(t.last, 1)}</b>
+        <span className="cc-desc">{desc}</span>
+        <div className="cc-price">
+          <span>{symbol.replace('USDT', '/USDT')}</span>
+          <b>{t ? fmtPrice(t.last, 1) : '--'}</b>
+          {t && (
             <span className={t.changePct >= 0 ? 'up' : 'down'}>
               {t.changePct >= 0 ? '+' : ''}
               {t.changePct.toFixed(2)}%
             </span>
-          </>
-        ) : (
-          <b className="muted">--</b>
-        )}
+          )}
+        </div>
       </div>
     </a>
   );
@@ -170,7 +167,7 @@ export function LobbyPage() {
         <SecHead icon={<I.Candles size={18} />} title="크립토" sub="Aster 실시간 시세" more="markets" />
         <div className="crypto-row">
           <CryptoCard page="futures" symbol="BTCUSDT" title="무기한 선물" desc="최대 125배 · 수수료 없음 · 정확한 청산" />
-          <CryptoCard page="binary" symbol="ETHUSDT" title="바이너리" desc="1분~1시간 상승/하락 예측 · 1.97배" />
+          <CryptoCard page="binary" symbol="ETHUSDT" title="바이너리" desc="15초~2분 상승/하락 예측 · 1.97배" />
         </div>
       </section>
       <MyBets limit={10} />

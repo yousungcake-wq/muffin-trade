@@ -521,49 +521,79 @@ body {
   gap: 12px;
 }
 .crypto-card {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 14px;
+  align-items: flex-end;
+  min-height: 170px;
   padding: 18px;
-  border-radius: var(--r-panel);
-  background: var(--panel);
-  transition: background 0.15s;
+  border-radius: 12px;
+  overflow: hidden;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  transition: transform 0.18s ease;
+}
+.cc-futures {
+  background: linear-gradient(120deg, #0b2347, #1f6fd6);
+}
+.cc-binary {
+  background: linear-gradient(120deg, #24104f, #7a3df0);
 }
 .crypto-card:hover {
-  background: var(--raise);
+  transform: translateY(-4px);
 }
-.cc-icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: var(--chip);
-  color: var(--accent);
-  flex-shrink: 0;
+.cp-svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1;
+}
+.cp-tag {
+  fill: #fff;
+  font: 800 14px var(--font);
+  letter-spacing: 0.04em;
 }
 .cc-body {
-  flex: 1;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  max-width: calc(100% - 150px);
 }
-.cc-body b {
-  font-size: 15px;
+.cc-kicker {
+  font: 700 9px var(--font);
+  letter-spacing: 0.18em;
+  opacity: 0.75;
 }
-.cc-body .muted {
+.cc-body > b {
+  font-size: 24px;
+  font-weight: 800;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.cc-desc {
   font-size: 13px;
+  opacity: 0.85;
 }
 .cc-price {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.32);
   font-size: 12px;
+  white-space: nowrap;
+}
+.cc-price > span:first-child {
+  opacity: 0.75;
 }
 .cc-price b {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 /* 하단 탭 · 드로어 (모바일) */
@@ -574,7 +604,7 @@ body {
   bottom: 0;
   z-index: 40;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   height: calc(60px + var(--sab));
   padding-bottom: var(--sab);
   background: var(--panel);
@@ -1346,229 +1376,12 @@ a.promo:hover .promo-art {
   }
 }
 
-/* ── 헤더: 음악 ────────────────────────────────────────── */
-.mx-btn.active {
-  color: var(--accent);
-}
-.mx-btn.busy::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  border-top-color: var(--accent);
-  animation: fx-spin 0.8s linear infinite;
-}
-.mx-btn {
-  position: relative;
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-}
-/* 재생 중: 이퀄라이저 막대 */
-.mx-eq {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 14px;
-}
-.mx-eq i {
-  width: 3px;
-  height: 100%;
-  border-radius: 1.5px;
-  background: var(--accent);
-  transform-origin: bottom;
-  animation: mx-eq 0.9s ease-in-out infinite alternate;
-}
-.mx-eq i:nth-child(2) {
-  animation-duration: 0.65s;
-  animation-delay: -0.3s;
-}
-.mx-eq i:nth-child(3) {
-  animation-duration: 0.8s;
-  animation-delay: -0.55s;
-}
-@keyframes mx-eq {
-  0% {
-    transform: scaleY(0.25);
-  }
-  100% {
-    transform: scaleY(1);
-  }
-}
-/* 곡 제목: 천천히 흐른다 (가장자리는 흐리게) */
-.mx-title {
-  position: relative;
-  min-width: 0;
-  max-width: 240px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  padding: 0 4px;
-  border-radius: 8px;
-  color: var(--fg-2);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 10px), transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 10px), transparent 100%);
-}
-.mx-title.on {
-  color: var(--fg);
-}
-.mx-title:active {
-  background: var(--field);
-}
-.mx-track {
-  display: flex;
-  will-change: transform;
-}
-.mx-track.run {
-  animation: mx-marquee var(--mx-d, 10s) linear 1.6s infinite;
-}
-.mx-title:not(.on) .mx-track.run {
-  animation-play-state: paused;
-}
-@keyframes mx-marquee {
-  0%,
-  6% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(calc(-1 * var(--mx-w)));
-  }
-}
-.mx-flash {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--accent);
-  font-weight: 800;
-  font-size: 13px;
-  animation: mx-flash 0.75s ease-out both;
-}
-@keyframes mx-flash {
-  0% {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  15%,
-  70% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-  }
-}
-.mx-menu {
-  min-width: 200px;
-  gap: 2px;
-  padding: 10px;
-}
-.mx-menu > button {
-  padding: 9px 10px;
-  border-radius: 8px;
-  text-align: left;
-  color: var(--fg);
-  font: inherit;
-  font-size: 14px;
-}
-.mx-menu > button:hover,
-.mx-menu > button:active {
-  background: var(--field);
-}
-.mx-menu > button.danger {
-  color: #ff6b6b;
-}
-.mx-menu > button.muted {
-  color: var(--muted);
-}
-.mx-menu-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 10px 6px;
-  color: #1ed760;
-  font-size: 13px;
-}
-.mx-menu-tip {
-  margin: 4px 0 0;
-  padding: 8px 10px 0;
-  border-top: 1px solid var(--line-2);
-  color: var(--muted);
-  font-size: 11px;
-  white-space: normal;
-}
-.mx-webinfo {
-  display: grid;
-  gap: 14px;
-  line-height: 1.6;
-}
-.mx-webinfo p {
-  margin: 0;
-}
 
-/* 모바일: 음악이 켜지면 [로고][소리][지갑 잔액][곡 제목 ······][음표] 한 줄 */
-@media (max-width: 1023px) {
-  .header.with-music {
-    display: flex;
-    gap: 6px;
-  }
-  .header.with-music .hd-right {
-    display: contents;
-  }
-  .header.with-music .hd-left {
-    order: 0;
-    flex-shrink: 0;
-  }
-  .header.with-music .fx-btn-wrap:not(.mx-btn-wrap) {
-    order: 1;
-    flex-shrink: 0;
-  }
-  .header.with-music .hd-balance {
-    order: 2;
-    flex-shrink: 0;
-  }
-  .header.with-music .mx-title {
-    order: 3;
-    flex: 1;
-    max-width: none;
-  }
-  .header.with-music .mx-btn-wrap {
-    order: 4;
-    flex-shrink: 0;
-  }
-  /* 자리를 내주려고 잔액 칸을 줄인다 */
-  .header.with-music .hd-coin {
-    display: none;
-  }
-  .header.with-music .hd-bal {
-    padding: 0 9px;
-  }
-  .header.with-music .hd-wallet {
-    padding: 0 9px;
-  }
-  .header.with-music .icon-btn {
-    width: 34px;
-    height: 34px;
-  }
+/* 모바일: 메뉴 버튼은 헤더 왼쪽 (로고 앞) */
+.hd-left {
+  gap: 2px;
 }
-@media (max-width: 380px) {
-  .header.with-music .hd-left {
-    display: none;
-  }
-}
-.header.with-music .fx-btn-wrap:not(.mx-btn-wrap) .fx-menu {
-  left: 0;
-  right: auto;
+.hd-menu {
+  margin-left: -6px;
+  color: var(--fg);
 }

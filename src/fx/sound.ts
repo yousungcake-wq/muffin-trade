@@ -7,8 +7,8 @@ import { fxSettings } from './settings';
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 
-/** 소리 크기 100% 일 때 기본 출력 (예전 0.35 보다 두 배 크게) */
-const BASE_GAIN = 0.7;
+/** 소리 크기 100% 일 때 기본 출력 (처음 0.35 의 네 배 — 예전 설정의 200% 를 새 기본으로) */
+const BASE_GAIN = 1.4;
 const gainFor = () => BASE_GAIN * Math.max(0, fxSettings.get().vol ?? 100) / 100;
 
 // 지연을 줄이려고: 첫 입력 때 미리 컨텍스트·노이즈 버퍼를 만들고(interactive 지연 모드),

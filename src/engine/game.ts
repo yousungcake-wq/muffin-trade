@@ -613,7 +613,8 @@ export function openWatchBox(s: GameState, now: number, r: number): { amount: nu
 }
 
 export function boxesOpenedToday(s: GameState, now: number) {
-  return s.boxDay === dayKey(now) ? (s.boxDayCount ?? 0) : 0;
+  // 하루 한도는 출석처럼 매일 22:00 KST 에 초기화
+  return s.boxDay === attendKey(now) ? (s.boxDayCount ?? 0) : 0;
 }
 
 /** 지금 상자를 열 수 있는지 (파산 · 상자 보유 · 오늘 한도 이내) */
@@ -625,8 +626,8 @@ export function openBox(s: GameState, now: number, r: number): { amount: number;
   refillBoxes(s, now);
   if (!isBankrupt(s)) throw new GameError(`랜덤박스는 파산 상태(잔고 ${BANKRUPT_THRESHOLD} USDT 이하, 진행 중인 포지션·게임 없음)에서만 열 수 있어요.`);
   if (s.boxes <= 0) throw new GameError('남은 랜덤박스가 없어요. 충전을 기다려 주세요.');
-  if (boxesOpenedToday(s, now) >= BOX_DAILY) throw new GameError(`랜덤박스는 하루 ${BOX_DAILY}개까지 열 수 있어요. 00:00 KST에 초기화돼요.`);
-  const today = dayKey(now);
+  if (boxesOpenedToday(s, now) >= BOX_DAILY) throw new GameError(`랜덤박스는 하루 ${BOX_DAILY}개까지 열 수 있어요. 22:00 KST에 초기화돼요.`);
+  const today = attendKey(now);
   s.boxDayCount = (s.boxDay === today ? (s.boxDayCount ?? 0) : 0) + 1;
   s.boxDay = today;
   cancelAllOrders(s);

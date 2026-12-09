@@ -267,3 +267,70 @@ const ART: Record<CasinoGame, JSX.Element> = {
     </g>
   ),
 };
+
+/** 크립토 상품 포스터 일러스트 (자체 제작, 오른쪽 170×170) — 배경 그라데이션과 글자는 CSS/HTML 이 맡는다 */
+export function CryptoPoster({ kind }: { kind: 'futures' | 'binary' }) {
+  return (
+    <svg viewBox="150 0 170 170" className="cp-svg" aria-hidden="true">
+      <defs>
+        <radialGradient id={'cp-r-' + kind} cx="0.6" cy="0.35" r="0.6">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect x="150" width="170" height="170" fill={`url(#cp-r-${kind})`} />
+      {kind === 'futures' ? FUTURES_ART : BINARY_ART}
+    </svg>
+  );
+}
+
+const UP = '#3ee6a0';
+const DN = '#ff5c7a';
+
+const candle = (x: number, o: number, c: number, hi: number, lo: number) => {
+  const up = c < o;
+  return (
+    <g key={x}>
+      <path d={`M${x} ${hi}V${lo}`} stroke={up ? UP : DN} strokeWidth="2.4" strokeLinecap="round" />
+      <rect x={x - 7} y={Math.min(o, c)} width="14" height={Math.max(4, Math.abs(o - c))} rx="2.5" fill={up ? UP : DN} />
+    </g>
+  );
+};
+
+const FUTURES_ART = (
+  <g>
+    <g opacity="0.95">
+      {candle(178, 118, 100, 92, 126)}
+      {candle(202, 102, 112, 96, 120)}
+      {candle(226, 112, 84, 76, 118)}
+      {candle(250, 86, 92, 78, 100)}
+      {candle(274, 92, 58, 50, 98)}
+      {candle(298, 60, 34, 26, 66)}
+    </g>
+    <path d="M166 128 202 106 226 112 266 76 310 36" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
+    <g transform="translate(240 150)">
+      <rect x="-30" y="-13" width="60" height="26" rx="13" fill="rgba(0,0,0,.35)" />
+      <text y="6" textAnchor="middle" className="cp-tag">
+        125×
+      </text>
+    </g>
+  </g>
+);
+
+const BINARY_ART = (
+  <g>
+    <circle cx="246" cy="76" r="56" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="2" />
+    <circle cx="246" cy="76" r="56" fill="none" stroke="#fff" strokeWidth="4" strokeDasharray="91 274" strokeLinecap="round" transform="rotate(-90 246 76)" />
+    <g transform="translate(222 76)">
+      <path d="M-16 6 0-14 16 6Z" fill={UP} />
+      <rect x="-6" y="4" width="12" height="18" rx="3" fill={UP} />
+    </g>
+    <g transform="translate(270 76)">
+      <path d="M-16-6 0 14 16-6Z" fill={DN} />
+      <rect x="-6" y="-22" width="12" height="18" rx="3" fill={DN} />
+    </g>
+    <text x="246" y="162" textAnchor="middle" className="cp-tag">
+      15s · 2m
+    </text>
+  </g>
+);

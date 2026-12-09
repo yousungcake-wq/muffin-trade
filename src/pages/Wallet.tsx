@@ -4,7 +4,7 @@ import { AccountPanel } from '../components/Account';
 import { withdrawMoneyBox, boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, nextAttendAt, NIGHT_FROM, NIGHT_REWARD, NIGHT_TO } from '../engine/game';
 import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, MONEY_BOX_GOAL, MONEY_BOX_BONUS, DAILY_REWARD } from '../engine/config';
 import type { GameState, LedgerKind, TradeRecord } from '../engine/types';
-import { dayKey, fmtDuration, nextDayStart } from '../lib/time';
+import { dayKey, fmtDuration } from '../lib/time';
 import { fmtDateTime, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
 import { go, useAccount, useGame, useNow, type CasinoGame } from '../ui';
 import { Empty, Modal, Tabs } from '../components/Common';
@@ -214,7 +214,7 @@ export function WalletPage() {
             </span>
           </div>
           <button className="btn-accent" disabled={!bankrupt || s.boxes <= 0 || dayDone} onClick={doOpenBox}>
-            {!bankrupt ? '파산 시' : dayDone ? fmtDuration(nextDayStart(now) - now) : s.boxes > 0 ? '열기' : '없음'}
+            {!bankrupt ? '파산 시' : dayDone ? fmtDuration(nextAttendAt(now) - now) : s.boxes > 0 ? '열기' : '없음'}
           </button>
         </section>
         <section className="card reward-card money-box">
