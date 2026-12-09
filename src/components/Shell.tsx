@@ -1,8 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { coverWhile } from '../browser/panel';
-import { send } from '../engine/store';
-import { canAttend, claimAttendance, canOpenBox } from '../engine/game';
-import { DAILY_REWARD } from '../engine/config';
+import { canAttend, canOpenBox } from '../engine/game';
 import { fmtUsd } from '../lib/format';
 import { HOME_PAGES, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
@@ -12,6 +10,7 @@ import { APP_VERSION, isNative } from '../native';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
 import { FxSettingsMenu, useRollingNumber } from '../fx/FxLayer';
+import { MusicButton, MusicTitle, useMusicBar } from '../music/MusicBar';
 import { fxSettings } from '../fx/settings';
 import { useStore } from '../lib/store';
 
@@ -131,21 +130,48 @@ function FxButton() {
   );
 }
 
-function Balance() {
+function Balance({ alert, attend }: { alert: boolean; attend: boolean }) {
   const bal = useGame((g) => g.balance);
   const held = useHeld();
   const shown = Math.max(0, bal - held);
   const [rolled, up] = useRollingNumber(shown);
+  // 파산해서 랜덤박스를 열 수 있게 되는 순간 한 번 말풍선으로 알린다
+  const [tip, setTip] = useState(false);
+  // 앱을 켰을 때 이미 파산 상태여도 (세션에 한 번) 알린다
+  const was = useRef(!!sessionStorage.getItem('mx-box-tip'));
+  useEffect(() => {
+    if (alert && !was.current) {
+      setTip(true);
+      sessionStorage.setItem('mx-box-tip', '1');
+    }
+    if (!alert) sessionStorage.removeItem('mx-box-tip');
+    was.current = alert;
+  }, [alert]);
+  useEffect(() => {
+    if (!tip) return;
+    const t = setTimeout(() => setTip(false), 9000);
+    return () => clearTimeout(t);
+  }, [tip]);
+  const open = () => {
+    setTip(false);
+    go('wallet');
+  };
   return (
-    <div className="hd-balance">
-      <button className={'hd-bal' + (up ? ' rolling' : '')} onClick={() => go('wallet')} title="사용 가능 잔고">
+    <div className={'hd-balance' + (alert ? ' alert' : '')}>
+      <button className={'hd-bal' + (up ? ' rolling' : '')} onClick={open} title="사용 가능 잔고">
         <span className="hd-bal-v">{fmtUsd(rolled)}</span>
         <span className="hd-coin">USDT</span>
       </button>
-      <button className="hd-wallet" onClick={() => go('wallet')}>
-        <I.Wallet size={16} />
-        <span className="hide-sm">지갑</span>
+      <button className="hd-wallet" onClick={open} aria-label={alert ? '파산 랜덤박스 열기' : attend ? '지갑 · 출석 보상 받기' : '지갑'}>
+        {alert ? <I.Gift size={17} className="hd-gift" /> : <I.Wallet size={16} />}
+        <span className="hide-sm">{alert ? '랜덤박스' : '지갑'}</span>
+        {alert ? <i className="hd-badge">!</i> : attend ? <i className="hd-dot" /> : null}
       </button>
+      {tip && (
+        <button className="hd-tip" onClick={open}>
+          <I.Gift size={15} /> 파산 랜덤박스를 열 수 있어요 · 눌러서 열기
+        </button>
+      )}
     </div>
   );
 }
@@ -178,6 +204,7 @@ export function Shell({ children }: { children: ReactNode }) {
     else setCollapsed(!userCollapsed);
   };
   const b = useBadges();
+  const musicBar = useMusicBar();
   const setDrawer = (v: boolean) => ui.set((u) => ({ ...u, drawer: v }));
   return (
     <div className={'shell' + (collapsed && !mobile ? ' collapsed' : '')}>
@@ -197,7 +224,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </aside>
       )}
       <div className="shell-main">
-        <header className="header">
+        <header className={'header' + (musicBar ? ' with-music' : '')}>
           <div className="hd-left">
             {(mobile || collapsed) && (
               <a href="#/" onClick={(e) => (e.preventDefault(), go('lobby'))} aria-label="MuffinX">
@@ -205,24 +232,11 @@ export function Shell({ children }: { children: ReactNode }) {
               </a>
             )}
           </div>
-          <Balance />
+          <Balance alert={b.box} attend={b.attend} />
           <div className="hd-right">
             <FxButton />
-            {b.attend ? (
-              <button className="btn-accent sm" onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
-                <I.Gift size={16} />
-                <span className="hide-sm">출석 +{DAILY_REWARD.toLocaleString()}</span>
-              </button>
-            ) : b.box ? (
-              <button className="btn-accent sm" onClick={() => go('wallet')}>
-                <I.Gift size={16} />
-                <span className="hide-sm">랜덤박스</span>
-              </button>
-            ) : (
-              <button className="icon-btn" onClick={() => go('wallet')} aria-label="보상">
-                <I.Gift size={18} />
-              </button>
-            )}
+            {musicBar && <MusicTitle />}
+            <MusicButton />
           </div>
         </header>
         <main className={'content page-' + page}>{children}</main>

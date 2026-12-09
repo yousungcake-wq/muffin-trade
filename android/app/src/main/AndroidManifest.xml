@@ -21,6 +21,13 @@
             </intent-filter>
         </activity>
 
+        <!-- 음악(스포티파이 웹 플레이어) 재생 중 미디어 알림. 앱을 나가도 재생이 이어지게 -->
+        <service
+            android:name=".MusicService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="true" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -35,4 +42,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 승리 연출 진동 (navigator.vibrate) -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 음악: 백그라운드 재생(미디어 알림 · 화면 꺼져도 유지) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 </manifest>

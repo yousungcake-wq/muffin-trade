@@ -40,8 +40,10 @@ const MINUTE = 60_000;
 export const BOX_SLOTS = 3;
 export const BOX_RECHARGE = 20 * MINUTE;
 export const BOX_START = 2;
-/** 머니박스: 잔고의 0.01 USDT 아래 끝전이 모이고, 이만큼 차면 보너스로 지급 */
+/** 머니박스: 잔고의 0.01 USDT 아래 끝전이 모이고, 이만큼 차면 인출 가능 */
 export const MONEY_BOX_GOAL = 20;
+/** 머니박스 인출 때 얹어 주는 보너스 (인출 한 번에 한 번) */
+export const MONEY_BOX_BONUS = 5;
 
 /** 하루(KST)에 열 수 있는 랜덤박스 수 */
 export const BOX_DAILY = 5;
@@ -65,10 +67,10 @@ export const MIN_BET = 0.5;
 export const BINARY_PAYOUT = 1.97;
 export const BINARY_MIN = 0.5;
 export const BINARY_DURATIONS: { key: string; label: string; ms: number }[] = [
+  { key: '15s', label: '15초', ms: 15_000 },
+  { key: '30s', label: '30초', ms: 30_000 },
   { key: '1m', label: '1분', ms: 60_000 },
-  { key: '5m', label: '5분', ms: 5 * 60_000 },
-  { key: '15m', label: '15분', ms: 15 * 60_000 },
-  { key: '1h', label: '1시간', ms: 60 * 60_000 },
+  { key: '2m', label: '2분', ms: 2 * 60_000 },
 ];
 
 /** 하루의 경계는 한국 시간(KST, UTC+9) 자정 */

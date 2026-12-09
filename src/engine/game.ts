@@ -10,6 +10,7 @@ import {
   BOX_START,
   BOX_DAILY,
   MONEY_BOX_GOAL,
+  MONEY_BOX_BONUS,
   BOX_TABLE,
   DAILY_REWARD,
   LEVERAGE_BRACKETS,
@@ -521,9 +522,9 @@ export function canAttend(s: GameState, now: number) {
   return s.lastAttendDay !== attendKey(now);
 }
 
-// ── 야간 보너스: 01:00–05:00 KST 에 접속하면 하루 한 번 ─────────────
+// ── 야간 보너스: 01:00–04:00 KST 에 접속하면 하루 한 번 ─────────────
 export const NIGHT_FROM = 1;
-export const NIGHT_TO = 5;
+export const NIGHT_TO = 4;
 export const NIGHT_REWARD = 10;
 export function kstHour(now: number) {
   return new Date(now + 9 * 3600_000).getUTCHours();
@@ -559,6 +560,7 @@ export function claimAttendance(s: GameState, now: number): GameEvent {
 // 브라우저에서 영상이 재생되는 동안 화면이 30초마다 신호를 보낸다. 서버는 신호 사이 시간을
 // (최대 WATCH_GAP 까지) 오늘 시청 시간으로 더하고, 10·20·30분에 10 USDT 씩,
 // 1시간이 되면 보너스 상자(파산 랜덤박스와 같은 표) 하나를 준다. 상자는 날이 바뀌어도 남는다.
+// 출석과 같이 매일 22:00 KST 에 새로 잰다.
 
 export const WATCH_STEP_SEC = 600;
 export const WATCH_REWARD = 10;
@@ -570,7 +572,7 @@ export const WATCH_GAP = 35;
 export const WATCH_TICK_MS = 30_000;
 
 export function watchToday(s: GameState, now: number) {
-  const day = dayKey(now);
+  const day = attendKey(now);
   return s.watch?.day === day ? s.watch : { day, sec: 0, paid: 0, at: 0 };
 }
 
@@ -648,23 +650,27 @@ export function toCents(v: number) {
 }
 
 /**
- * 잔고는 항상 0.01 USDT 단위. 그 아래 끝전은 버리지 않고 머니박스에 모으고,
- * MONEY_BOX_GOAL 만큼 차면 그만큼 보너스로 잔고에 넣는다. (잔고 + 머니박스 합은 그대로)
+ * 잔고는 항상 0.01 USDT 단위. 그 아래 끝전은 버리지 않고 머니박스에 모은다.
+ * MONEY_BOX_GOAL 이상 모이면 직접 인출(withdrawMoneyBox)할 수 있고, 그때 MONEY_BOX_BONUS 를 한 번 더 얹어 준다.
+ * 목표를 넘겨도 계속 모이지만 보너스는 인출 한 번에 MONEY_BOX_BONUS 뿐이라 차는 대로 받는 게 이득.
  */
-export function settleCents(s: GameState, now: number): GameEvent | null {
+export function settleCents(s: GameState, _now: number): GameEvent | null {
   const cents = toCents(s.balance);
   const frac = s.balance - cents;
   if (frac > 0) s.moneyBox = (s.moneyBox ?? 0) + frac;
   s.balance = cents;
-  let paid = 0;
-  while ((s.moneyBox ?? 0) >= MONEY_BOX_GOAL - 1e-9) {
-    s.moneyBox = Math.max(0, (s.moneyBox ?? 0) - MONEY_BOX_GOAL);
-    s.balance += MONEY_BOX_GOAL;
-    paid += MONEY_BOX_GOAL;
-  }
-  if (!paid) return null;
-  ledger(s, now, 'moneybox', paid, '머니박스 보너스');
-  return { kind: 'success', text: `머니박스가 가득 찼어요! 보너스 +${paid.toLocaleString()} USDT` };
+  return null;
+}
+
+export function withdrawMoneyBox(s: GameState, now: number): GameEvent {
+  const box = s.moneyBox ?? 0;
+  if (box < MONEY_BOX_GOAL - 1e-9) throw new GameError(`머니박스는 ${MONEY_BOX_GOAL} USDT 이상 모이면 인출할 수 있어요.`);
+  const take = toCents(box);
+  s.moneyBox = Math.max(0, box - take);
+  const paid = take + MONEY_BOX_BONUS;
+  s.balance = toCents(s.balance + paid);
+  ledger(s, now, 'moneybox', paid, `머니박스 인출 (+보너스 ${MONEY_BOX_BONUS})`);
+  return { kind: 'success', text: `머니박스 인출 +${paid.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT (보너스 ${MONEY_BOX_BONUS} 포함)` };
 }
 
 export function debit(s: GameState, amount: number) {

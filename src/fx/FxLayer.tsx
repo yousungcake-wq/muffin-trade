@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { closeBanner, finaleFx, fxState, stopStorm, tierFx, WIN_TIERS, winLevel } from './fx';
-import { fxSettings, setFx } from './settings';
+import { fxSettings, setFx, VOL_MAX } from './settings';
 import { sfx } from './sound';
-import { browserAvailable, setSound, settings as browserSettings } from '../browser/panel';
+import { music, musicAvailable, setMusicVol } from '../music/music';
 import { I } from '../components/Icons';
 
 const fmt = (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -187,21 +187,19 @@ export function useRollingNumber(target: number) {
   return [v, up] as const;
 }
 
-/** 헤더의 연출 설정 (소리 · 진동 · 간소) */
+/** 헤더의 연출 설정 (게임 소리 · 진동 · 간소) */
 export function FxSettingsMenu({ onClose }: { onClose: () => void }) {
   const s = useStore(fxSettings, (x) => x);
   return (
     <div className="fx-menu" onPointerDown={(e) => e.stopPropagation()}>
-      <label>
-        <input type="checkbox" checked={s.sound} onChange={(e) => setFx({ sound: e.target.checked })} /> 효과음
-      </label>
+      <GameSoundRow />
+      {musicAvailable && <MusicVolumeRow />}
       <label>
         <input type="checkbox" checked={s.vibe} onChange={(e) => setFx({ vibe: e.target.checked })} /> 진동 (모바일)
       </label>
       <label>
         <input type="checkbox" checked={!s.lite} onChange={(e) => setFx({ lite: !e.target.checked })} /> 화려한 연출
       </label>
-      {browserAvailable && <BrowserSoundRow />}
       <button className="link-btn" onClick={onClose}>
         닫기
       </button>
@@ -209,20 +207,48 @@ export function FxSettingsMenu({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** 인앱 브라우저(영상) 소리: 음소거 버튼 + 음량 */
-function BrowserSoundRow() {
-  const vol = useStore(browserSettings, (s) => s.vol);
-  const mute = useStore(browserSettings, (s) => s.mute);
-  const off = mute || vol === 0;
+/** 게임 효과음: 음소거 버튼 + 크기 (0–200%) */
+function GameSoundRow() {
+  const on = useStore(fxSettings, (s) => s.sound);
+  const vol = useStore(fxSettings, (s) => s.vol);
+  const off = !on || vol === 0;
   return (
-    <div className="fxm-bro">
-      <span className="fxm-sub">브라우저 소리</span>
+    <div className="fxm-row">
+      <span className="fxm-sub">게임 소리</span>
       <div className="fxm-vol">
-        <button className={'icon-btn sm' + (off ? ' off' : '')} onClick={() => setSound({ mute: !mute, vol: !mute || vol > 0 ? vol : 50 })} aria-label={mute ? '브라우저 소리 켜기' : '브라우저 음소거'}>
+        <button className={'icon-btn sm' + (off ? ' off' : '')} onClick={() => setFx(off ? { sound: true, vol: vol || 100 } : { sound: false })} aria-label={off ? '게임 소리 켜기' : '게임 소리 끄기'}>
           {off ? <I.Mute size={16} /> : <I.Volume size={16} />}
         </button>
-        <input type="range" min={0} max={100} step={5} value={mute ? 0 : vol} onChange={(e) => setSound({ vol: Number(e.target.value), mute: false })} aria-label="브라우저 음량" />
-        <b>{mute ? 0 : vol}</b>
+        <input
+          type="range"
+          min={0}
+          max={VOL_MAX}
+          step={5}
+          value={on ? vol : 0}
+          onChange={(e) => setFx({ vol: Number(e.target.value), sound: Number(e.target.value) > 0 })}
+          onPointerUp={() => sfx.tick(3)}
+          aria-label="게임 소리 크기"
+        />
+        <b>{on ? vol : 0}%</b>
+      </div>
+    </div>
+  );
+}
+
+/** 음악(스포티파이) 소리 크기 */
+function MusicVolumeRow() {
+  const vol = useStore(music, (m) => m.vol);
+  const on = useStore(music, (m) => m.on);
+  if (!on) return null;
+  return (
+    <div className="fxm-row">
+      <span className="fxm-sub">음악 소리</span>
+      <div className="fxm-vol">
+        <button className={'icon-btn sm' + (vol === 0 ? ' off' : '')} onClick={() => setMusicVol(vol === 0 ? 70 : 0)} aria-label={vol === 0 ? '음악 소리 켜기' : '음악 음소거'}>
+          {vol === 0 ? <I.Mute size={16} /> : <I.Music size={16} />}
+        </button>
+        <input type="range" min={0} max={100} step={5} value={vol} onChange={(e) => setMusicVol(Number(e.target.value))} aria-label="음악 소리 크기" />
+        <b>{vol}%</b>
       </div>
     </div>
   );

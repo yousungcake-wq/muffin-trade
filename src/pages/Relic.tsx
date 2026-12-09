@@ -12,7 +12,7 @@ import { goUser, useGame, useNow } from '../ui';
 import { sfx } from '../fx/sound';
 
 type Tab = 'draw' | 'market' | 'find';
-const TAB_KEY = 'muffin-trade:relic:tab';
+import { RELIC_TAB_KEY as TAB_KEY } from '../relic/tab';
 
 export function RelicPage() {
   const [tab, setTabRaw] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) as Tab) || 'draw');

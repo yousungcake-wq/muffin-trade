@@ -1214,3 +1214,361 @@ a.promo:hover .promo-art {
 .bs-reward b {
   color: var(--accent);
 }
+
+/* ── 헤더: 지갑 알림 (파산 랜덤박스 · 출석) ───────────────── */
+.hd-balance {
+  position: relative;
+  overflow: visible;
+}
+.hd-balance > .hd-bal {
+  border-radius: var(--r-field) 0 0 var(--r-field);
+}
+.hd-wallet {
+  position: relative;
+  border-radius: 0 var(--r-field) var(--r-field) 0;
+}
+.hd-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* 파산 상자를 열 수 있으면: 지갑 버튼이 빨갛게 고동치고, 선물 아이콘이 흔들리고, 느낌표 배지 */
+.hd-balance.alert {
+  animation: hd-alert-ring 1.4s ease-out infinite;
+  border-radius: var(--r-field);
+}
+.hd-balance.alert .hd-wallet {
+  background: linear-gradient(180deg, #ff6a5c, #e5363a);
+  color: #fff;
+}
+.hd-gift {
+  animation: hd-gift-shake 1.4s ease-in-out infinite;
+  transform-origin: 50% 80%;
+}
+.hd-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #fff;
+  color: #e5363a;
+  font-style: normal;
+  font-weight: 900;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #e5363a, 0 2px 8px rgba(229, 54, 58, 0.6);
+  animation: hd-badge-pop 1.4s ease-in-out infinite;
+}
+.hd-tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -4px;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #e5363a;
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  animation: hd-tip-in 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both, hd-tip-bob 1.2s ease-in-out 0.4s infinite alternate;
+}
+.hd-tip::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: 22px;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom-color: #e5363a;
+}
+@keyframes hd-alert-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 77, 79, 0.75);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(255, 77, 79, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 77, 79, 0);
+  }
+}
+@keyframes hd-gift-shake {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0);
+  }
+  62% {
+    transform: rotate(-16deg) scale(1.15);
+  }
+  70% {
+    transform: rotate(14deg) scale(1.15);
+  }
+  78% {
+    transform: rotate(-10deg);
+  }
+  86% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes hd-badge-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+@keyframes hd-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.9);
+  }
+}
+@keyframes hd-tip-bob {
+  to {
+    transform: translateY(3px);
+  }
+}
+
+/* ── 헤더: 음악 ────────────────────────────────────────── */
+.mx-btn.active {
+  color: var(--accent);
+}
+.mx-btn.busy::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  animation: fx-spin 0.8s linear infinite;
+}
+.mx-btn {
+  position: relative;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 재생 중: 이퀄라이저 막대 */
+.mx-eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.mx-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 1.5px;
+  background: var(--accent);
+  transform-origin: bottom;
+  animation: mx-eq 0.9s ease-in-out infinite alternate;
+}
+.mx-eq i:nth-child(2) {
+  animation-duration: 0.65s;
+  animation-delay: -0.3s;
+}
+.mx-eq i:nth-child(3) {
+  animation-duration: 0.8s;
+  animation-delay: -0.55s;
+}
+@keyframes mx-eq {
+  0% {
+    transform: scaleY(0.25);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+/* 곡 제목: 천천히 흐른다 (가장자리는 흐리게) */
+.mx-title {
+  position: relative;
+  min-width: 0;
+  max-width: 240px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 4px;
+  border-radius: 8px;
+  color: var(--fg-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 10px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 10px), transparent 100%);
+}
+.mx-title.on {
+  color: var(--fg);
+}
+.mx-title:active {
+  background: var(--field);
+}
+.mx-track {
+  display: flex;
+  will-change: transform;
+}
+.mx-track.run {
+  animation: mx-marquee var(--mx-d, 10s) linear 1.6s infinite;
+}
+.mx-title:not(.on) .mx-track.run {
+  animation-play-state: paused;
+}
+@keyframes mx-marquee {
+  0%,
+  6% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(-1 * var(--mx-w)));
+  }
+}
+.mx-flash {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 13px;
+  animation: mx-flash 0.75s ease-out both;
+}
+@keyframes mx-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  15%,
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.mx-menu {
+  min-width: 200px;
+  gap: 2px;
+  padding: 10px;
+}
+.mx-menu > button {
+  padding: 9px 10px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+}
+.mx-menu > button:hover,
+.mx-menu > button:active {
+  background: var(--field);
+}
+.mx-menu > button.danger {
+  color: #ff6b6b;
+}
+.mx-menu > button.muted {
+  color: var(--muted);
+}
+.mx-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 6px;
+  color: #1ed760;
+  font-size: 13px;
+}
+.mx-menu-tip {
+  margin: 4px 0 0;
+  padding: 8px 10px 0;
+  border-top: 1px solid var(--line-2);
+  color: var(--muted);
+  font-size: 11px;
+  white-space: normal;
+}
+.mx-webinfo {
+  display: grid;
+  gap: 14px;
+  line-height: 1.6;
+}
+.mx-webinfo p {
+  margin: 0;
+}
+
+/* 모바일: 음악이 켜지면 [로고][소리][지갑 잔액][곡 제목 ······][음표] 한 줄 */
+@media (max-width: 1023px) {
+  .header.with-music {
+    display: flex;
+    gap: 6px;
+  }
+  .header.with-music .hd-right {
+    display: contents;
+  }
+  .header.with-music .hd-left {
+    order: 0;
+    flex-shrink: 0;
+  }
+  .header.with-music .fx-btn-wrap:not(.mx-btn-wrap) {
+    order: 1;
+    flex-shrink: 0;
+  }
+  .header.with-music .hd-balance {
+    order: 2;
+    flex-shrink: 0;
+  }
+  .header.with-music .mx-title {
+    order: 3;
+    flex: 1;
+    max-width: none;
+  }
+  .header.with-music .mx-btn-wrap {
+    order: 4;
+    flex-shrink: 0;
+  }
+  /* 자리를 내주려고 잔액 칸을 줄인다 */
+  .header.with-music .hd-coin {
+    display: none;
+  }
+  .header.with-music .hd-bal {
+    padding: 0 9px;
+  }
+  .header.with-music .hd-wallet {
+    padding: 0 9px;
+  }
+  .header.with-music .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 380px) {
+  .header.with-music .hd-left {
+    display: none;
+  }
+}
+.header.with-music .fx-btn-wrap:not(.mx-btn-wrap) .fx-menu {
+  left: 0;
+  right: auto;
+}

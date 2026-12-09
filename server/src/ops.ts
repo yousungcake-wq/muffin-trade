@@ -141,6 +141,7 @@ const OPS_TABLE: Record<string, Op> = {
 
   // ── 지갑 ──
   claimAttendance: (s, _a, { now }) => G.claimAttendance(s, now),
+  withdrawMoneyBox: (s, _a, { now }) => G.withdrawMoneyBox(s, now),
   openBox: (s, _a, { now }) => G.openBox(s, now, secureRandom()),
   watchTick: (s, _a, { now }) => G.watchTick(s, now),
   openWatchBox: (s, _a, { now }) => G.openWatchBox(s, now, secureRandom()),

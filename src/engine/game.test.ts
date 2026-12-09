@@ -113,7 +113,7 @@ describe('rewards', () => {
     expect(G.canOpenBox(s, T0 + 24 * HOUR)).toBe(true);
   });
 
-  it('money box collects sub-cent change and pays 100 when full', () => {
+  it('money box collects sub-cent change; withdraw at 20 with +5 bonus', () => {
     const s = G.newGame(T0, FAIR);
     s.balance = 10.123456;
     expect(G.settleCents(s, T0)).toBeNull();
@@ -125,11 +125,21 @@ describe('rewards', () => {
     expect(s.balance).toBe(10);
     s.moneyBox = 19.999;
     s.balance = 1.0055;
-    const ev = G.settleCents(s, T0);
-    expect(ev?.kind).toBe('success');
-    expect(s.balance).toBeCloseTo(21, 9);
+    // 가득 차도 자동 지급하지 않는다
+    expect(G.settleCents(s, T0)).toBeNull();
+    expect(s.balance).toBeCloseTo(1, 9);
+    expect(s.moneyBox).toBeCloseTo(20.0045, 9);
+    // 직접 인출하면 모인 만큼 + 보너스 5
+    G.withdrawMoneyBox(s, T0);
+    expect(s.balance).toBeCloseTo(26, 9);
     expect(s.moneyBox).toBeCloseTo(0.0045, 9);
     expect(s.ledger[0].kind).toBe('moneybox');
+    expect(() => G.withdrawMoneyBox(s, T0)).toThrow(/20/);
+    // 넘치게 모여도 보너스는 5 뿐
+    s.moneyBox = 33.5;
+    G.withdrawMoneyBox(s, T0);
+    expect(s.balance).toBeCloseTo(26 + 33.5 + 5, 9);
+    expect(s.moneyBox).toBeCloseTo(0, 9);
     // 0.01 아래 베팅은 불가
     expect(() => G.debit(s, 1.005)).toThrow(/둘째/);
     expect(() => G.debit(s, 1.01)).not.toThrow();

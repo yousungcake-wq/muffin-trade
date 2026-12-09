@@ -7,6 +7,10 @@ import { fxSettings } from './settings';
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 
+/** 소리 크기 100% 일 때 기본 출력 (예전 0.35 보다 두 배 크게) */
+const BASE_GAIN = 0.7;
+const gainFor = () => BASE_GAIN * Math.max(0, fxSettings.get().vol ?? 100) / 100;
+
 // 지연을 줄이려고: 첫 입력 때 미리 컨텍스트·노이즈 버퍼를 만들고(interactive 지연 모드),
 // 미리보기(lookahead)가 있는 컴프레서는 쓰지 않는다.
 function ac(): AudioContext | null {
@@ -16,8 +20,16 @@ function ac(): AudioContext | null {
     if (!C) return null;
     ctx = new C({ latencyHint: 'interactive' });
     master = ctx.createGain();
-    master.gain.value = 0.35;
-    master.connect(ctx.destination);
+    master.gain.value = gainFor();
+    // 크게 올려도 찢어지지 않게: 지연 없는 부드러운 클리퍼(tanh). 컴프레서는 미리보기 지연이 있어 쓰지 않는다
+    const clip = ctx.createWaveShaper();
+    const curve = new Float32Array(2048);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      curve[i] = Math.tanh(x * 1.2) / Math.tanh(1.2);
+    }
+    clip.curve = curve;
+    master.connect(clip).connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -37,6 +49,7 @@ function ac(): AudioContext | null {
 // 효과음을 끄면 출력 장치도 놓아준다 (깨워 두는 신호까지 멈춤)
 fxSettings.subscribe(() => {
   if (!fxSettings.get().sound && ctx && ctx.state === 'running') void ctx.suspend();
+  if (master && ctx) master.gain.setTargetAtTime(gainFor(), ctx.currentTime, 0.02);
 });
 
 // 첫 입력 때 오디오 잠금 해제

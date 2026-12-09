@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { send } from '../engine/store';
 import { AccountPanel } from '../components/Account';
-import { boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, nextAttendAt, NIGHT_FROM, NIGHT_REWARD, NIGHT_TO } from '../engine/game';
-import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, MONEY_BOX_GOAL, DAILY_REWARD } from '../engine/config';
-import type { LedgerKind, TradeRecord } from '../engine/types';
+import { withdrawMoneyBox, boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, nextAttendAt, NIGHT_FROM, NIGHT_REWARD, NIGHT_TO } from '../engine/game';
+import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, MONEY_BOX_GOAL, MONEY_BOX_BONUS, DAILY_REWARD } from '../engine/config';
+import type { GameState, LedgerKind, TradeRecord } from '../engine/types';
 import { dayKey, fmtDuration, nextDayStart } from '../lib/time';
 import { fmtDateTime, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
-import { useAccount, useGame, useNow } from '../ui';
-import { Empty, Tabs } from '../components/Common';
+import { go, useAccount, useGame, useNow, type CasinoGame } from '../ui';
+import { Empty, Modal, Tabs } from '../components/Common';
+import { GAME_META } from '../casino/meta';
 import { BetTable } from '../components/Bets';
 import { I } from '../components/Icons';
 import { BoxOpen } from '../fx/BoxOpen';
@@ -33,6 +34,66 @@ function Stat({ label, value, cls }: { label: string; value: string; cls?: strin
       <span className="muted">{label}</span>
       <b className={cls}>{value}</b>
     </div>
+  );
+}
+
+/** 끝나지 않은 게임 (판돈이 묶여 있는 것) — 파산 상자를 못 여는 이유를 바로 찾게 */
+export function unfinishedGames(s: GameState) {
+  const out: { key: string; label: string; amount: number; open: () => void; game?: CasinoGame }[] = [];
+  for (const [k, r] of Object.entries(s.active)) {
+    const amt = (r as { amount?: number } | undefined)?.amount;
+    if (!r || !amt) continue;
+    const g = k as CasinoGame;
+    out.push({ key: k, label: GAME_META[g]?.name ?? k, amount: amt, game: g, open: () => go('casino', g) });
+  }
+  if (s.binary.length) out.push({ key: 'binary', label: `바이너리 ${s.binary.length}건`, amount: s.binary.reduce((a, b) => a + b.amount, 0), open: () => go('binary') });
+  return out;
+}
+
+function InPlayStat({ s, value }: { s: GameState; value: number }) {
+  const [open, setOpen] = useState(false);
+  const list = unfinishedGames(s);
+  return (
+    <>
+      <button className={'stat stat-link' + (list.length ? ' live' : '')} onClick={() => setOpen(true)} disabled={!list.length}>
+        <span className="muted">
+          게임 진행 중{list.length ? ` · ${list.length}` : ''}
+          {list.length > 0 && <I.ChevronRight size={12} />}
+        </span>
+        <b>{fmtUsd(value)}</b>
+      </button>
+      {open && (
+        <Modal title="진행 중인 게임" onClose={() => setOpen(false)}>
+          {list.length ? (
+            <div className="inplay-list">
+              {list.map((x) => {
+                const Icon = x.game ? GAME_META[x.game].icon : I.Binary;
+                return (
+                  <button
+                    key={x.key}
+                    className="inplay-row"
+                    onClick={() => {
+                      setOpen(false);
+                      x.open();
+                    }}
+                  >
+                    <Icon size={18} />
+                    <span className="ip-name">{x.label}</span>
+                    <b>{fmtUsd(x.amount)} USDT</b>
+                    <span className="ip-go">
+                      이어하기 <I.ChevronRight size={14} />
+                    </span>
+                  </button>
+                );
+              })}
+              <p className="muted small">진행 중인 판돈이 남아 있으면 파산 랜덤박스를 열 수 없어요. 끝내거나 캐시아웃하면 열려요.</p>
+            </div>
+          ) : (
+            <Empty>진행 중인 게임이 없어요</Empty>
+          )}
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -108,7 +169,7 @@ export function WalletPage() {
             <Stat label="사용 가능" value={fmtUsd(Math.max(0, acc.available - held))} />
             <Stat label="선물 증거금" value={fmtUsd(acc.posMargin + acc.orderMargin)} />
             <Stat label="미실현 PnL" value={fmtSigned(acc.upnl)} cls={pnlClass(acc.upnl)} />
-            <Stat label="게임 진행 중" value={fmtUsd(acc.inPlay)} />
+            <InPlayStat s={s} value={acc.inPlay} />
           </div>
         </section>
         <section className="card reward-card">
@@ -137,7 +198,7 @@ export function WalletPage() {
             {s.nightDay === dayKey(now) ? '받음' : '자동'}
           </button>
         </section>
-        <section className="card reward-card">
+        <section className={'card reward-card' + (canOpenBox(s, now) ? ' hot' : '')}>
           <div className="rc-icon">
             <I.Gift size={22} />
           </div>
@@ -163,7 +224,7 @@ export function WalletPage() {
           <div className="rc-body">
             <b>머니박스</b>
             <span className="muted">
-              0.01 USDT 아래 끝전이 모여요 · {MONEY_BOX_GOAL} USDT가 차면 보너스로 지급
+              끝전이 모여요 · {MONEY_BOX_GOAL} 이상이면 인출 + 보너스 {MONEY_BOX_BONUS} (넘쳐도 보너스는 {MONEY_BOX_BONUS})
             </span>
             <div className="mb-bar">
               <i style={{ width: `${Math.min(100, ((s.moneyBox ?? 0) / MONEY_BOX_GOAL) * 100)}%` }} />
@@ -173,6 +234,9 @@ export function WalletPage() {
             <b>{(s.moneyBox ?? 0).toFixed(6)}</b>
             <span className="muted">/ {MONEY_BOX_GOAL}</span>
           </div>
+          <button className="btn-accent" disabled={(s.moneyBox ?? 0) < MONEY_BOX_GOAL} onClick={() => send('withdrawMoneyBox', undefined, { local: withdrawMoneyBox })}>
+            인출
+          </button>
         </section>
       </div>
 

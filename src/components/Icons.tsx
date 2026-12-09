@@ -296,6 +296,23 @@ export const I = {
       <circle cx="12" cy="12" r="3" />
     </svg>
   ),
+  Music: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M9 17.5V6l10-2v11.5" />
+      <circle cx="6.5" cy="17.5" r="2.5" />
+      <circle cx="16.5" cy="15.5" r="2.5" />
+    </svg>
+  ),
+  Play: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+    </svg>
+  ),
+  Pause: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M8.5 5.5v13M15.5 5.5v13" strokeWidth={2.4} />
+    </svg>
+  ),
   Volume: (p: P) => (
     <svg {...base(p)}>
       <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />

@@ -9,6 +9,7 @@ import { fmtDuration } from '../lib/time';
 import { fmtPrice } from '../lib/format';
 import { isNative, openExternal } from '../native';
 import { RELEASES } from './Browser';
+import { openRelicDraw } from '../relic/tab';
 import { WATCH_REWARD, WATCH_STEPS } from '../engine/game';
 
 /** 상단 프로모션 배너 3장 */
@@ -44,7 +45,7 @@ function Promos() {
           <I.Gift size={92} />
         </div>
       </div>
-      <a className="promo promo-relic" href={hrefOf('relic')} onClick={(e) => (e.preventDefault(), go('relic'))}>
+      <a className="promo promo-relic" href={hrefOf('relic')} onClick={(e) => (e.preventDefault(), openRelicDraw())}>
         <span className="promo-tag">Relic</span>
         <b className="promo-title">
           오늘의 유물
