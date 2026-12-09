@@ -715,8 +715,22 @@ body {
 /* 로비 프로모션 배너 */
 .promos {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 36px) / 3.25);
   gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.promos::-webkit-scrollbar {
+  display: none;
+}
+.promos > .promo {
+  scroll-snap-align: start;
+}
+button.promo {
+  text-align: left;
+  color: inherit;
 }
 .promo {
   position: relative;
@@ -739,6 +753,12 @@ body {
 }
 .promo-futures {
   background: linear-gradient(135deg, #123a4a, #17283a 75%);
+}
+.promo-relic {
+  background: linear-gradient(135deg, #3d1f55, #17283a 75%);
+}
+.promo-app {
+  background: linear-gradient(135deg, #1d4a2c, #17283a 75%);
 }
 .promo-tag {
   font-size: 11px;
@@ -1177,74 +1197,6 @@ a.promo:hover .promo-art {
   font-size: 12px;
 }
 
-/* 로비: Relic · 앱 설치 안내 */
-.lobby-strip {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.lobby-strip.one {
-  grid-template-columns: 1fr;
-}
-.strip-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 14px 16px;
-  border-radius: var(--r-panel);
-  background: var(--panel);
-  text-align: left;
-  color: var(--fg);
-}
-.strip-card:hover {
-  background: var(--hover);
-}
-.strip-card.relic {
-  background: radial-gradient(120% 180% at 0% 0%, #3a2350 0%, var(--panel) 60%);
-}
-.strip-card.install {
-  background: linear-gradient(120deg, rgba(166, 228, 60, 0.16), var(--panel) 70%);
-  border: 1px solid rgba(166, 228, 60, 0.3);
-}
-.sc-ic {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.07);
-}
-.strip-card.relic .sc-ic {
-  color: #d9a4ff;
-}
-.strip-card.install .sc-ic {
-  color: var(--accent);
-}
-.sc-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-.sc-body b {
-  font-size: 14px;
-}
-.sc-body small {
-  font-size: 12px;
-  color: var(--muted);
-}
-.strip-card > svg {
-  color: var(--muted);
-}
-@media (max-width: 760px) {
-  .lobby-strip {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-}
 .bs-reward {
   display: flex;
   align-items: center;

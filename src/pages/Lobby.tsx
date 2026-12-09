@@ -44,6 +44,32 @@ function Promos() {
           <I.Gift size={92} />
         </div>
       </div>
+      <a className="promo promo-relic" href={hrefOf('relic')} onClick={(e) => (e.preventDefault(), go('relic'))}>
+        <span className="promo-tag">Relic</span>
+        <b className="promo-title">
+          오늘의 유물
+          <br />
+          하루 20개 한정
+        </b>
+        <span className="btn-accent sm">보러 가기</span>
+        <div className="promo-art">
+          <I.Gem size={92} />
+        </div>
+      </a>
+      {!isNative && (
+        <button className="promo promo-app" onClick={() => openExternal(RELEASES)}>
+          <span className="promo-tag">앱</span>
+          <b className="promo-title">
+            앱 설치하면 영상 보상
+            <br />
+            하루 {WATCH_REWARD * WATCH_STEPS} USDT + 랜덤박스
+          </b>
+          <span className="btn-accent sm">앱 받기</span>
+          <div className="promo-art">
+            <I.Globe size={92} />
+          </div>
+        </button>
+      )}
       <a className="promo promo-crash" href={hrefOf('casino', 'crash')} onClick={(e) => (e.preventDefault(), go('casino', 'crash'))}>
         <span className="promo-tag">Originals</span>
         <b className="promo-title">
@@ -129,32 +155,6 @@ export function LobbyPage() {
   return (
     <div className="page-wide lobby">
       <Promos />
-      <div className={'lobby-strip' + (isNative ? ' one' : '')}>
-        <a className="strip-card relic" href={hrefOf('relic')} onClick={(e) => (e.preventDefault(), go('relic'))}>
-          <span className="sc-ic">
-            <I.Gem size={22} />
-          </span>
-          <span className="sc-body">
-            <b>Relic · 오늘의 유물</b>
-            <small>하루 20개 한정 · 도감을 채워 보세요</small>
-          </span>
-          <I.ChevronRight size={18} />
-        </a>
-        {!isNative && (
-          <button className="strip-card install" onClick={() => openExternal(RELEASES)}>
-            <span className="sc-ic">
-              <I.Gift size={22} />
-            </span>
-            <span className="sc-body">
-              <b>앱 설치하고 영상 보면 보상</b>
-              <small>
-                하루 {WATCH_REWARD * WATCH_STEPS} USDT + 1시간 시청 랜덤박스
-              </small>
-            </span>
-            <span className="btn-accent sm">앱 받기</span>
-          </button>
-        )}
-      </div>
       <section>
         <SecHead icon={<I.Dice size={18} />} title="카지노" sub="RTP 98–99% · 공정성 검증" more="games" />
         <div className="thumb-row">
