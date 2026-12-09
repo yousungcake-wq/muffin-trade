@@ -94,14 +94,21 @@ export function PlinkoGame() {
           x = cx;
           y = top - dy;
         } else if (seg >= R) {
-          x = xAt(R);
-          y = top + (R - 1) * dy + dy * 0.6;
-          if (!b.landed) {
-            b.landed = true;
-            // 바닥 칸에 '쿵' — 가장자리(높은 배수) 칸일수록 밝게
-            sfx.land(Math.abs(b.bucket - R / 2) / (R / 2));
-            b.done();
+          // 마지막 핀에서 바닥 칸까지 곧장 떨어지고, 칸에 닿는 순간 사라진다
+          const f2 = (t - R) / 0.5;
+          const yLast = top + (R - 1) * dy;
+          if (f2 >= 1) {
+            if (!b.landed) {
+              b.landed = true;
+              // 바닥 칸에 '쿵' — 가장자리(높은 배수) 칸일수록 밝게
+              sfx.land(Math.abs(b.bucket - R / 2) / (R / 2));
+              b.done();
+            }
+            continue;
           }
+          x = xAt(R);
+          // 그릴 때 위로 (pegR + ballR*0.6) 만큼 올려 그리므로 그만큼 더해, 공 아래쪽이 캔버스 바닥(=칸 윗면)에 닿게
+          y = yLast + (H + pegR + ballR * 0.6 - ballR * 0.8 - yLast) * f2 * f2;
         } else {
           // 핀에 닿을 때마다 가볍게 '톡'
           if (seg > 0 && b.seg !== seg) {
@@ -119,7 +126,7 @@ export function PlinkoGame() {
         ctx.arc(x, y - pegR - ballR * 0.6, ballR, 0, Math.PI * 2);
         ctx.fill();
       }
-      balls.current = balls.current.filter((b) => !b.landed || now - b.t0 < (R + 3) * ROW_MS);
+      balls.current = balls.current.filter((b) => !b.landed);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);

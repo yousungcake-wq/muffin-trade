@@ -193,6 +193,40 @@ export const sfx = {
     [0, 4, 7, 12].forEach((n) => tone(st(392, n + 12), mega ? 1.4 : 0.8, { type: 'triangle', vol: 0.1, delay: end }));
     noise(mega ? 1.6 : 0.9, { vol: 0.07, freq: 8000, delay: end, type: 'highpass' });
   },
+  /** 승리 배너가 한 단계 올라설 때: 단계마다 한 음씩 높아지는 상승 아르페지오 + 쓸어 올리는 바람 소리 */
+  tierUp(level: number) {
+    const root = st(330, level * 2);
+    const seq = [0, 4, 7, 12, 16];
+    seq.forEach((n, i) => {
+      tone(st(root, n), 0.22, { type: 'sawtooth', vol: 0.07, delay: i * 0.055 });
+      tone(st(root, n - 12), 0.24, { type: 'triangle', vol: 0.11, delay: i * 0.055 });
+    });
+    noise(0.45, { vol: 0.08 + level * 0.01, freq: 1500 + level * 700, type: 'highpass', delay: 0.05 });
+    const end = seq.length * 0.055;
+    // 마지막 화음 (단계가 높을수록 길고 두껍게)
+    [0, 4, 7, 12].forEach((n) => tone(st(root, n + 12), 0.5 + level * 0.12, { type: 'triangle', vol: 0.08, delay: end }));
+    if (level >= 3) tone(90, 0.6, { type: 'sine', vol: 0.4, slide: 40, delay: end });
+    if (level >= 5)
+      [0, 7, 12, 19].forEach((n, i) => {
+        tone(st(root, n + 12) * 1.004, 1.4, { type: 'sine', vol: 0.05, delay: end + i * 0.03, attack: 0.1 });
+        tone(st(root, n + 12) * 0.996, 1.4, { type: 'sine', vol: 0.05, delay: end + i * 0.03, attack: 0.1 });
+      });
+  },
+  /** MAX WIN: 종소리 + 웅장한 마지막 화음 */
+  maxWin() {
+    [0, 7, 12, 16, 19, 24].forEach((n, i) => tone(st(523.25, n), 1.2, { type: 'sine', vol: 0.12, delay: 0.15 + i * 0.09 }));
+    [0, 4, 7, 12].forEach((n) => {
+      tone(st(196, n), 2.2, { type: 'sawtooth', vol: 0.05, delay: 0.7, attack: 0.05 });
+      tone(st(196, n + 12), 2.2, { type: 'triangle', vol: 0.08, delay: 0.7, attack: 0.05 });
+    });
+    tone(70, 1.2, { type: 'sine', vol: 0.5, slide: 35, delay: 0.7 });
+    noise(2, { vol: 0.06, freq: 9000, type: 'highpass', delay: 0.7 });
+  },
+  /** 불꽃 터지는 소리 */
+  pop() {
+    noise(0.25, { vol: 0.16, freq: 2500, q: 0.6 });
+    noise(0.5, { vol: 0.05, freq: 7000, type: 'highpass', delay: 0.08 });
+  },
   /** 패배 — 짧고 낮게 */
   lose() {
     tone(220, 0.16, { type: 'sine', vol: 0.1, slide: 150 });

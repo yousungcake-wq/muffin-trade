@@ -24,10 +24,10 @@ function checkAmount(amount: number, min = MIN_BET) {
   if (amount > MAX_BET) throw new GameError(`최대 베팅은 ${MAX_BET.toLocaleString()} USDT 예요.`);
 }
 
-function instant(s: GameState, game: GameId, amount: number, multiplier: number, detail: string, meta: Meta, now: number, result?: number): BetRecord {
+function instant(s: GameState, game: GameId, amount: number, multiplier: number, detail: string, meta: Meta, now: number, result?: number, max = false): BetRecord {
   checkAmount(amount);
   debit(s, amount);
-  return settleBet(s, { time: now, game, amount, multiplier, detail, result, ...meta });
+  return settleBet(s, { time: now, game, amount, multiplier, detail, result, ...(max && multiplier > 0 ? { max: true } : {}), ...meta });
 }
 
 // ── Dice ─────────────────────────────────────────────────────
@@ -44,7 +44,7 @@ export function betDice(s: GameState, inp: DiceInput, fs: number[], meta: Meta, 
   const roll = R.diceRoll(fs[0]);
   const win = R.diceWin(roll, inp.target, inp.over);
   const mult = R.diceMultiplier(chance);
-  const rec = instant(s, 'dice', inp.amount, win ? mult : 0, `${roll.toFixed(2)} ${inp.over ? '>' : '<'} ${inp.target.toFixed(2)}`, meta, now, roll);
+  const rec = instant(s, 'dice', inp.amount, win ? mult : 0, `${roll.toFixed(2)} ${inp.over ? '>' : '<'} ${inp.target.toFixed(2)}`, meta, now, roll, chance <= R.DICE_MIN_CHANCE + 1e-9);
   return { rec, roll, win };
 }
 
@@ -54,7 +54,7 @@ export function betLimbo(s: GameState, inp: { amount: number; target: number }, 
   if (!(inp.target >= 1.01 && inp.target <= R.LIMBO_MAX)) throw new GameError('목표 배당은 1.01x 이상이어야 해요.');
   const result = R.limboResult(fs[0]);
   const win = result >= inp.target;
-  const rec = instant(s, 'limbo', inp.amount, win ? inp.target : 0, `${fmtM(result)} / 목표 ${fmtM(inp.target)}`, meta, now, result);
+  const rec = instant(s, 'limbo', inp.amount, win ? inp.target : 0, `${fmtM(result)} / 목표 ${fmtM(inp.target)}`, meta, now, result, inp.target >= R.LIMBO_MAX);
   return { rec, result, win };
 }
 
@@ -63,8 +63,9 @@ export function betLimbo(s: GameState, inp: { amount: number; target: number }, 
 export function betPlinko(s: GameState, inp: { amount: number; rows: number; risk: R.PlinkoRisk }, fs: number[], meta: Meta, now: number) {
   if (!R.PLINKO_ROWS.includes(inp.rows)) throw new GameError('줄 수는 8~16 이어야 해요.');
   const { path, bucket } = R.plinkoPath(fs, inp.rows);
-  const mult = R.plinkoTable(inp.rows, inp.risk)[bucket];
-  const rec = instant(s, 'plinko', inp.amount, mult, `${inp.rows}줄 · ${inp.risk} · ${fmtM(mult)}`, meta, now);
+  const table = R.plinkoTable(inp.rows, inp.risk);
+  const mult = table[bucket];
+  const rec = instant(s, 'plinko', inp.amount, mult, `${inp.rows}줄 · ${inp.risk} · ${fmtM(mult)}`, meta, now, undefined, mult >= Math.max(...table));
   return { rec, path, bucket };
 }
 
@@ -76,8 +77,9 @@ export function betKeno(s: GameState, inp: { amount: number; picks: number[]; ri
   if (picks.some((n) => !(n >= 1 && n <= R.KENO_NUMBERS))) throw new GameError('1~40 사이 숫자만 고를 수 있어요.');
   const drawn = R.kenoDraw(fs);
   const hits = picks.filter((n) => drawn.includes(n)).length;
-  const mult = R.kenoTable(picks.length, inp.risk)[hits];
-  const rec = instant(s, 'keno', inp.amount, mult, `${hits}/${picks.length} 적중 · ${inp.risk}`, meta, now);
+  const table = R.kenoTable(picks.length, inp.risk);
+  const mult = table[hits];
+  const rec = instant(s, 'keno', inp.amount, mult, `${hits}/${picks.length} 적중 · ${inp.risk}`, meta, now, undefined, mult >= Math.max(...table));
   return { rec, drawn, hits };
 }
 
@@ -127,6 +129,7 @@ function finishMines(s: GameState, mult: number, now: number): BetRecord {
     amount: g.amount,
     multiplier: mult,
     detail: `지뢰 ${g.mines} · ${safe}칸 · ${mult ? fmtM(mult) : '폭발'}`,
+    ...(mult > 0 && safe === R.MINES_TILES - g.mines ? { max: true } : {}),
     nonce: g.nonce,
     clientSeed: g.clientSeed,
     serverSeedHash: g.serverSeedHash,
@@ -293,7 +296,7 @@ export function betMoles(s: GameState, inp: { amount: number; moles: number; pic
   const hits = picks.filter((p) => layout.includes(p)).length;
   const win = hits === picks.length;
   const mult = win ? R.molesMultiplier(inp.moles, picks.length) : 0;
-  const rec = instant(s, 'moles', inp.amount, mult, `두더지 ${inp.moles} · ${hits}/${picks.length} 명중`, meta, now);
+  const rec = instant(s, 'moles', inp.amount, mult, `두더지 ${inp.moles} · ${hits}/${picks.length} 명중`, meta, now, undefined, picks.length === inp.moles);
   return { rec, layout, hits, win };
 }
 
@@ -334,6 +337,7 @@ function finishChicken(s: GameState, mult: number, now: number): BetRecord {
     amount: g.amount,
     multiplier: mult,
     detail: `${R.CHICKEN[g.level].label} · ${g.crossed}칸 · ${mult ? fmtM(mult) : '사고'}`,
+    ...(mult > 0 && g.crossed >= R.CHICKEN[g.level].lanes ? { max: true } : {}),
     nonce: g.nonce,
     clientSeed: g.clientSeed,
     serverSeedHash: g.serverSeedHash,
@@ -379,6 +383,7 @@ function finishFlip(s: GameState, mult: number, now: number): BetRecord {
     amount: g.amount,
     multiplier: mult,
     detail: `${wins}연속 · ${mult ? fmtM(mult) : '실패'}`,
+    ...(mult > 0 && wins >= R.FLIP_MAX ? { max: true } : {}),
     result: mult || undefined,
     nonce: g.nonce,
     clientSeed: g.clientSeed,
@@ -475,6 +480,7 @@ function finishBalloon(s: GameState, mult: number, now: number): BetRecord {
     amount: g.amount,
     multiplier: mult,
     detail: `${R.BALLOON[g.level].label} · ${g.pumps}번 펌프 · ${mult ? fmtM(mult) : '펑'}`,
+    ...(mult > 0 && g.pumps >= R.balloonMax(g.level) ? { max: true } : {}),
     result: mult || undefined,
     nonce: g.nonce,
     clientSeed: g.clientSeed,
@@ -505,6 +511,7 @@ export function betSlot(s: GameState, inp: { amount: number; buy: boolean }, res
     multiplier: Math.floor((payout / cost) * 1e4) / 1e4,
     payout,
     detail: `${inp.buy ? '보너스 구매 · ' : ''}${fsN ? `프리스핀 ${fsN}회 · ` : ''}${res.win ? fmtM(res.win) : '꽝'}${res.capped ? ' (최대)' : ''}`,
+    ...(res.capped ? { max: true } : {}),
     // 구매는 비용(100×) 대비 배수가 의미 있으므로 결과값을 따로 두지 않는다
     result: inp.buy ? undefined : res.win || undefined,
     ...meta,
@@ -642,6 +649,7 @@ function finishDeadlock(s: GameState, mult: number, now: number, how: 'dead' | '
     amount: g.amount,
     multiplier: mult,
     detail: `${g.kills}킬 · ${g.shots}발 · ${what}`,
+    ...(mult >= R.DL_CAP ? { max: true } : {}),
     result: mult || undefined,
     nonce: g.nonce,
     clientSeed: g.clientSeed,

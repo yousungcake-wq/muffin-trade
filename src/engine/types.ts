@@ -69,6 +69,8 @@ export interface BetRecord {
   detail: string;
   /** 표시용 결과값 (주사위 롤, 림보·크래시 배당 등) */
   result?: number;
+  /** 그 게임(설정)에서 나올 수 있는 최대 당첨 (MAX WIN 연출) */
+  max?: boolean;
   /** 공정성 검증용 */
   nonce?: number;
   clientSeed?: string;

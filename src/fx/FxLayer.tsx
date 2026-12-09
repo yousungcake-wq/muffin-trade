@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
-import { closeBanner, fxState } from './fx';
+import { closeBanner, finaleFx, fxState, stopStorm, tierFx, WIN_TIERS, winLevel } from './fx';
 import { fxSettings, setFx } from './settings';
 import { sfx } from './sound';
 import { browserAvailable, setSound, settings as browserSettings } from '../browser/panel';
@@ -54,21 +54,65 @@ export function useCountUp(to: number, ms: number, key: unknown, onTick?: (i: nu
 
 function WinBanner() {
   const b = useStore(fxState, (s) => s.banner);
-  const mega = b?.tier === 4;
-  const ms = mega ? 2600 : 1500;
-  const v = useCountUp(b?.amount ?? 0, b?.stack ? 700 : ms, b?.id, (i) => sfx.tick(Math.floor(i / 3)));
-  // 클릭을 막지 않는다(뒤의 베팅 버튼으로 그대로 전달). 금액이 쌓이면 표시 시간이 늘어난다.
+  const level = b?.level ?? 0;
+  // 단계가 높을수록 금액이 오래 올라간다 (BIG 1.3초 … UNBELIEVABLE 약 6초). 눌러서 건너뛸 수 있다
+  const full = 1300 + level * 780;
+  const [skip, setSkip] = useState(false);
+  const ms = skip ? 250 : b?.stack ? 900 : full;
+  const v = useCountUp(b?.amount ?? 0, ms, b?.id, (i) => sfx.tick(Math.floor(i / 3)));
+  const amount = b?.amount ?? 0;
+  const k = amount > 0 ? Math.min(1, v / amount) : 1;
+  // 올라가는 금액에 맞춰 배수도 함께 올라가고, 지나는 단계마다 제목이 바뀐다
+  const curMult = (b?.mult ?? 0) * k;
+  const lvl = b ? Math.min(level, Math.max(0, winLevel(curMult))) : 0;
+  const shown = useRef(-1);
+  const [finished, setFinished] = useState(false);
+
   useEffect(() => {
-    if (!b) return;
-    const t = setTimeout(closeBanner, ms + (mega ? 2200 : 1400));
+    shown.current = -1;
+    setSkip(false);
+    setFinished(false);
+  }, [b?.id]);
+  useEffect(() => {
+    if (!b || lvl <= shown.current) return;
+    shown.current = lvl;
+    tierFx(lvl);
+  }, [b, lvl]);
+  const done = !!b && k >= 1;
+  useEffect(() => {
+    if (!done || finished || !b) return;
+    setFinished(true);
+    finaleFx(b.level, !!b.max);
+  }, [done, finished, b]);
+  // 다 올라간 뒤 잠시 보여 주고 닫는다. 클릭은 막지 않는다(뒤의 베팅 버튼으로 그대로 전달)
+  useEffect(() => {
+    if (!finished || !b) return;
+    const t = setTimeout(
+      () => {
+        stopStorm();
+        closeBanner();
+      },
+      1500 + b.level * 260 + (b.max ? 1800 : 0),
+    );
     return () => clearTimeout(t);
-  }, [b, ms, mega]);
+  }, [finished, b]);
   if (!b) return null;
+  const t = WIN_TIERS[lvl];
+  const style = { ['--c1' as string]: t.colors[0], ['--c2' as string]: t.colors[1], ['--c3' as string]: t.colors[2] };
   return (
-    <div className={'fx-banner' + (mega ? ' mega' : '')} key={b.id}>
+    <div className={`fx-banner lv-${t.key}${lvl >= 3 ? ' mega' : ''}${finished && b.max ? ' max' : ''}${done ? '' : ' live'}`} key={b.id} style={style}>
       <div className="fxb-rays" />
-      <div className="fxb-body">
-        <div className="fxb-title">{b.label ?? (mega ? 'MEGA WIN' : 'BIG WIN')}</div>
+      <div className="fxb-glow" key={'g' + lvl} />
+      <div className="fxb-body" onPointerDown={() => !done && setSkip(true)}>
+        {b.label && <div className="fxb-label">{b.label}</div>}
+        <div className="fxb-title" key={lvl}>
+          {t.name}
+        </div>
+        <div className="fxb-pips">
+          {WIN_TIERS.slice(0, Math.max(level, 2) + 1).map((x, i) => (
+            <i key={x.key} className={i <= lvl ? 'on' : ''} />
+          ))}
+        </div>
         {b.stack && b.stack > 1 && (
           <div className="fxb-stack" key={b.stack}>
             ×{b.stack}
@@ -78,9 +122,8 @@ function WinBanner() {
           <span className="fxb-ghost">+{fmt(b.amount)}</span>
           <span>+{fmt(v)}</span>
         </div>
-        <div className="fxb-sub">
-          USDT{b.mult && b.mult > 1 ? ` · ×${b.mult >= 100 ? Math.round(b.mult).toLocaleString() : b.mult.toFixed(2)}` : ''}
-        </div>
+        <div className="fxb-sub">USDT{b.mult && b.mult > 1 ? ` · ×${curMult >= 100 ? Math.round(curMult).toLocaleString() : curMult.toFixed(2)}` : ''}</div>
+        {finished && b.max && <div className="fxb-max">MAX WIN</div>}
       </div>
     </div>
   );

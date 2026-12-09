@@ -46,12 +46,14 @@ export function useRevealed<T extends { id: string }>(list: T[]): T[] {
 }
 
 /** 결과 하나에 대한 연출 (한 번만) */
-export function betFx(rec: Pick<BetRecord, 'id' | 'amount' | 'payout' | 'multiplier' | 'game'>) {
+export function betFx(rec: Pick<BetRecord, 'id' | 'amount' | 'payout' | 'multiplier' | 'game'> & { max?: boolean }) {
   setHidden(rec.id, false);
   if (shown.has(rec.id)) return;
   shown.add(rec.id);
   if (rec.payout > rec.amount + 1e-9) {
-    celebrate({ amount: rec.payout - rec.amount, mult: rec.multiplier || rec.payout / rec.amount });
+    const mult = rec.multiplier || rec.payout / rec.amount;
+    // MAX WIN 은 배너급(×10 이상)일 때만 (두더지 1마리·케노 1개처럼 쉬운 설정의 '최대' 는 제외)
+    celebrate({ amount: rec.payout - rec.amount, mult, max: !!rec.max && mult >= 10 });
   } else if (rec.payout < rec.amount - 1e-9) {
     // 림보(버튼의 '퉁' 하나)와 플링코(바닥 소리)는 패배음을 따로 내지 않는다
     lost({ heavy: rec.game === 'mines' || rec.game === 'chicken' || rec.game === 'crash', silent: rec.game === 'limbo' || rec.game === 'plinko' || rec.game === 'deadlock' });

@@ -10,17 +10,39 @@ export type Tier = 1 | 2 | 3 | 4;
 export type Point = { x: number; y: number };
 export type Origin = Point | Element | null | undefined;
 
-/** 배수 → 등급: ×2 미만 1, ×10 미만 2, ×100 미만 3, 이상 4 */
+/** 배수 → 작은 연출 등급: ×2 미만 1, ×5 미만 2, ×10 미만 3, 이상(배너급) 4 */
 export function tierOf(mult: number): Tier {
-  return mult >= 100 ? 4 : mult >= 10 ? 3 : mult >= 2 ? 2 : 1;
+  return mult >= 10 ? 4 : mult >= 5 ? 3 : mult >= 2 ? 2 : 1;
 }
+
+/**
+ * 승리 배너 단계 (배수 기준). 금액이 올라가는 동안 지나는 단계마다 제목이 바뀌며 연출이 한 단계씩 커진다.
+ * 마지막에 그 게임(설정)의 최대 당첨이면 MAX WIN 이 찍힌다.
+ */
+export const WIN_TIERS = [
+  { min: 10, key: 'big', name: 'BIG WIN', colors: ['#d8ff8a', '#a6e43c', '#5fae12'] },
+  { min: 20, key: 'epic', name: 'EPIC WIN', colors: ['#c9f3ff', '#39c6ff', '#2a6cff'] },
+  { min: 50, key: 'super', name: 'SUPER WIN', colors: ['#f3d9ff', '#b56cff', '#ff5ce1'] },
+  { min: 100, key: 'mega', name: 'MEGA WIN', colors: ['#fff6c4', '#ffd84a', '#e9900c'] },
+  { min: 250, key: 'legend', name: 'LEGENDARY WIN', colors: ['#fff1c2', '#ff7a1a', '#ff2e2e'] },
+  { min: 500, key: 'mythic', name: 'MYTHIC WIN', colors: ['#ffd6f6', '#ff4dd2', '#7a5cff'] },
+  { min: 1000, key: 'unreal', name: 'UNBELIEVABLE WIN', colors: ['#ffffff', '#7fffd4', '#ff4dd2', '#ffd84a', '#39c6ff'] },
+] as const;
+export const winLevel = (mult: number) => {
+  let l = -1;
+  for (let i = 0; i < WIN_TIERS.length; i++) if (mult >= WIN_TIERS[i].min - 1e-9) l = i;
+  return l;
+};
 
 export interface Banner {
   id: number;
-  tier: 3 | 4;
+  /** 최종 단계 (WIN_TIERS 번호) */
+  level: number;
   amount: number;
   mult?: number;
   label?: string;
+  /** 그 게임의 최대 당첨 */
+  max?: boolean;
   /** 쌓인 횟수 */
   stack?: number;
 }
@@ -252,8 +274,10 @@ export interface WinOpts {
   label?: string;
   /** 연승 카운트에 넣지 않음 (상자·수확 등) */
   noCombo?: boolean;
-  /** BIG/MEGA 배너 생략 (자체 결과 화면이 있을 때) */
+  /** 승리 배너 생략 (자체 결과 화면이 있을 때) */
   noBanner?: boolean;
+  /** 그 게임의 최대 당첨 */
+  max?: boolean;
 }
 
 export function celebrate(o: WinOpts) {
@@ -265,15 +289,36 @@ export function celebrate(o: WinOpts) {
   }
   // 플링코 연타처럼 몰려올 때는 작은 승리 연출을 묶는다
   const now = performance.now();
-  const crowded = now - lastWinFx < 120 && tier <= 2;
+  const crowded = now - lastWinFx < 120 && tier <= 2 && !o.max;
   lastWinFx = now;
   if (crowded) return; // 소리·연출이 겹쳐 뭉개지지 않게 묶음
-  // 큰 승리는 팡파르 하나로 바로 (승리음 + 늦은 팡파르가 겹쳐 굼뜨게 들리지 않게)
-  if (tier >= 3) sfx.fanfare(tier === 4);
-  else sfx.win(tier, o.noCombo ? 1 : combo);
+  const level = winLevel(o.mult);
+  const banner = !o.noBanner && (level >= 0 || o.max);
   const from = o.from;
   sparks(from, tier * 8, COLORS, 50 + tier * 30);
   coinsToBalance(from, [0, 5, 9, 16, 24][tier]);
+  if (banner) {
+    // 배너가 단계마다 소리·흔들림·폭죽을 낸다 (WinBanner → tierFx)
+    fxState.set((s) => {
+      // 배너가 떠 있는 동안 또 크게 이기면 새로 띄우지 않고 금액을 쌓는다 (연타해도 배너가 다시 튀어오르지 않게)
+      if (s.banner)
+        return {
+          ...s,
+          banner: {
+            ...s.banner,
+            level: Math.max(s.banner.level, level),
+            amount: s.banner.amount + o.amount,
+            mult: Math.max(s.banner.mult ?? 0, o.mult),
+            max: s.banner.max || o.max,
+            stack: (s.banner.stack ?? 1) + 1,
+          },
+        };
+      return { ...s, banner: { id: ++bannerSeq, level: Math.max(0, level), amount: o.amount, mult: o.mult, label: o.label, max: o.max } };
+    });
+    return;
+  }
+  if (tier >= 3) sfx.fanfare(tier === 4);
+  else sfx.win(tier, o.noCombo ? 1 : combo);
   if (tier === 1) vibrate(15);
   if (tier === 2) {
     vibrate([20, 40, 30]);
@@ -284,22 +329,135 @@ export function celebrate(o: WinOpts) {
     shake(tier === 4 ? 3 : 2);
     flash(tier === 4 ? 'rgba(255,200,40,.45)' : 'rgba(166,228,60,.4)');
     if (tier === 4) goldRain();
-    if (!o.noBanner)
-      fxState.set((s) => {
-        // 배너가 떠 있는 동안 또 크게 이기면 새로 띄우지 않고 금액을 쌓는다 (연타해도 배너가 다시 튀어오르지 않게)
-        if (s.banner)
-          return {
-            ...s,
-            banner: {
-              ...s.banner,
-              tier: Math.max(s.banner.tier, tier) as 3 | 4,
-              amount: s.banner.amount + o.amount,
-              mult: Math.max(s.banner.mult ?? 0, o.mult),
-              stack: (s.banner.stack ?? 1) + 1,
-            },
-          };
-        return { ...s, banner: { id: ++bannerSeq, tier: tier as 3 | 4, amount: o.amount, mult: o.mult, label: o.label } };
-      });
+  }
+}
+
+// ── 승리 배너 단계 연출 ───────────────────────────────────────────
+
+const hexA = (hex: string, a: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+
+/** 색종이 (위에서 흩날리며 떨어진다) */
+export function confetti(n = 40, colors: readonly string[] = COLORS, from: 'top' | 'center' = 'top') {
+  const count = lite() ? Math.ceil(n / 4) : n;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  for (let i = 0; i < count; i++) {
+    const x0 = from === 'top' ? rand(0, W) : W / 2 + rand(-40, 40);
+    const y0 = from === 'top' ? -20 : H / 2;
+    const el = spawn('fx-conf', x0, y0);
+    if (!el) return;
+    el.style.background = colors[i % colors.length];
+    el.style.width = rand(6, 11) + 'px';
+    el.style.height = rand(10, 18) + 'px';
+    const dx = from === 'top' ? rand(-120, 120) : rand(-W * 0.45, W * 0.45);
+    const up = from === 'center' ? rand(-H * 0.45, -H * 0.15) : 0;
+    const a = el.animate(
+      [
+        { transform: `translate(-50%,-50%) rotate(0deg) rotateY(0deg)`, opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx * 0.6}px), ${up}px) rotate(${rand(-360, 360)}deg) rotateY(540deg)`, opacity: 1, offset: from === 'center' ? 0.3 : 0.5 },
+        { transform: `translate(calc(-50% + ${dx}px), ${H + 40 - y0}px) rotate(${rand(-900, 900)}deg) rotateY(1440deg)`, opacity: 0.9 },
+      ],
+      { duration: rand(1800, 3200), delay: rand(0, 300), easing: 'cubic-bezier(.25,.6,.5,1)', fill: 'backwards' },
+    );
+    done(el, a);
+  }
+}
+
+/** 불꽃놀이: 화면 여기저기서 터지는 파편 */
+export function fireworks(bursts = 3, colors: readonly string[] = COLORS) {
+  if (lite()) return;
+  for (let b = 0; b < bursts; b++)
+    setTimeout(() => {
+      const p = { x: rand(window.innerWidth * 0.15, window.innerWidth * 0.85), y: rand(window.innerHeight * 0.12, window.innerHeight * 0.5) };
+      sparks(p, 22, colors as string[], rand(90, 170));
+      sfx.pop();
+    }, b * 260 + rand(0, 120));
+}
+
+/** 가운데서 퍼지는 충격파 고리 */
+export function shockwave(color: string, size = 1) {
+  if (lite()) return;
+  const el = spawn('fx-ring', window.innerWidth / 2, window.innerHeight / 2);
+  if (!el) return;
+  el.style.borderColor = color;
+  el.style.boxShadow = `0 0 40px ${color}, inset 0 0 30px ${color}`;
+  done(
+    el,
+    el.animate(
+      [
+        { transform: 'translate(-50%,-50%) scale(.1)', opacity: 1 },
+        { transform: `translate(-50%,-50%) scale(${3 + size * 2})`, opacity: 0 },
+      ],
+      { duration: 700 + size * 200, easing: 'cubic-bezier(.1,.7,.3,1)' },
+    ),
+  );
+}
+
+let rainStop: (() => void) | null = null;
+/** 금화·보석 비: rate = 한 번에 떨어지는 개수. 다음 단계에서 더 굵어진다 */
+export function coinStorm(ms: number, rate: number, gems = false) {
+  if (lite()) return;
+  rainStop?.();
+  let stopped = false;
+  rainStop = () => void (stopped = true);
+  const end = performance.now() + ms;
+  const drop = () => {
+    if (stopped || performance.now() > end) return;
+    for (let k = 0; k < rate; k++) {
+      const x = rand(0, window.innerWidth);
+      const gem = gems && Math.random() < 0.35;
+      const el = spawn(gem ? 'fx-gem rain' : 'fx-coin rain', x, -30);
+      if (!el) break;
+      if (gem) el.style.background = `linear-gradient(135deg, #fff, ${COLORS[k % COLORS.length]})`;
+      const a = el.animate(
+        [
+          { transform: `translate(-50%,0) rotate(0deg) scale(${rand(0.7, 1.3)})`, opacity: 1 },
+          { transform: `translate(calc(-50% + ${rand(-80, 80)}px), ${window.innerHeight + 60}px) rotate(${rand(-720, 720)}deg) scale(1)`, opacity: 1 },
+        ],
+        { duration: rand(900, 1600), easing: 'cubic-bezier(.4,0,.9,.6)' },
+      );
+      done(el, a);
+    }
+    setTimeout(drop, 70);
+  };
+  drop();
+}
+export const stopStorm = () => {
+  rainStop?.();
+  rainStop = null;
+};
+
+/** 배너가 한 단계 올라설 때 (0 = BIG … 6 = UNBELIEVABLE) */
+export function tierFx(level: number) {
+  const t = WIN_TIERS[Math.max(0, Math.min(WIN_TIERS.length - 1, level))];
+  sfx.tierUp(level);
+  vibrate(level >= 4 ? [50, 30, 50, 30, 120 + level * 20] : [30 + level * 10, 30, 60 + level * 15]);
+  shake(Math.min(3, 1 + Math.floor(level / 2)));
+  flash(hexA(t.colors[1], 0.35 + level * 0.04));
+  shockwave(t.colors[1], level / 2);
+  confetti(18 + level * 10, t.colors, 'center');
+  if (level >= 3) coinStorm(2400 + level * 400, Math.min(7, level - 1), level >= 5);
+  if (level >= 4) fireworks(level - 2, t.colors);
+}
+
+/** 금액이 다 올라간 순간: 마지막 한 방 */
+export function finaleFx(level: number, max: boolean) {
+  const t = WIN_TIERS[Math.max(0, level)];
+  sfx.fanfare(level >= 3 || max);
+  confetti(30 + level * 15, t.colors, 'top');
+  if (level >= 2) fireworks(2 + level, t.colors);
+  if (max) {
+    sfx.maxWin();
+    vibrate([100, 50, 100, 50, 300]);
+    shake(3);
+    flash('rgba(255,255,255,.6)');
+    shockwave('#ffffff', 3);
+    setTimeout(() => shockwave('#ffd84a', 3), 180);
+    fireworks(8, ['#ffffff', '#ffd84a', '#fff6c4', '#7fd3ff']);
+    coinStorm(4500, 8, true);
   }
 }
 

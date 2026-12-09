@@ -12,7 +12,7 @@ let seq = 0;
 /**
  * rec 를 넘기면 release 순간(결과 공개)에 승리/패배 연출이 함께 나간다.
  */
-export function hold(amount: number, maxMs = 6000, rec?: Pick<BetRecord, 'id' | 'amount' | 'payout' | 'multiplier' | 'game'> | null): () => void {
+export function hold(amount: number, maxMs = 6000, rec?: Pick<BetRecord, 'id' | 'amount' | 'payout' | 'multiplier' | 'game' | 'max'> | null): () => void {
   if (rec) claim(rec.id);
   // 잔고에는 0.01 단위까지만 들어가므로(끝전은 머니박스) 숨길 금액도 같은 단위로
   amount = Math.floor(amount * 100 + 1e-6) / 100;
