@@ -144,7 +144,7 @@ export function RelicSheet({ r, onClose, onChanged }: { r: Relic; onClose: () =>
                 {isAvatar ? '대표 해제' : '대표 유물로'}
               </button>
               <button className="btn-ghost" disabled={busy || r.hidden || showFull} onClick={toggleShow}>
-                {slot >= 0 ? '진열 해제' : showFull ? '진열 칸이 가득' : '계정에 진열'}
+                {slot >= 0 ? '진열장에서 빼기' : showFull ? '진열장이 가득 찼어요' : '진열장에 놓기'}
               </button>
             </div>
             {r.price !== undefined ? (

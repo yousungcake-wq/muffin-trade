@@ -664,7 +664,7 @@ small.center {
 .rl-users button:hover {
   background: var(--hover);
 }
-.rl-users button span {
+.rl-users button > span:not(.rl-avatar) {
   flex: 1;
 }
 .rl-users button svg {

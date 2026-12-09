@@ -12,7 +12,7 @@ import { GRADES, MATERIALS, SHOWCASE, TYPES, collection, gradeOf, showcaseSet, t
 
 type Sort = 'new' | 'grade' | 'type';
 
-/** 계정: 대표 유물 · 진열 6칸 · 도감 · 보유 유물. USDT 는 보이지 않는다 */
+/** 계정: 대표 유물 · 진열장 6칸 · 도감 · 보유 유물. USDT 는 보이지 않는다 */
 export function ProfilePage() {
   const other = useUi((u) => u.user);
   const me = useStore(net, (n) => n.username);
@@ -64,7 +64,7 @@ export function ProfilePage() {
         <div className="pf-id">
           <h2>{name}</h2>
           <div className="pf-titles">
-            {col.grand && <span className="pf-title grand">그랜드 컬렉터</span>}
+            {col.grand && <span className="pf-title grand">절대자</span>}
             {set && <span className="pf-title set">{set.name}</span>}
             {col.done > 0 && !col.grand && <span className="pf-title">도감 완성 {col.done}종</span>}
             <span className="pf-title plain">유물 {relics.length}</span>
@@ -84,8 +84,8 @@ export function ProfilePage() {
 
       <section className="pf-sec">
         <div className="pf-sec-head">
-          <h3>진열</h3>
-          {set ? <span className="pf-set-name">{set.name} · {set.desc}</span> : <span className="muted">6칸을 한 테마로 맞추면 세트 효과</span>}
+          <h3>진열장</h3>
+          {set ? <span className="pf-set-name">{set.name} · {set.desc}</span> : null}
         </div>
         <div className={'pf-show' + (set ? ' lit' : '')}>
           {show.map((r, i) =>
@@ -162,7 +162,7 @@ export function ProfilePage() {
         <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && setPick(null)}>
           <div className="modal" role="dialog" aria-modal="true">
             <div className="modal-head">
-              <h3>진열 {pick + 1}번 칸</h3>
+              <h3>진열장 {pick + 1}번 칸</h3>
               <button className="icon-btn" onClick={() => setPick(null)} aria-label="닫기">
                 <I.Close size={18} />
               </button>
@@ -174,13 +174,13 @@ export function ProfilePage() {
                 </button>
               )}
               {relics.filter((r) => !r.hidden).length === 0 ? (
-                <Empty>진열할 유물이 없어요</Empty>
+                <Empty>진열장에 놓을 유물이 없어요</Empty>
               ) : (
                 <div className="rl-grid sm">
                   {relics
                     .filter((r) => !r.hidden)
                     .map((r) => (
-                      <RelicTile key={r.id} r={r} onClick={() => place(pick, r)} badge={my.show.includes(r.id) ? '진열 중' : undefined} />
+                      <RelicTile key={r.id} r={r} onClick={() => place(pick, r)} badge={my.show.includes(r.id) ? '진열장' : undefined} />
                     ))}
                 </div>
               )}

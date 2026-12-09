@@ -242,7 +242,7 @@ export class RelicBook {
   }
 
   setShowcase(user: string, ids: (string | null)[]) {
-    if (!Array.isArray(ids) || ids.length > SHOWCASE) throw new RelicError('진열 칸이 올바르지 않아요.');
+    if (!Array.isArray(ids) || ids.length > SHOWCASE) throw new RelicError('진열장 칸이 올바르지 않아요.');
     const clean = Array.from({ length: SHOWCASE }, (_, i) => (typeof ids[i] === 'string' ? (ids[i] as string) : null));
     const seen = new Set<string>();
     for (const id of clean) {
@@ -250,7 +250,7 @@ export class RelicBook {
       if (seen.has(id)) throw new RelicError('같은 유물을 두 칸에 둘 수 없어요.');
       seen.add(id);
       const r = this.own(user, id);
-      if (r.hidden) throw new RelicError('숨긴 유물은 진열할 수 없어요.');
+      if (r.hidden) throw new RelicError('숨긴 유물은 진열장에 놓을 수 없어요.');
     }
     const p = this.prof(user);
     p.show = clean;
