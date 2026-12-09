@@ -7,7 +7,7 @@ import { DAILY_REWARD, LEVERAGE_BRACKETS, MAX_LEVERAGE, MIN_NOTIONAL } from '../
 import type { Side } from '../engine/types';
 import { fmtPrice, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
 import { go, useAccount, useGame, useMarket, useNow, useSymbolLeverage, useUi } from '../ui';
-import { Modal, Seg, Term } from './Common';
+import { Modal, Term } from './Common';
 import { I } from './Icons';
 import { usePrec } from './SymbolBar';
 
@@ -24,11 +24,8 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
   const lev = useSymbolLeverage(symbol);
   const pos = useGame((g) => g.positions[symbol]);
   const acc = useAccount();
-  const pricePick = useUi((u) => u.pricePick);
 
-  const [type, setType] = useState<'market' | 'limit'>('limit');
-  const [side, setSide] = useState<Side>('long');
-  const [price, setPrice] = useState('');
+  // 주문은 시장가만 (지정가는 없앰)
   const [size, setSize] = useState('');
   const [pct, setPct] = useState(0);
   const [tpsl, setTpsl] = useState(false);
@@ -38,25 +35,12 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
   const [levOpen, setLevOpen] = useState(false);
 
   useEffect(() => {
-    if (pricePick) {
-      setType('limit');
-      setPrice(String(pricePick.price));
-    }
-  }, [pricePick]);
-  useEffect(() => {
-    setPrice('');
     setSize('');
     setPct(0);
     setTp('');
     setSl('');
   }, [symbol]);
-  // 지정가 탭으로 오면 최근가 채우기
-  useEffect(() => {
-    if (type === 'limit' && !price && last) setPrice(last.toFixed(prec));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, last === undefined, symbol]);
-
-  const px = type === 'limit' && +price > 0 ? +price : last ?? 0;
+  const px = last ?? 0;
   const cap = maxNotionalFor(lev);
   const maxFor = (s: Side) => Math.max(0, Math.min(acc.available * lev, cap - (pos?.side === s ? pos.qty * pos.entry : 0)));
   const maxL = maxFor('long');
@@ -78,9 +62,8 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
     const r = await send('placeOrder', {
       symbol,
       side: s,
-      type,
+      type: 'market',
       notional,
-      price: type === 'limit' ? +price : undefined,
       leverage: lev,
       reduceOnly: reduce,
       tp: tpsl && +tp > 0 ? +tp : undefined,
@@ -123,26 +106,6 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
 
   return (
     <div className={'order-panel panel' + (compact ? ' compact' : '')}>
-      {compact && (
-        <Seg
-          className={'seg-side ' + side}
-          value={side}
-          onChange={setSide}
-          items={[
-            { value: 'long', label: '매수' },
-            { value: 'short', label: '매도' },
-          ]}
-        />
-      )}
-      <Seg
-        className={compact ? 'seg-inline' : 'seg-top'}
-        value={type}
-        onChange={setType}
-        items={[
-          { value: 'market', label: '시장가' },
-          { value: 'limit', label: '지정가' },
-        ]}
-      />
       <div className="op-body">
         <div className="op-avbl">
           <span className="muted">사용 가능</span>
@@ -164,18 +127,6 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
             단방향
           </span>
         </div>
-        {type === 'limit' && (
-          <div className="input-box">
-            <label>
-              <span>주문 가격</span>
-              <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
-            </label>
-            <span className="ib-unit">USDT</span>
-            <button className="ib-side" onClick={() => last && setPrice(last.toFixed(prec))}>
-              <Term tip="최근 체결가로 채우기">최근</Term>
-            </button>
-          </div>
-        )}
         <div className="input-box">
           <label>
             <span className={size ? '' : 'ph'}>크기</span>
@@ -228,12 +179,17 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
           </div>
         )}
         {compact ? (
-          <>
-            <button className={side === 'long' ? 'btn-long' : 'btn-short'} disabled={!last || sending} onClick={() => submit(side)}>
-              {side === 'long' ? '매수 / 롱' : '매도 / 숏'}
+          // 모바일: 매수/매도 탭 없이 두 버튼을 위아래로 (시장가로 바로 체결)
+          <div className="op-stack">
+            <button className="btn-long" disabled={!last || sending} onClick={() => submit('long')}>
+              매수 / 롱
             </button>
-            {info(side)}
-          </>
+            {info('long')}
+            <button className="btn-short" disabled={!last || sending} onClick={() => submit('short')}>
+              매도 / 숏
+            </button>
+            {info('short')}
+          </div>
         ) : (
           <>
             <div className="op-buttons">

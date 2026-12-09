@@ -25,10 +25,13 @@ interface Ended {
 export function ChickenGame() {
   const [amount, amountText, setAmount] = useBetAmount('chicken');
   const [level, setLevelRaw] = useState<ChickenLevel>(() => (localStorage.getItem('muffin-trade:chicken:lv') as ChickenLevel) || 'medium');
-  const active = useGame((g) => g.active.chicken);
+  const live = useGame((g) => g.active.chicken);
   const [ended, setEnded] = useState<Ended | null>(null);
   const [pending, setPending] = useState(false);
   const [hopping, setHopping] = useState(false);
+  // 뛰는 동안은 뛰기 직전 상태를 보여 준다. 응답이 먼저 와도 사고 · 배율이 닭보다 먼저 보이지 않게
+  const snapRef = useRef(live);
+  const active = hopping ? snapRef.current : live;
   // 화면에 보이는 닭 위치 (0 = 출발 인도, n = n번째 차선). 엔진 상태와 따로 관리해 애니메이션이 튀지 않게
   const [spot, setSpot] = useState(0);
   const [hopKey, setHopKey] = useState(0);
@@ -48,8 +51,8 @@ export function ChickenGame() {
 
   // 새로고침 뒤 진행 중 게임 복원
   useEffect(() => {
-    if (active && !hopping) setSpot(active.crossed);
-  }, [active, hopping]);
+    if (live && !hopping) setSpot(live.crossed);
+  }, [live, hopping]);
   const setLevel = (l: ChickenLevel) => {
     setLevelRaw(l);
     setEnded(null);
@@ -100,6 +103,7 @@ export function ChickenGame() {
     const g = game.get().active.chicken;
     if (!g || hopping) return;
     const snap = { ...g };
+    snapRef.current = snap;
     // 깡충 뛰는 동안 서버 결과를 받아 온다 (응답 시간이 애니메이션에 가려진다)
     setHopping(true);
     setSpot(snap.crossed + 1);
@@ -148,7 +152,7 @@ export function ChickenGame() {
   const curMult = chickenMultiplier(lv, crossed);
   const nextMult = chickenMultiplier(lv, crossed + 1);
   const deadLane = ended?.dead ? ended.death : null;
-  const canCash = !!active && active.crossed > 0 && !hopping;
+  const canCash = !!live && live.crossed > 0 && !hopping;
   const targets = Array.from({ length: CHICKEN[level].lanes }, (_, i) => ({ value: i + 1, label: `${i + 1}칸 (${fmtX(chickenMultiplier(level, i + 1))})` }));
 
   const levelSeg = (

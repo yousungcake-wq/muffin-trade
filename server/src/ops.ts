@@ -67,6 +67,8 @@ const OPS_TABLE: Record<string, Op> = {
   // ── 선물 ──
   async placeOrder(s, a, { now, mk }) {
     const o = obj(a);
+    // 지정가 주문은 없앴다 (시장가만). 이미 걸려 있던 주문은 그대로 체결·취소된다
+    if (o.type === 'limit') throw new GameError('지정가 주문은 더 이상 지원하지 않아요. 시장가로 주문해 주세요.');
     const symbol = await tradable(mk, o.symbol);
     const input: G.OrderInput = {
       symbol,
@@ -87,6 +89,11 @@ const OPS_TABLE: Record<string, Op> = {
     const np = s.positions[symbol];
     if (np && (np.tp !== undefined || np.sl !== undefined)) G.setTpSl(s, symbol, np.tp, np.sl, last);
     return ev;
+  },
+  /** 앱이 실시간 시세로 판정한 청산. 본인에게 불리하기만 하므로 시세 확인 없이 처리 (거래소 호출 없음) */
+  liquidate(s, a, { now }) {
+    const symbol = checkSymbol(obj(a).symbol);
+    return G.liquidate(s, symbol, now) ?? undefined;
   },
   cancelOrder(s, a) {
     G.cancelOrder(s, str(a, 64, '주문'));

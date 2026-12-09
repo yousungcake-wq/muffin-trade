@@ -122,6 +122,19 @@ function ledger(s: GameState, now: number, kind: LedgerKind, amount: number, not
   if (s.ledger.length > MAX_LEDGER) s.ledger.length = MAX_LEDGER;
 }
 
+/**
+ * 청산: 청산가에 전량 종료 (손실 = 증거금 전부). 포지션이 없으면 null.
+ * 앱이 실시간 시세로 청산가를 넘은 걸 보면 바로 요청한다 — 본인에게 불리하기만 한 요청이라 서버는 따로 검증하지 않는다.
+ */
+export function liquidate(s: GameState, symbol: string, now: number): GameEvent | null {
+  const p = s.positions[symbol];
+  if (!p) return null;
+  const lp = liqPrice(p);
+  realize(s, now, symbol, p.qty, lp, 'liquidation');
+  s.stats.liquidations++;
+  return { kind: 'danger', text: `${symbol} ${p.side === 'long' ? '롱' : '숏'} 포지션이 청산됐어요 (${lp.toPrecision(6)})` };
+}
+
 /** 관리자 잔고 조정. 잔고가 0 아래로 내려가지는 않는다. 실제로 바뀐 금액을 돌려준다 */
 export function adminAdjust(s: GameState, delta: number, note: string, now: number): number {
   if (!Number.isFinite(delta) || Math.abs(delta) < 0.01) throw new GameError('조정할 금액을 확인해 주세요.');
@@ -450,9 +463,7 @@ export function processSymbol(s: GameState, symbol: string, t: TickPrice, now: n
   const lp = liqPrice(p);
   const liqHit = p.side === 'long' ? t.markLow < lp : t.markHigh > lp;
   if (liqHit) {
-    realize(s, now, symbol, p.qty, lp, 'liquidation');
-    s.stats.liquidations++;
-    events.push({ kind: 'danger', text: `${symbol} ${p.side === 'long' ? '롱' : '숏'} 포지션이 청산됐어요 (${lp.toPrecision(6)})` });
+    events.push(liquidate(s, symbol, now)!);
     return;
   }
 

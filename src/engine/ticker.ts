@@ -1,11 +1,13 @@
 /**
  * 서버를 깨우는 'tick' 을 필요한 순간에만 보낸다 (서버는 타이머 없이 쉬어야 무료 한도가 남는다).
  * - 바이너리 만기 직후 · 상자 충전 시각
- * - 선물: 실시간 시세로 지정가 체결/TP·SL/청산에 닿았을 것 같을 때 바로, 그 밖엔 화면이 보일 때 1분마다
+ * - 선물: 실시간 시세로 지정가 체결/TP·SL 에 닿았을 것 같을 때 바로, 그 밖엔 화면이 보일 때 1분마다
+ * - 청산: 실시간 가격(마크 · 최근 체결가 · 호가 중간값 중 하나라도)이 청산가를 넘는 즉시 'liquidate' 를 보낸다.
+ *   본인에게 불리하기만 한 요청이라 서버는 시세를 다시 확인하지 않는다.
  * 판정은 언제나 서버가 거래소 데이터로 다시 한다. 여기서는 '지금 확인해 줘' 신호만 보낸다.
  */
 import { game, send } from './store';
-import { processPrices } from './game';
+import { liqPrice, processPrices } from './game';
 import { fast, getPrices, market } from '../market/feed';
 import { serverNow } from '../net/client';
 import type { GameState } from './types';
@@ -54,9 +56,29 @@ export function startTicker() {
   // → 마크가격(1초 간격)만 보면 짧게 찍고 돌아온 가격을 놓친다.
   let lastCheck = 0;
   let lastPredict = 0;
+  /** 청산 요청을 보낸 포지션 (같은 포지션에 두 번 보내지 않음) */
+  const liqSent = new Map<string, number>();
+  const checkLiq = (s: GameState) => {
+    const m = market.get();
+    const live = fast.get();
+    const now = Date.now();
+    for (const p of Object.values(s.positions)) {
+      const key = p.symbol + ':' + p.openedAt + ':' + p.qty;
+      const sent = liqSent.get(key);
+      if (sent && now - sent < 5000) continue;
+      const lp = liqPrice(p);
+      const q = live[p.symbol];
+      const px = [m.marks[p.symbol], m.tickers[p.symbol]?.last, q && now - q.t < 5000 ? q.p : undefined].filter((x): x is number => x !== undefined && x > 0);
+      if (px.some((x) => (p.side === 'long' ? x <= lp : x >= lp))) {
+        liqSent.set(key, now);
+        void send('liquidate', { symbol: p.symbol }, { quiet: true });
+      }
+    }
+  };
   const check = () => {
     const s = game.get();
     if (!hasFutures(s)) return;
+    checkLiq(s);
     const now = Date.now();
     if (now - lastCheck < 300) return;
     lastCheck = now;

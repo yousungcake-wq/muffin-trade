@@ -1,14 +1,19 @@
+import { whenRevealed } from '../../fx/watch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtUsd } from '../../lib/format';
 import { useGame, useIsMobile, type CasinoGame } from '../../ui';
 import { I } from '../../components/Icons';
-import { MAX_BET } from '../../engine/config';
+import { MAX_BET, MIN_BET } from '../../engine/config';
 
 export interface BetOutcome {
+  id?: string;
   amount: number;
   payout: number;
 }
+
+/** 자동 베팅 금액: 0.01 USDT 단위로 올림 (증가·감소 % 로 생긴 끝자리 때문에 멈추지 않게) */
+export const autoAmount = (x: number) => Math.min(MAX_BET, Math.max(MIN_BET, Math.ceil(x * 100 - 1e-6) / 100));
 
 const amtKey = (g: string) => 'muffin-trade:bet:' + g;
 
@@ -281,14 +286,16 @@ export function BetPanel({
     for (let i = 0; total === 0 || i < total; i++) {
       if (stop.current) break;
       setLeft(total ? total - i : null);
-      const r = await onBet(Math.floor(amt * 1e8) / 1e8);
+      const r = await onBet(autoAmount(amt));
       if (!r) break;
       profit += r.payout - r.amount;
-      setAutoProfit(profit);
+      // 정지 버튼의 손익은 애니메이션이 끝나 결과가 공개될 때 반영
+      const delta = r.payout - r.amount;
+      whenRevealed(r.id, () => setAutoProfit((p) => p + delta));
       const win = r.payout > r.amount;
       const [mode, pct] = win ? [cfg.onWin, cfg.winPct] : [cfg.onLoss, cfg.lossPct];
       amt = mode === 'reset' ? base : amt * (1 + (Number(pct) || 0) / 100);
-      setAmount(trim(amt));
+      setAmount(trim(autoAmount(amt)));
       if (sp > 0 && profit >= sp) break;
       if (sl > 0 && -profit >= sl) break;
       await sleep(autoGap);

@@ -10,7 +10,7 @@
  *  GET  /api/session (Bearer)                         → 토큰 확인
  *  POST /api/invites (Bearer)                         → 내 초대키 · 생성 조건
  *  POST /api/invites/create (Bearer)                  → 초대키 하나 생성
- *  POST /api/admin/{node,find,user,suspend,adjust,create,acct,revoke,relic-seed} (Bearer, 관리자)
+ *  POST /api/admin/{node,find,user,suspend,adjust,create,acct,note,revoke,relic-seed} (Bearer, 관리자)
  *
  * 토큰은 서명을 먼저 확인한다 (verifyToken). 위조 토큰으로는 UserDO 를 깨우지 않는다.
  * 본문은 Content-Length 를 먼저 보고, 읽는 중에도 4KB 를 넘으면 413 으로 끊는다.
@@ -184,6 +184,7 @@ export default {
         case '/api/admin/create':
         case '/api/admin/acct':
         case '/api/admin/relic-seed':
+        case '/api/admin/note':
         case '/api/admin/revoke': {
           if (req.method !== 'POST') break;
           const t = await bearer(req, env);
@@ -225,6 +226,10 @@ export default {
             const count = Math.max(1, Math.min(100, Math.floor(Number(b.count) || 20)));
             const rr = await stub.seed(count);
             return rr.ok ? json({ ok: true, minted: rr.v }) : err(500, rr.error);
+          }
+          if (p === '/api/admin/note') {
+            const r = await inv.setNote(String(b.code ?? ''), typeof b.note === 'string' ? b.note : '');
+            return r.ok ? json(r) : err(400, r.error);
           }
           if (p === '/api/admin/revoke') {
             const r = await inv.revoke(String(b.code ?? ''));

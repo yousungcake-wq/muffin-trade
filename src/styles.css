@@ -2057,3 +2057,7 @@ body.resizing * {
 .adm-ledger > div { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; font-size: 13px; padding: 4px 2px; border-bottom: 1px solid var(--line, #2c313c); }
 .iv-make .iv-amt { flex: 0 0 150px; min-width: 0; }
 .coin { vertical-align: middle; }
+.op-stack { display: flex; flex-direction: column; gap: 8px; }
+.op-stack > button { width: 100%; height: 44px; }
+.op-stack .op-info { margin-bottom: 4px; }
+.iv-note-edit { margin-left: 8px; font-size: 12px; }

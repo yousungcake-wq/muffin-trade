@@ -10,6 +10,7 @@ import {
   adminAdjust,
   adminCreate,
   adminFind,
+  adminNote,
   adminNode,
   adminRelicSeed,
   adminRevoke,
@@ -35,7 +36,20 @@ const copy = (text: string, what = '복사했어요.') => {
 };
 const fmtDate = (t: number) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-function KeyRow({ k, onRevoke }: { k: InviteKey; onRevoke?: (code: string) => void }) {
+function KeyRow({ k: k0, onRevoke, editable }: { k: InviteKey; onRevoke?: (code: string) => void; editable?: boolean }) {
+  const [k, setK] = useState(k0);
+  useEffect(() => setK(k0), [k0]);
+  const edit = async () => {
+    const v = prompt(`${k.code} 메모 (비우면 지워요)`, k.note ?? '');
+    if (v === null) return;
+    try {
+      const r = await adminNote(k.code, v);
+      setK(r.key);
+      toast({ kind: 'success', text: '메모를 저장했어요.' });
+    } catch (e) {
+      toast({ kind: 'danger', text: (e as Error).message });
+    }
+  };
   return (
     <div className={'iv-key' + (k.usedBy ? ' used' : '') + (k.revoked ? ' revoked' : '')}>
       <span className={'iv-badge ' + k.type}>{TYPE_LABEL[k.type]}</span>
@@ -56,7 +70,16 @@ function KeyRow({ k, onRevoke }: { k: InviteKey; onRevoke?: (code: string) => vo
           )}
         </span>
       )}
-      {k.note && <span className="iv-note muted small">{k.note}</span>}
+      {(k.note || editable) && (
+        <span className="iv-note muted small">
+          {k.note ?? <i>메모 없음</i>}
+          {editable && (
+            <button className="link-btn iv-note-edit" onClick={edit}>
+              메모 {k.note ? '고치기' : '달기'}
+            </button>
+          )}
+        </span>
+      )}
     </div>
   );
 }
@@ -203,7 +226,7 @@ function AdminPanel() {
         {made.length > 0 && (
           <div className="iv-list">
             {made.map((k) => (
-              <KeyRow key={k.code} k={k} />
+              <KeyRow key={k.code} k={k} editable />
             ))}
           </div>
         )}
@@ -262,7 +285,7 @@ function Branch({ owner, onOpen, depth }: { owner: string; onOpen: (u: string) =
     <ul className="iv-tree">
       {nodes.map((k) => (
         <li key={k.code}>
-          <KeyRow k={k} onRevoke={revoke} />
+          <KeyRow k={k} onRevoke={revoke} editable />
           {k.acct && <TreeAcct a={k.acct} onOpen={onOpen} depth={depth} />}
         </li>
       ))}
@@ -342,7 +365,7 @@ function FindCard({ onOpen, ver }: { onOpen: (u: string) => void; ver: number })
       </form>
       {res && (
         <div className="iv-list">
-          {res.key && <KeyRow k={res.key} />}
+          {res.key && <KeyRow k={res.key} editable />}
           {res.accts.map((a) => (
             <div key={a.u} className={'iv-acct' + (a.banned ? ' banned' : '')}>
               <button className="iv-name" onClick={() => onOpen(a.u)}>

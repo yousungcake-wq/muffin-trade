@@ -166,8 +166,13 @@ export function ViperGame() {
   };
 
   const shownProd = active || rolling ? prod : ended ? (ended.dead ? 0 : prod) : 1;
-  const curMult = viperMultiplier(active ? active.prod : 1);
+  // 굴리는 동안은 말이 도착할 때까지 이전 배율을 보여 준다 (서버 결과가 먼저 보이지 않게)
+  const curMult = viperMultiplier(rolling ? prod : active ? active.prod : 1);
   const canCash = !!active && active.rolls > 0 && !rolling;
+  // 뱀을 밟으면 서버 상태에선 게임이 바로 끝나지만, 말이 도착할 때까지는 진행 중 화면을 유지한다
+  const lastActive = useRef(active);
+  if (active) lastActive.current = active;
+  const view = active ?? (rolling ? lastActive.current : undefined);
   const snakes = board.filter((x) => x === 0).length;
   const targets = Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: `${i + 1}번 굴린 뒤 캐시아웃` }));
 
@@ -176,7 +181,7 @@ export function ViperGame() {
       <span className="field-label">난이도</span>
       <div className="mini-seg full">
         {VIPER_LEVELS.map((l) => (
-          <button key={l} className={l === level ? 'on' : ''} disabled={!!active} onClick={() => setLevel(l)}>
+          <button key={l} className={l === level ? 'on' : ''} disabled={!!view} onClick={() => setLevel(l)}>
             {VIPER[l].label}
           </button>
         ))}
@@ -190,16 +195,16 @@ export function ViperGame() {
       <small>뱀 {snakes}/12칸</small>
     </button>
   );
-  const cashBtn = active && (
+  const cashBtn = view && (
     <button className="btn-cash" disabled={!canCash} onClick={cashout}>
       캐시아웃
-      <small>{canCash ? `${fmtUsd(active.amount * curMult)} USDT` : '한 번 이상 굴리세요'}</small>
+      <small>{view.rolls > 0 ? `${fmtUsd(view.amount * curMult)} USDT` : '한 번 이상 굴리세요'}</small>
     </button>
   );
 
-  const action = active ? (
+  const action = view ? (
     <>
-      <ProfitField amount={active.amount} multiplier={curMult} />
+      <ProfitField amount={view.amount} multiplier={curMult} />
       <div className="chicken-btns">
         {rollBtn}
         {cashBtn}
@@ -210,7 +215,7 @@ export function ViperGame() {
       베팅
     </button>
   );
-  const bar = active ? (
+  const bar = view ? (
     <div className="chicken-btns row">
       {cashBtn}
       {rollBtn}
@@ -221,9 +226,9 @@ export function ViperGame() {
     <GameLayout
       game="viper"
       panel={
-        <BetPanel game="viper" amount={amount} amountText={amountText} setAmount={setAmount} locked={!!active} action={action} bar={bar} onBet={onAutoBet} autoGap={500}>
+        <BetPanel game="viper" amount={amount} amountText={amountText} setAmount={setAmount} locked={!!view} action={action} bar={bar} onBet={onAutoBet} autoGap={500}>
           {levelSeg}
-          {!active && <SelectField label="자동 베팅" value={target} options={targets} onChange={setTarget} />}
+          {!view && <SelectField label="자동 베팅" value={target} options={targets} onChange={setTarget} />}
         </BetPanel>
       }
       stage={

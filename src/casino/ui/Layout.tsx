@@ -3,6 +3,7 @@ import { go, useGame, type CasinoGame } from '../../ui';
 import { GAME_META } from '../meta';
 import { I } from '../../components/Icons';
 import type { BetRecord } from '../../engine/types';
+import { useRevealed } from '../../fx/watch';
 
 export function GameLayout({ game, panel, stage, info, rtp = 99 }: { game: CasinoGame; panel: ReactNode; stage: ReactNode; info?: ReactNode; rtp?: number }) {
   const m = GAME_META[game];
@@ -41,7 +42,8 @@ const fmtRes = (b: BetRecord) => {
 
 /** 최근 결과 칩 (스테이지 우상단) */
 export function RecentStrip({ game, limit = 8 }: { game: CasinoGame; limit?: number }) {
-  const bets = useGame((g) => g.bets);
+  // 애니메이션이 끝나 결과가 공개된 기록만 (먼저 보이면 '이미 정해진 결과' 처럼 느껴진다)
+  const bets = useRevealed(useGame((g) => g.bets));
   const list = useMemo(() => bets.filter((b) => b.game === game).slice(0, limit), [bets, game, limit]);
   return (
     <div className="recent-strip">

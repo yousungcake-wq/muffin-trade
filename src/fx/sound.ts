@@ -135,8 +135,13 @@ export const sfx = {
   },
   /** 한 칸 전진/정답: 단계가 오를수록 높아진다 */
   step(i: number) {
-    tone(penta(i + 2), 0.14, { type: 'triangle', vol: 0.22 });
-    tone(penta(i + 4), 0.12, { type: 'sine', vol: 0.1, delay: 0.04 });
+    // 끝없이 올라가면 귀에 안 들릴 만큼 높아진다 (치킨 끝 무렵). 8단계까지만 오르고,
+    // 그 뒤로는 같은 높이에서 화음만 바꿔 가며 '계속 오르는' 느낌을 준다
+    const k = Math.max(0, Math.round(i));
+    const n = k <= 8 ? k : 6 + (k % 3);
+    tone(penta(n + 2, 392), 0.14, { type: 'triangle', vol: 0.22 });
+    tone(penta(n + 4, 392), 0.12, { type: 'sine', vol: 0.1, delay: 0.04 });
+    if (k > 8) tone(penta(n, 392), 0.16, { type: 'sine', vol: 0.06, delay: 0.08 });
   },
   /** 퉁 — 묵직한 단타 (림보 버튼). 누르는 순간과 베팅 처리에서 두 번 불려도 한 번만 */
   thud() {

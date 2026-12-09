@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, pruneLeverage } from '../../src/engine/game';
+import { newGame, placeOrder, pruneLeverage } from '../../src/engine/game';
 import { MAX_BINARY, MAX_LEVERAGE_KEYS, MAX_ORDERS, MAX_SYMBOLS } from '../../src/engine/config';
 import { market } from './market';
 import { GameError } from '../../src/engine/game';
@@ -124,12 +124,30 @@ describe('server ops', () => {
 
   it('지정가 주문 수·종목 수에 상한이 있다 (응답 증폭 방지)', async () => {
     const s = await fresh(1e7);
-    const lim = (symbol: string) => run(s, 'placeOrder', { symbol, side: 'long', type: 'limit', notional: 10, price: 50, leverage: 1 });
+    // 지정가는 앱에서 없앴지만 엔진 상한은 그대로 검사 (예전에 걸린 주문 · 상태 크기)
+    const lim = async (symbol: string) => placeOrder(s, { symbol, side: 'long', type: 'limit', notional: 10, price: 50, leverage: 1 }, 100, Date.now());
     for (let i = 0; i < MAX_SYMBOLS; i++) await lim(`S${String.fromCharCode(65 + (i % 26))}${i}USDT`);
     await expect(lim('NEWCOINUSDT')).rejects.toThrow(GameError);
     while (s.orders.length < MAX_ORDERS) await lim('SA0USDT');
     await expect(lim('SA0USDT')).rejects.toThrow(GameError);
     expect(s.orders).toHaveLength(MAX_ORDERS);
+  });
+
+  it('새 지정가 주문은 받지 않는다 (시장가만)', async () => {
+    const s = await fresh(1000);
+    await expect(run(s, 'placeOrder', { symbol: 'BTCUSDT', side: 'long', type: 'limit', notional: 10, price: 50, leverage: 1 })).rejects.toThrow('지정가');
+  });
+
+  it('청산 요청은 시세 확인 없이 청산가로 정리된다', async () => {
+    const s = await fresh(1000);
+    await run(s, 'placeOrder', { symbol: 'BTCUSDT', side: 'long', type: 'market', notional: 100, leverage: 10 });
+    const bal = s.balance;
+    const ev = await run(s, 'liquidate', { symbol: 'BTCUSDT' });
+    expect(ev).toMatchObject({ kind: 'danger' });
+    expect(s.positions.BTCUSDT).toBeUndefined();
+    expect(s.balance).toBeCloseTo(bal, 6); // 증거금 10 전부 잃음
+    expect(s.stats.liquidations).toBe(1);
+    expect(await run(s, 'liquidate', { symbol: 'BTCUSDT' })).toBeUndefined(); // 두 번째는 아무 일 없음
   });
 
   it('바이너리 동시 진행 수에 상한이 있다', async () => {

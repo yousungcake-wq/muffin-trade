@@ -138,5 +138,6 @@ export const adminSuspend = (u: string, on: boolean, subtree: boolean) => post('
 export const adminAdjust = (u: string, delta: number, note: string) => post('/api/admin/adjust', { u, delta, note }, getToken()) as Promise<{ amount: number; balance: number }>;
 export const adminCreate = (type: 'special' | 'normal', count: number, note: string) => post('/api/admin/create', { type, count, note }, getToken()) as Promise<{ keys: InviteKey[] }>;
 export const adminAcct = (u: string, patch: { blocked?: boolean; quota?: number }) => post('/api/admin/acct', { u, ...patch }, getToken()) as Promise<{ acct: InviteAcct }>;
+export const adminNote = (code: string, note: string) => post('/api/admin/note', { code, note }, getToken()) as Promise<{ key: InviteKey }>;
 export const adminRevoke = (code: string) => post('/api/admin/revoke', { code }, getToken());
 export const adminRelicSeed = (count: number) => post('/api/admin/relic-seed', { count }, getToken()) as Promise<{ minted: number }>;

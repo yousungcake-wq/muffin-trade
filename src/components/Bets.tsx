@@ -1,3 +1,4 @@
+import { useRevealed } from '../fx/watch';
 import { useMemo, useState } from 'react';
 import { useGame, go, type CasinoGame } from '../ui';
 import type { BetRecord, GameId } from '../engine/types';
@@ -120,8 +121,8 @@ export function BetTable({ bets, showGame = true }: { bets: BetRecord[]; showGam
 }
 
 export function MyBets({ game, limit = 20 }: { game?: GameId; limit?: number }) {
-  const bets = useGame((g) => g.bets);
-  const list = useMemo(() => (game ? bets.filter((b) => b.game === game) : bets).slice(0, limit), [bets, game, limit]);
+  const all = useRevealed(useGame((g) => g.bets));
+  const list = useMemo(() => (game ? all.filter((b) => b.game === game) : all).slice(0, limit), [all, game, limit]);
   return (
     <section className="card bets-card">
       <div className="card-head">

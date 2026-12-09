@@ -320,6 +320,20 @@ export class InviteDO extends DurableObject {
     });
   }
 
+  /** 키 메모 고치기 (빈 값이면 지움) */
+  setNote(rawCode: string, note: string) {
+    return this.run(async () => {
+      const code = normCode(rawCode);
+      const k = await this.getKey(code);
+      if (!k) return { ok: false as const, error: '없는 키예요.' };
+      const n = note.trim().slice(0, 60);
+      if (n) k.note = n;
+      else delete k.note;
+      await this.ctx.storage.put('k:' + code, k);
+      return { ok: true as const, key: k };
+    });
+  }
+
   revoke(rawCode: string) {
     return this.run(async () => {
       const code = normCode(rawCode);

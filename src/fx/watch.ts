@@ -5,14 +5,49 @@
  * - 선물: 익절/손절/청산 체결 기록
  */
 import { game } from '../engine/store';
+import { createStore, useStore } from '../lib/store';
 import type { BetRecord, TradeRecord } from '../engine/types';
 import { celebrate, lost } from './fx';
 
 const claimed = new Set<string>();
 const shown = new Set<string>();
 
+/**
+ * 애니메이션이 끝나기 전의 결과(베팅 기록) id. 최근 결과 칩 · 베팅 내역에서 숨겨서
+ * '이미 정해진 결과' 가 먼저 보이지 않게 한다. 공개(betFx) 순간 빠진다.
+ */
+export const unrevealed = createStore<ReadonlySet<string>>(new Set());
+const setHidden = (id: string, on: boolean) =>
+  unrevealed.set((s) => {
+    if (s.has(id) === on) return s;
+    const n = new Set(s);
+    if (on) n.add(id);
+    else n.delete(id);
+    return n;
+  });
+/** 그 결과가 화면에 공개되면 (이미 공개됐으면 바로) 실행 */
+export function whenRevealed(id: string | undefined, fn: () => void) {
+  if (!id) return fn();
+  // 기록이 상태에 막 들어온 같은 틱에는 아직 숨김 표시 전일 수 있어 한 박자 뒤에 본다
+  setTimeout(() => {
+    if (!unrevealed.get().has(id)) return fn();
+    const off = unrevealed.subscribe(() => {
+      if (unrevealed.get().has(id)) return;
+      off();
+      fn();
+    });
+  }, 0);
+}
+
+/** 아직 공개 전인 기록을 뺀 목록 */
+export function useRevealed<T extends { id: string }>(list: T[]): T[] {
+  const hid = useStore(unrevealed, (s) => s);
+  return hid.size ? list.filter((b) => !hid.has(b.id)) : list;
+}
+
 /** 결과 하나에 대한 연출 (한 번만) */
 export function betFx(rec: Pick<BetRecord, 'id' | 'amount' | 'payout' | 'multiplier' | 'game'>) {
+  setHidden(rec.id, false);
   if (shown.has(rec.id)) return;
   shown.add(rec.id);
   if (rec.payout > rec.amount + 1e-9) {
@@ -55,10 +90,14 @@ export function startFxWatch() {
         if (knownBets.has(b.id)) continue;
         knownBets.add(b.id);
         if (now - b.time > 5000) continue; // 오프라인 정산분은 조용히
+        // 화면이 그려지기 전에(이 구독은 화면보다 먼저 불린다) 일단 숨겨 둔다
+        if (!shown.has(b.id)) setHidden(b.id, true);
         // hold() 는 같은 틱의 마이크로태스크에서 claim 하므로 한 박자 뒤에 확인
         setTimeout(() => {
           if (!claimed.has(b.id)) betFx(b);
         }, 0);
+        // 어떤 경우에도 오래 숨기지는 않는다
+        setTimeout(() => setHidden(b.id, false), 310_000);
       }
     }
     if (s.trades !== prev.trades) {
