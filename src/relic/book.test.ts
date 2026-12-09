@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RelicBook, relicDay } from './book';
-import { attrTier, bgPct, symPct, BACKDROPS, SYMBOLS, RELIC_DAILY, RELIC_PER_USER, RELIC_RESALE_LOCK, RELIC_SYS_MAX, RELIC_SYS_MIN, SYSTEM_SELLER, collection, showcaseSet, sellerGets } from './catalog';
+import { BACKDROPS, MATERIALS, SYMBOLS, TYPES, bgTier, modelTier, moodOf, moodPcts, relicOdds, relicTop, symTier, tierOfCum, RELIC_DAILY, RELIC_PER_USER, RELIC_RESALE_LOCK, RELIC_SYS_MAX, RELIC_SYS_MIN, SYSTEM_SELLER, collection, showcaseSet, sellerGets } from './catalog';
 
 // KST 2026-12-09 12:00
 const T = Date.UTC(2026, 11, 9, 3, 0);
@@ -148,17 +148,38 @@ describe('Relic book', () => {
     expect(showcaseSet(rs.slice(0, 5))).toBeNull();
   });
 
-  it('backgrounds and symbols get their own rarity tier', () => {
-    expect(attrTier(11)).toBe(0);
-    expect(attrTier(5)).toBe(1);
-    expect(attrTier(3)).toBe(2);
-    expect(attrTier(1.5)).toBe(3);
-    expect(attrTier(0.8)).toBe(4);
-    expect(attrTier(0.2)).toBe(5);
-    // 흔한 것과 가장 드문 것은 다른 등급
-    expect(attrTier(bgPct(0))).toBe(0);
-    expect(attrTier(bgPct(BACKDROPS.length - 1))).toBe(5);
-    expect(attrTier(symPct(0))).toBe(0);
-    expect(attrTier(symPct(SYMBOLS.length - 1))).toBe(5);
+  it('attribute tiers come from each list’s own rarity', () => {
+    expect([1, 5, 12, 26, 50, 51].map(tierOfCum)).toEqual([5, 4, 3, 2, 1, 0]);
+    // 모델은 예전 등급 구분과 같다: 청동·은 일반 … 공허 신화
+    expect(MATERIALS.map((_, i) => modelTier(i))).toEqual([0, 0, 1, 2, 3, 4, 4, 5]);
+    expect(bgTier(0)).toBe(0);
+    expect(bgTier(BACKDROPS.length - 1)).toBe(5);
+    expect(symTier(0)).toBe(0);
+    expect(symTier(SYMBOLS.length - 1)).toBe(5);
+  });
+
+  it('mood: overall rarity of the whole combination', () => {
+    const pcts = moodPcts();
+    expect(pcts.reduce((a, x) => a + x, 0)).toBeCloseTo(100, 6);
+    // 목표 50 · 24 · 14 · 7 · 4 · 1 % 근처 (조합이 계단식이라 약간 어긋남)
+    [50, 24, 14, 7, 4, 1].forEach((t, i) => expect(Math.abs(pcts[i] - t)).toBeLessThan(2));
+    const common = { type: 0, model: 0, bg: 0, sym: 0 };
+    const rarest = { type: 0, model: MATERIALS.length - 1, bg: BACKDROPS.length - 1, sym: SYMBOLS.length - 1 };
+    expect(moodOf(common)).toBe(0);
+    expect(moodOf(rarest)).toBe(5);
+    expect(relicTop(rarest)).toBeLessThan(0.001);
+    expect(relicTop(common)).toBeCloseTo(100, 6);
+    // 흔한 모델이라도 배경 · 문양이 아주 드물면 무드가 높다
+    expect(moodOf({ type: 0, model: 0, bg: BACKDROPS.length - 1, sym: SYMBOLS.length - 1 })).toBeGreaterThanOrEqual(4);
+    // 종류 확률도 곱해진다
+    expect(relicOdds(common)).toBeCloseTo((1 / TYPES.length) * 0.25 * 0.11 * (SYMBOLS[0].w / SYMBOLS.reduce((a, x) => a + x.w, 0)), 12);
+  });
+
+  it('market rare sort follows the whole-combination odds', () => {
+    const b = new RelicBook();
+    for (let i = 0; i < 20; i++) b.draw('u' + (i >> 2), T, rnd);
+    for (const r of b.relics.values()) b.list(r.owner, r.id, 10, T);
+    const items = b.market({ sort: 'rare' }).items;
+    for (let i = 1; i < items.length; i++) expect(relicOdds(items[i - 1])).toBeLessThanOrEqual(relicOdds(items[i]));
   });
 });

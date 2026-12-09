@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { BACKDROPS, MATERIALS, SYMBOLS, type Relic } from './catalog';
+import { BACKDROPS, MATERIALS, SYMBOLS, TYPES, type Relic } from './catalog';
 
 /** 그림에 쓰는 색: 본체 m · 밝은 면 l · 어두운 면 d · 장식 a · 빛 g · 본체 채우기 f */
 interface P {
@@ -31,8 +31,8 @@ export function RelicArt({ r, size, bare, still }: { r: Pick<Relic, 'type' | 'mo
   const [m, l, d, a, g] = mat.c;
   const f = mat.flow ? `url(#${uid}fl)` : `url(#${uid}b)`;
   const p: P = { m, l, d, a, g, f };
-  const draw = ART[r.type] ?? ART[0];
-  const rare = r.model >= 4;
+  const draw = ART[TYPES[r.type]?.key] ?? FALLBACK;
+  const rare = !!mat.shine;
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className={'relic-art' + (still ? ' still' : '')} role="img">
       <defs>
@@ -99,9 +99,10 @@ export function RelicArt({ r, size, bare, still }: { r: Pick<Relic, 'type' | 'mo
 
 const S = 'rgba(255,255,255,.55)';
 
-const ART: ((p: P) => JSX.Element)[] = [
+/** 종류 key → 그림. 새 종류를 TYPES 에 넣으면 여기에도 같은 key 로 추가 */
+const ART: Record<string, (p: P) => JSX.Element> = {
   // 엠버 코어: 육각 결정 + 안의 불씨
-  (p) => (
+  core: (p) => (
     <g>
       <path d="M50 16l22 13v26L50 84 28 55V29z" fill={p.f} stroke={p.d} strokeWidth="2" />
       <path d="M50 16l22 13-22 12-22-12z" fill={p.l} opacity=".55" />
@@ -112,7 +113,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 머핀 왕관
-  (p) => (
+  crown: (p) => (
     <g>
       <path d="M22 66l-4-32 16 14 16-24 16 24 16-14-4 32z" fill={p.f} stroke={p.d} strokeWidth="2" strokeLinejoin="round" />
       <rect x="21" y="64" width="58" height="12" rx="3" fill={p.m} stroke={p.d} strokeWidth="2" />
@@ -126,7 +127,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 달빛 등불
-  (p) => (
+  lantern: (p) => (
     <g>
       <path d="M44 14h12l-2 6h-8z" fill={p.m} stroke={p.d} strokeWidth="1.5" />
       <path d="M50 8a5 5 0 0 1 0 6" stroke={p.d} strokeWidth="2" fill="none" />
@@ -139,7 +140,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 유령 촛불
-  (p) => (
+  candle: (p) => (
     <g>
       <path d="M50 12c7 8 10 13 10 19a10 10 0 0 1-20 0c0-6 3-11 10-19z" fill={p.g} opacity=".9" />
       <circle cx="46.5" cy="30" r="1.8" fill="#11131c" />
@@ -153,7 +154,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 황금 머핀
-  (p) => (
+  muffin: (p) => (
     <g>
       <path d="M24 46c0-14 12-24 26-24s26 10 26 24c0 4-3 6-6 6H30c-3 0-6-2-6-6z" fill={p.f} stroke={p.d} strokeWidth="2" />
       <circle cx="40" cy="36" r="3" fill={p.d} opacity=".6" />
@@ -166,7 +167,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 태엽 심장
-  (p) => (
+  heart: (p) => (
     <g>
       <g fill={p.m} stroke={p.d} strokeWidth="1.5">
         {Array.from({ length: 10 }, (_, i) => (
@@ -181,7 +182,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 해골 주사위
-  (p) => (
+  dice: (p) => (
     <g>
       <path d="M50 18l28 14v32L50 80 22 64V32z" fill={p.m} stroke={p.d} strokeWidth="2" strokeLinejoin="round" />
       <path d="M50 18l28 14-28 14-28-14z" fill={p.l} />
@@ -200,7 +201,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 폭풍 병
-  (p) => (
+  jar: (p) => (
     <g>
       <rect x="42" y="12" width="16" height="10" rx="2" fill="#a0703a" stroke="#4a2e10" strokeWidth="1.5" />
       <path d="M42 22h16v6c10 4 16 12 16 24 0 16-10 28-24 28S26 68 26 52c0-12 6-20 16-24z" fill={p.f} opacity=".55" stroke={p.d} strokeWidth="2" />
@@ -210,7 +211,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 별자리 나침반
-  (p) => (
+  compass: (p) => (
     <g>
       <circle cx="50" cy="52" r="30" fill={p.f} stroke={p.d} strokeWidth="2" />
       <circle cx="50" cy="52" r="23" fill="#0d1430" stroke={p.l} strokeWidth="1.5" />
@@ -227,7 +228,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 용의 알
-  (p) => (
+  egg: (p) => (
     <g>
       <path d="M50 14c14 0 24 24 24 40 0 15-11 26-24 26S26 69 26 54c0-16 10-40 24-40z" fill={p.f} stroke={p.d} strokeWidth="2" />
       <g fill="none" stroke={p.d} strokeWidth="1.4" opacity=".55">
@@ -240,7 +241,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 저주 거울
-  (p) => (
+  mirror: (p) => (
     <g>
       <rect x="45" y="62" width="10" height="22" rx="4" fill={p.m} stroke={p.d} strokeWidth="2" />
       <ellipse cx="50" cy="40" rx="22" ry="26" fill={p.f} stroke={p.d} strokeWidth="2" />
@@ -252,7 +253,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 불사조 깃펜
-  (p) => (
+  quill: (p) => (
     <g>
       <path d="M70 14C48 18 34 36 30 62l6 2c4-22 16-38 34-50z" fill={p.f} stroke={p.d} strokeWidth="2" />
       <path d="M70 14C60 30 48 44 33 63" stroke={p.d} strokeWidth="1.5" />
@@ -265,7 +266,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 은하 구슬
-  (p) => (
+  orb: (p) => (
     <g>
       <path d="M36 76h28l-4-8H40z" fill={p.m} stroke={p.d} strokeWidth="2" />
       <rect x="32" y="76" width="36" height="6" rx="2" fill={p.f} stroke={p.d} strokeWidth="2" />
@@ -282,7 +283,7 @@ const ART: ((p: P) => JSX.Element)[] = [
     </g>
   ),
   // 사자 인장 반지
-  (p) => (
+  seal: (p) => (
     <g>
       <ellipse cx="50" cy="62" rx="24" ry="18" fill="none" stroke={p.f} strokeWidth="9" />
       <ellipse cx="50" cy="62" rx="24" ry="18" fill="none" stroke={p.d} strokeWidth="1.5" opacity=".6" />
@@ -299,4 +300,13 @@ const ART: ((p: P) => JSX.Element)[] = [
       <path d="M48 39q2 1.5 4 0" stroke={p.d} strokeWidth="1" fill="none" />
     </g>
   ),
-];
+};
+
+/** 그림이 아직 없는 종류: 빛나는 보석 */
+const FALLBACK = (p: P) => (
+  <g>
+    <path d="M50 18l24 22-24 44-24-44z" fill={p.f} stroke={p.d} strokeWidth="2" />
+    <path d="M26 40h48M38 40l12-22 12 22M38 40l12 44 12-44" stroke={p.d} strokeWidth="1.4" fill="none" opacity=".7" />
+    <path d="M40 30l6-6" stroke={S} strokeWidth="2.5" strokeLinecap="round" />
+  </g>
+);

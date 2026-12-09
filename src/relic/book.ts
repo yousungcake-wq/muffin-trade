@@ -24,6 +24,7 @@ import {
   SYSTEM_SELLER,
   TYPES,
   pick,
+  relicOdds,
   relicTitle,
   sellerGets,
   type Relic,
@@ -99,8 +100,8 @@ export class RelicBook {
   }
 
   private mint(owner: string, via: Relic['via'], now: number, rnd: Rnd): Relic {
-    const type = Math.min(TYPES.length - 1, Math.floor(rnd() * TYPES.length));
-    const no = ++this.nos[type];
+    const type = pick(TYPES, rnd());
+    const no = (this.nos[type] = (this.nos[type] ?? 0) + 1);
     const r: Relic = {
       id: this.newId(rnd),
       type,
@@ -319,10 +320,9 @@ export class RelicBook {
     let list = [...this.relics.values()].filter((r) => r.price !== undefined);
     if (typeof q.type === 'number' && q.type >= 0) list = list.filter((r) => r.type === q.type);
     if (q.seller) list = list.filter((r) => r.owner === q.seller);
-    const rare = (r: Relic) => MATERIALS[r.model].w * BACKDROPS[r.bg].w * SYMBOLS[r.sym].w;
     const sort = q.sort ?? 'new';
     list.sort((a, b) =>
-      sort === 'low' ? a.price! - b.price! : sort === 'high' ? b.price! - a.price! : sort === 'rare' ? rare(a) - rare(b) : (b.listedAt ?? 0) - (a.listedAt ?? 0),
+      sort === 'low' ? a.price! - b.price! : sort === 'high' ? b.price! - a.price! : sort === 'rare' ? relicOdds(a) - relicOdds(b) || a.no - b.no : (b.listedAt ?? 0) - (a.listedAt ?? 0),
     );
     const offset = Math.max(0, Math.floor(q.offset ?? 0));
     const page = list.slice(offset, offset + 60);

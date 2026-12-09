@@ -9,9 +9,9 @@ import { go, useUi } from '../ui';
 import { RelicArt } from '../relic/RelicArt';
 import { Avatar, RelicReveal, RelicSheet, RelicTile, revealFx } from '../relic/ui';
 import { avatarOf, loadMine, mine, relicGrind, relicProfile, relicShowcase, type RelicProfile } from '../relic/api';
-import { GRADES, MATERIALS, RELIC_GRIND, SHOWCASE, TYPES, collection, gradeOf, showcaseSet, type Relic } from '../relic/catalog';
+import { MATERIALS, RELIC_GRIND, SHOWCASE, TIERS, TYPES, collection, moodOf, relicOdds, showcaseSet, type Relic } from '../relic/catalog';
 
-type Sort = 'new' | 'grade' | 'type';
+type Sort = 'new' | 'mood' | 'type';
 
 /** 계정: 대표 유물 · 진열장 6칸 · 도감 · 보유 유물. USDT 는 보이지 않는다 */
 export function ProfilePage() {
@@ -48,9 +48,9 @@ export function ProfilePage() {
   const set = showcaseSet(show);
   const col = collection(relics);
   const avatar = avatarOf(p);
-  const best = relics.reduce((a, r) => Math.max(a, gradeOf(r.model)), -1);
+  const best = relics.reduce((a, r) => Math.max(a, moodOf(r)), -1);
   const sorted = [...relics].sort((a, b) =>
-    sort === 'grade' ? b.model - a.model || a.type - b.type : sort === 'type' ? a.type - b.type || b.model - a.model : b.mintedAt - a.mintedAt,
+    sort === 'mood' ? relicOdds(a) - relicOdds(b) || a.no - b.no : sort === 'type' ? a.type - b.type || b.model - a.model : b.mintedAt - a.mintedAt,
   );
 
   const grindable = relics.filter((r) => r.price === undefined);
@@ -83,7 +83,7 @@ export function ProfilePage() {
   return (
     <div className="page-wide profile-page">
       <PageHead title={isMe ? '내 계정' : name} />
-      <section className={'pf-card' + (set ? ' set-' + set.key : '')} style={{ ['--gc' as string]: best >= 0 ? GRADES[best].color : 'var(--line-2)' }}>
+      <section className={'pf-card' + (set ? ' set-' + set.key : '')} style={{ ['--gc' as string]: best >= 0 ? TIERS[best].color : 'var(--line-2)' }}>
         <div className="pf-glow" />
         <Avatar r={avatar} name={name} size={88} />
         <div className="pf-id">
@@ -115,7 +115,7 @@ export function ProfilePage() {
         <div className={'pf-show' + (set ? ' lit' : '')}>
           {show.map((r, i) =>
             r ? (
-              <button key={i} className="pf-slot full" style={{ ['--gc' as string]: GRADES[gradeOf(r.model)].color }} onClick={() => (isMe ? setPick(i) : setView(r))}>
+              <button key={i} className={'pf-slot full m-' + TIERS[moodOf(r)].key} style={{ ['--gc' as string]: TIERS[moodOf(r)].color, ['--lv' as string]: moodOf(r) }} onClick={() => (isMe ? setPick(i) : setView(r))}>
                 <RelicArt r={r} size="100%" />
               </button>
             ) : (
@@ -131,7 +131,7 @@ export function ProfilePage() {
         <div className="pf-sec-head">
           <h3>도감</h3>
           <span className="muted">
-            {col.done} / {TYPES.length}종 완성 · 종류마다 8가지 모델을 모두 가지면 완성
+            {col.done} / {TYPES.length}종 완성 · 종류마다 {MATERIALS.length}가지 모델을 모두 가지면 완성
           </span>
         </div>
         <div className="pf-dex">
@@ -146,7 +146,7 @@ export function ProfilePage() {
                     <i key={mi} title={m.name} className={have.has(mi) ? 'on' : ''} style={{ ['--mc' as string]: m.c[0] }} />
                   ))}
                 </span>
-                <span className="pf-dex-n">{done ? '완성' : `${have.size}/8`}</span>
+                <span className="pf-dex-n">{done ? '완성' : `${have.size}/${MATERIALS.length}`}</span>
               </div>
             );
           })}
@@ -162,9 +162,9 @@ export function ProfilePage() {
             </button>
           )}
           <div className="mini-seg">
-            {(['new', 'grade', 'type'] as Sort[]).map((k) => (
+            {(['new', 'mood', 'type'] as Sort[]).map((k) => (
               <button key={k} className={sort === k ? 'on' : ''} onClick={() => setSort(k)}>
-                {k === 'new' ? '최신' : k === 'grade' ? '등급' : '종류'}
+                {k === 'new' ? '최신' : k === 'mood' ? '무드' : '종류'}
               </button>
             ))}
           </div>

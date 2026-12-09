@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHead } from './Games';
 import { Empty, Tabs } from '../components/Common';
 import { I } from '../components/Icons';
 import { RelicArt } from '../relic/RelicArt';
 import { Avatar, RelicReveal, RelicSheet, RelicTile, revealFx, sellerName } from '../relic/ui';
 import { relicDraw, relicMarket, relicSearch, relicStatus, type MarketPage, type MarketSort, type RelicStatus } from '../relic/api';
-import { GRADES, MATERIALS, RELIC_PER_USER, RELIC_PRICE, TYPES, gradePct, type Relic } from '../relic/catalog';
+import { BACKDROPS, MATERIALS, RELIC_PER_USER, RELIC_PRICE, SYMBOLS, TIERS, TIER_CUT, TYPES, moodPcts, type Relic } from '../relic/catalog';
 import { fmtUsd } from '../lib/format';
 import { fmtDuration } from '../lib/time';
 import { goUser, useGame, useNow } from '../ui';
@@ -84,10 +84,11 @@ function DrawTab() {
 
   const p = {
     type: peek % TYPES.length,
-    model: [0, 2, 1, 3, 0, 4, 2, 1, 5, 0, 3, 6, 1, 7][peek % 14],
-    bg: (peek * 7) % 20,
-    sym: (peek * 5) % 24,
+    model: (peek * 3) % MATERIALS.length,
+    bg: (peek * 7) % BACKDROPS.length,
+    sym: (peek * 5) % SYMBOLS.length,
   };
+  const moods = useMemo(moodPcts, []);
   const soldOut = !!st && st.left <= 0;
   const myOut = !!st && st.mine >= st.perUser;
   const poor = balance < RELIC_PRICE;
@@ -126,21 +127,24 @@ function DrawTab() {
       </section>
 
       <section className="rl-odds">
-        <h3>등급 확률</h3>
+        <h3>무드 확률</h3>
         <div className="rl-odds-row">
-          {GRADES.map((g, i) => (
+          {TIERS.map((g, i) => (
             <div key={g.key} className="rl-odd" style={{ ['--gc' as string]: g.color }}>
               <b>{g.name}</b>
-              <span>{gradePct(i)}%</span>
-              <small className="muted">{g.models.map((m) => MATERIALS[m].name).join(' · ')}</small>
+              <span>{moods[i].toFixed(moods[i] >= 10 ? 0 : 1)}%</span>
+              <small className="muted">{i === 0 ? '나머지' : `상위 ${TIER_CUT[i - 1]}%`}</small>
             </div>
           ))}
         </div>
-        <p className="muted">종류 14가지는 같은 확률. 배경 20가지 · 문양 24가지는 각자 희귀도가 따로 있고, 상세 화면에서 속성마다 등급 색으로 보여요.</p>
+        <p className="muted">
+          무드는 유물 전체가 얼마나 드문지예요. 종류 {TYPES.length} · 모델 {MATERIALS.length} · 배경 {BACKDROPS.length} · 문양 {SYMBOLS.length}가지가 각자 희귀도를 갖고, 그 조합이
+          드물수록 무드가 높아요. 진열장에 올리면 무드 색으로 빛나요.
+        </p>
       </section>
 
       <section className="rl-dex">
-        <h3>도감 · 14종</h3>
+        <h3>도감 · {TYPES.length}종</h3>
         <div className="rl-dex-grid">
           {TYPES.map((t, i) => (
             <div key={t.key} className="rl-dex-item">

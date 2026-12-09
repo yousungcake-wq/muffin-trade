@@ -7,7 +7,6 @@ import { useGame, goUser } from '../ui';
 import { RelicArt } from './RelicArt';
 import {
   BACKDROPS,
-  GRADES,
   MATERIALS,
   RELIC_FEE,
   RELIC_PRICE_MAX,
@@ -15,12 +14,15 @@ import {
   SHOWCASE,
   SYMBOLS,
   SYSTEM_SELLER,
+  TIERS,
   TYPES,
-  attrTier,
   bgPct,
-  gradeOf,
-  gradePct,
+  bgTier,
   modelPct,
+  modelTier,
+  moodOf,
+  relicTop,
+  symTier,
   relicName,
   sellerGets,
   symPct,
@@ -34,19 +36,12 @@ import { celebrate, flash, shake, vibrate } from '../fx/fx';
 export const sellerName = (u: string) => (u === SYSTEM_SELLER ? 'MuffinX' : u);
 const pctTxt = (p: number) => (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + '%';
 
-/** 등급 배지 */
-export function GradeTag({ model, small }: { model: number; small?: boolean }) {
-  const g = GRADES[gradeOf(model)];
-  return (
-    <span className={'rl-grade' + (small ? ' sm' : '')} style={{ ['--gc' as string]: g.color }}>
-      {g.name}
-    </span>
-  );
-}
+/** 이 유물의 무드 (빛 · 테두리 색) */
+export const moodTier = (r: Pick<Relic, 'type' | 'model' | 'bg' | 'sym'>) => TIERS[moodOf(r)];
 
 /** 목록 칸 */
 export function RelicTile({ r, onClick, sub, badge, sel, dim }: { r: Relic; onClick?: () => void; sub?: React.ReactNode; badge?: React.ReactNode; sel?: boolean; dim?: boolean }) {
-  const g = GRADES[gradeOf(r.model)];
+  const g = moodTier(r);
   return (
     <button className={'rl-tile g-' + g.key + (r.hidden || dim ? ' hid' : '') + (sel ? ' sel' : '')} style={{ ['--gc' as string]: g.color }} onClick={onClick}>
       <div className="rl-tile-art">
@@ -66,7 +61,7 @@ export function RelicTile({ r, onClick, sub, badge, sel, dim }: { r: Relic; onCl
 /** 대표 유물 동그라미 (없으면 이니셜) */
 export function Avatar({ r, name, size = 40 }: { r?: Relic | null; name: string; size?: number }) {
   return (
-    <span className="rl-avatar" style={{ width: size, height: size, ['--gc' as string]: r ? GRADES[gradeOf(r.model)].color : 'var(--line-2)' }}>
+    <span className="rl-avatar" style={{ width: size, height: size, ['--gc' as string]: r ? moodTier(r).color : 'var(--line-2)' }}>
       {r ? <RelicArt r={r} size="100%" still /> : <b style={{ fontSize: size * 0.42 }}>{name.slice(0, 1).toUpperCase()}</b>}
     </span>
   );
@@ -84,8 +79,8 @@ export function RelicSheet({ r, onClose, onChanged }: { r: Relic; onClose: () =>
   const [price, setPrice] = useState(r.price ? String(r.price) : '');
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const gi = gradeOf(r.model);
-  const g = GRADES[gi];
+  const mi = moodOf(r);
+  const g = TIERS[mi];
   const isAvatar = me?.avatar === r.id;
   const slot = me?.show.indexOf(r.id) ?? -1;
   const now = Date.now();
@@ -121,17 +116,16 @@ export function RelicSheet({ r, onClose, onChanged }: { r: Relic; onClose: () =>
           <RelicArt r={r} size="100%" />
         </div>
         <div className="rl-sheet-head">
-          <GradeTag model={r.model} />
           <b>
             {TYPES[r.type].name} <span className="muted">#{r.no}</span>
           </b>
           <p className="muted">{TYPES[r.type].lore}</p>
         </div>
         <div className="rl-attrs">
-          <Attr k="등급" v={g.name} p={gradePct(gi)} tier={gi} />
-          <Attr k="모델" v={MATERIALS[r.model].name} p={modelPct(r.model)} tier={gi} />
-          <Attr k="배경" v={BACKDROPS[r.bg].name} p={bgPct(r.bg)} tier={attrTier(bgPct(r.bg))} />
-          <Attr k="문양" v={SYMBOLS[r.sym].name} p={symPct(r.sym)} tier={attrTier(symPct(r.sym))} />
+          <Attr k="무드" v={g.name} sub={`상위 ${pctTxt(relicTop(r))}`} tier={mi} />
+          <Attr k="모델" v={MATERIALS[r.model].name} sub={`${pctTxt(modelPct(r.model))} · ${TIERS[modelTier(r.model)].name}`} tier={modelTier(r.model)} />
+          <Attr k="배경" v={BACKDROPS[r.bg].name} sub={`${pctTxt(bgPct(r.bg))} · ${TIERS[bgTier(r.bg)].name}`} tier={bgTier(r.bg)} />
+          <Attr k="문양" v={SYMBOLS[r.sym].name} sub={`${pctTxt(symPct(r.sym))} · ${TIERS[symTier(r.sym)].name}`} tier={symTier(r.sym)} />
         </div>
         <div className="rl-owner">
           <span className="muted">소유</span>
@@ -213,23 +207,21 @@ export function RelicSheet({ r, onClose, onChanged }: { r: Relic; onClose: () =>
   );
 }
 
-function Attr({ k, v, p, tier }: { k: string; v: string; p: number; tier: number }) {
-  const t = GRADES[tier];
+function Attr({ k, v, sub, tier }: { k: string; v: string; sub: string; tier: number }) {
+  const t = TIERS[tier];
   return (
     <div className={'rl-attr t-' + t.key} style={{ ['--ac' as string]: t.color }}>
       <span className="muted">{k}</span>
       <b>{v}</b>
-      <span className="rl-pct">
-        {pctTxt(p)} · {t.name}
-      </span>
+      <span className="rl-pct">{sub}</span>
     </div>
   );
 }
 
-/** 새 유물이 나왔을 때 등급만큼 화면 효과 */
+/** 새 유물이 나왔을 때 무드만큼 화면 효과 */
 export function revealFx(r: Relic) {
-  const gi = gradeOf(r.model);
-  flash(GRADES[gi].color + '88');
+  const gi = moodOf(r);
+  flash(TIERS[gi].color + '88');
   shake(Math.min(3, 1 + Math.floor(gi / 2)));
   vibrate(gi >= 4 ? [80, 40, 80, 40, 200] : [40, 30, 60]);
   if (gi >= 2) celebrate({ amount: 0, mult: [1, 1, 3, 6, 20, 100][gi], noCombo: true, noBanner: true, tier: (gi >= 4 ? 4 : 3) as 3 | 4 });
@@ -240,10 +232,9 @@ export function revealFx(r: Relic) {
 export function RelicReveal({ r, onClose, onDetail, title }: { r: Relic; onClose: () => void; onDetail?: () => void; title?: string }) {
   return (
     <div className="rl-reveal" onClick={onClose}>
-      <div className="rl-reveal-card" style={{ ['--gc' as string]: GRADES[gradeOf(r.model)].color }} onClick={(e) => e.stopPropagation()}>
+      <div className="rl-reveal-card" style={{ ['--gc' as string]: moodTier(r).color }} onClick={(e) => e.stopPropagation()}>
         <div className="rl-rays" />
         {title && <small className="rl-reveal-title">{title}</small>}
-        <GradeTag model={r.model} />
         <div className="rl-reveal-art">
           <RelicArt r={r} size="100%" />
         </div>

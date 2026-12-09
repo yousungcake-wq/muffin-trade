@@ -1,7 +1,15 @@
 /**
  * 유물(Relic) 도감 — MuffinX 오리지널. 이름·그림 모두 자체 제작.
- * 유물 하나 = 종류 × 모델(재질) × 배경 × 문양. 속성마다 희귀도(‰)가 있다.
+ * 유물 하나 = 종류 × 모델(재질) × 배경 × 문양. 속성마다 발행 가중치 w 가 있고,
+ * 네 속성을 곱한 조합 확률로 '무드'(종합 희귀도)가 정해진다.
  * 서버(발행)와 화면(표시)이 같이 쓰므로 여기 값이 원본이다.
+ *
+ * ── 새 종류 · 재질 · 배경 · 문양을 넣을 때 ──
+ * - 저장된 유물은 각 목록의 '번호'를 기억한다. 반드시 목록 **끝에** 추가하고, 순서를 바꾸거나 지우지 말 것.
+ * - 가중치 w 는 같은 목록 안에서의 상대값이다 (합이 1000 일 필요 없음). 확률 % 는 자동 계산.
+ * - 종류를 넣으면 RelicArt.tsx 의 ART 에 같은 key 로 그림을 추가 (없으면 기본 그림).
+ * - 재질을 넣으면 도감 완성 조건(종류마다 재질 전부)이 자동으로 늘어난다.
+ * - 무드 확률 · 속성 등급 · 희귀한 순 정렬은 모두 가중치에서 자동으로 다시 계산된다.
  */
 
 export const RELIC_PRICE = 400;
@@ -26,28 +34,31 @@ export const SHOWCASE = 6;
 export const SYSTEM_SELLER = '@muffinx';
 
 export interface RelicType {
+  /** 그림(ART) 을 찾는 키. 바꾸지 말 것 */
   key: string;
   name: string;
   en: string;
   /** 한 줄 소개 */
   lore: string;
+  /** 발행 가중치 (같은 목록 안에서 상대값) */
+  w: number;
 }
 
 export const TYPES: RelicType[] = [
-  { key: 'core', name: '엠버 코어', en: 'Ember Core', lore: '식지 않는 불씨를 가둔 결정' },
-  { key: 'crown', name: '머핀 왕관', en: 'Muffin Crown', lore: '첫 번째 제빵왕이 썼다는 왕관' },
-  { key: 'lantern', name: '달빛 등불', en: 'Moon Lantern', lore: '보름달 한 조각이 들어 있다' },
-  { key: 'candle', name: '유령 촛불', en: 'Ghost Candle', lore: '켜면 아무도 없는 방에서 발소리가 난다' },
-  { key: 'muffin', name: '황금 머핀', en: 'Golden Muffin', lore: '먹을 수는 없지만 다들 갖고 싶어 한다' },
-  { key: 'heart', name: '태엽 심장', en: 'Clockwork Heart', lore: '하루에 한 번만 감아 주면 영원히 뛴다' },
-  { key: 'dice', name: '해골 주사위', en: 'Skull Dice', lore: '절대 같은 눈이 두 번 나오지 않는다' },
-  { key: 'jar', name: '폭풍 병', en: 'Storm Jar', lore: '병 속에서 작은 번개가 친다' },
-  { key: 'compass', name: '별자리 나침반', en: 'Star Compass', lore: '북쪽이 아니라 원하는 것을 가리킨다' },
-  { key: 'egg', name: '용의 알', en: 'Dragon Egg', lore: '가끔 안에서 두드리는 소리가 난다' },
-  { key: 'mirror', name: '저주 거울', en: 'Cursed Mirror', lore: '비친 얼굴이 한 박자 늦게 웃는다' },
-  { key: 'quill', name: '불사조 깃펜', en: 'Phoenix Quill', lore: '쓴 글씨가 다 타고 나면 진실만 남는다' },
-  { key: 'orb', name: '은하 구슬', en: 'Galaxy Orb', lore: '손바닥만 한 밤하늘' },
-  { key: 'seal', name: '사자 인장', en: 'Lion Seal', lore: '찍는 순간 약속은 깨지지 않는다' },
+  { key: 'core', name: '엠버 코어', en: 'Ember Core', lore: '식지 않는 불씨를 가둔 결정', w: 100 },
+  { key: 'crown', name: '머핀 왕관', en: 'Muffin Crown', lore: '첫 번째 제빵왕이 썼다는 왕관', w: 100 },
+  { key: 'lantern', name: '달빛 등불', en: 'Moon Lantern', lore: '보름달 한 조각이 들어 있다', w: 100 },
+  { key: 'candle', name: '유령 촛불', en: 'Ghost Candle', lore: '켜면 아무도 없는 방에서 발소리가 난다', w: 100 },
+  { key: 'muffin', name: '황금 머핀', en: 'Golden Muffin', lore: '먹을 수는 없지만 다들 갖고 싶어 한다', w: 100 },
+  { key: 'heart', name: '태엽 심장', en: 'Clockwork Heart', lore: '하루에 한 번만 감아 주면 영원히 뛴다', w: 100 },
+  { key: 'dice', name: '해골 주사위', en: 'Skull Dice', lore: '절대 같은 눈이 두 번 나오지 않는다', w: 100 },
+  { key: 'jar', name: '폭풍 병', en: 'Storm Jar', lore: '병 속에서 작은 번개가 친다', w: 100 },
+  { key: 'compass', name: '별자리 나침반', en: 'Star Compass', lore: '북쪽이 아니라 원하는 것을 가리킨다', w: 100 },
+  { key: 'egg', name: '용의 알', en: 'Dragon Egg', lore: '가끔 안에서 두드리는 소리가 난다', w: 100 },
+  { key: 'mirror', name: '저주 거울', en: 'Cursed Mirror', lore: '비친 얼굴이 한 박자 늦게 웃는다', w: 100 },
+  { key: 'quill', name: '불사조 깃펜', en: 'Phoenix Quill', lore: '쓴 글씨가 다 타고 나면 진실만 남는다', w: 100 },
+  { key: 'orb', name: '은하 구슬', en: 'Galaxy Orb', lore: '손바닥만 한 밤하늘', w: 100 },
+  { key: 'seal', name: '사자 인장', en: 'Lion Seal', lore: '찍는 순간 약속은 깨지지 않는다', w: 100 },
 ];
 
 export interface Material {
@@ -60,48 +71,48 @@ export interface Material {
   glass?: boolean;
   /** 색이 흐르는 특수 재질 */
   flow?: boolean;
+  /** 반짝이 */
+  shine?: boolean;
 }
 
-/**
- * 모델 = 재질. 종류마다 8가지 → 14 × 8 = 112 모델.
- * 재질이 곧 등급이다 (w 는 ‰, 합 1000). 등급 확률은 아래 GRADES 와 같다.
- */
+/** 모델 = 재질. 도감은 종류마다 재질을 모두 모으면 완성 */
 export const MATERIALS: Material[] = [
   { name: '청동', w: 250, c: ['#b4773c', '#e2a865', '#6e4220', '#f3d19b', '#ffb46a'] },
   { name: '은', w: 250, c: ['#aeb6c2', '#eef2f7', '#5e6672', '#ffffff', '#cfe3ff'] },
   { name: '비취', w: 240, c: ['#2fae7d', '#7de8bb', '#0f5a3f', '#d8ffe9', '#6dffc4'] },
   { name: '황금', w: 140, c: ['#e7b628', '#fff09a', '#94650b', '#fffbe0', '#ffd84a'] },
-  { name: '루비', w: 70, c: ['#d81f4c', '#ff7c99', '#7a0a26', '#ffd6df', '#ff4d7a'] },
-  { name: '흑요석', w: 25, c: ['#26232f', '#5b5570', '#0b0a10', '#b49cff', '#8a6bff'] },
-  { name: '수정', w: 15, c: ['#9fe6ff', '#ffffff', '#4aa6d8', '#ffffff', '#bff1ff'], glass: true },
-  { name: '공허', w: 10, c: ['#7b2cff', '#ff5fd2', '#1a0640', '#5ff6ff', '#c77dff'], flow: true },
+  { name: '루비', w: 70, c: ['#d81f4c', '#ff7c99', '#7a0a26', '#ffd6df', '#ff4d7a'], shine: true },
+  { name: '흑요석', w: 25, c: ['#26232f', '#5b5570', '#0b0a10', '#b49cff', '#8a6bff'], shine: true },
+  { name: '수정', w: 15, c: ['#9fe6ff', '#ffffff', '#4aa6d8', '#ffffff', '#bff1ff'], glass: true, shine: true },
+  { name: '공허', w: 10, c: ['#7b2cff', '#ff5fd2', '#1a0640', '#5ff6ff', '#c77dff'], flow: true, shine: true },
 ];
 
-export interface Grade {
+export interface Tier {
   key: string;
   name: string;
-  /** 이 등급의 모델(재질) 번호 */
-  models: number[];
-  /** 테두리 · 글자 색 */
+  /** 테두리 · 빛 · 글자 색 */
   color: string;
 }
 
-/** 등급: 일반 50% · 고급 24% · 희귀 14% · 영웅 7% · 전설 4% · 신화 1% */
-export const GRADES: Grade[] = [
-  { key: 'common', name: '일반', models: [0, 1], color: '#9aa3ad' },
-  { key: 'uncommon', name: '고급', models: [2], color: '#4cd68f' },
-  { key: 'rare', name: '희귀', models: [3], color: '#4aa8ff' },
-  { key: 'epic', name: '영웅', models: [4], color: '#c46bff' },
-  { key: 'legend', name: '전설', models: [5, 6], color: '#ffb02e' },
-  { key: 'myth', name: '신화', models: [7], color: '#ff4d7a' },
+/**
+ * 희귀도 단계. 무드(유물 전체)와 속성 하나하나(모델 · 배경 · 문양)에 같이 쓴다.
+ * '그 값보다 드물거나 같은 것이 나올 확률(누적 %)'이 TIER_CUT 안에 들면 그 단계:
+ * 신화 ≤1% · 전설 ≤5% · 영웅 ≤12% · 희귀 ≤26% · 고급 ≤50% · 일반 나머지.
+ */
+export const TIERS: Tier[] = [
+  { key: 'common', name: '일반', color: '#9aa3ad' },
+  { key: 'uncommon', name: '고급', color: '#4cd68f' },
+  { key: 'rare', name: '희귀', color: '#4aa8ff' },
+  { key: 'epic', name: '영웅', color: '#c46bff' },
+  { key: 'legend', name: '전설', color: '#ffb02e' },
+  { key: 'myth', name: '신화', color: '#ff4d7a' },
 ];
-export const gradeOf = (model: number) => Math.max(0, GRADES.findIndex((g) => g.models.includes(model)));
-export const gradePct = (g: number) => GRADES[g].models.reduce((a, m) => a + MATERIALS[m].w, 0) / 10;
-/** 배경 · 문양처럼 따로 희귀도가 있는 속성의 등급 (확률 % → GRADES 칸). 색과 이름은 등급과 같다 */
-export const ATTR_TIERS = [8, 5, 3, 1.5, 0.8];
-export const attrTier = (pct: number) => {
-  const i = ATTR_TIERS.findIndex((t) => pct >= t - 1e-9);
-  return i < 0 ? ATTR_TIERS.length : i;
+/** TIERS[1..] 의 누적 확률 상한 (%) */
+export const TIER_CUT = [50, 26, 12, 5, 1];
+export const tierOfCum = (cum: number) => {
+  let t = 0;
+  for (let i = 0; i < TIER_CUT.length; i++) if (cum <= TIER_CUT[i] + 1e-9) t = i + 1;
+  return t;
 };
 
 export interface Backdrop {
@@ -202,12 +213,80 @@ export function pick<T extends { w: number }>(list: T[], r: number): number {
   return list.length - 1;
 }
 
-const pct = <T extends { w: number }>(list: T[], i: number) => (list[i].w / list.reduce((a, x) => a + x.w, 0)) * 100;
+type Weighted = { w: number };
+const total = (list: Weighted[]) => list.reduce((a, x) => a + x.w, 0);
+const pct = (list: Weighted[], i: number) => (list[i].w / total(list)) * 100;
+/** 목록 안에서 i 번째 값보다 드물거나 같은 것이 나올 확률 (%) */
+const cumPct = (list: Weighted[], i: number) => (list.reduce((a, x) => (x.w <= list[i].w ? a + x.w : a), 0) / total(list)) * 100;
+
+export const typePct = (i: number) => pct(TYPES, i);
 export const modelPct = (i: number) => pct(MATERIALS, i);
 export const bgPct = (i: number) => pct(BACKDROPS, i);
 export const symPct = (i: number) => pct(SYMBOLS, i);
-/** 종류·번호를 뺀 조합 희귀도 (%) */
-export const comboPct = (r: Pick<Relic, 'model' | 'bg' | 'sym'>) => (modelPct(r.model) * bgPct(r.bg) * symPct(r.sym)) / 10_000;
+/** 속성 하나의 희귀도 단계 (TIERS 번호) */
+export const modelTier = (i: number) => tierOfCum(cumPct(MATERIALS, i));
+export const bgTier = (i: number) => tierOfCum(cumPct(BACKDROPS, i));
+export const symTier = (i: number) => tierOfCum(cumPct(SYMBOLS, i));
+
+type Combo = Pick<Relic, 'type' | 'model' | 'bg' | 'sym'>;
+/** 이 조합(종류 · 모델 · 배경 · 문양)이 나올 확률 (0~1). 작을수록 드물다. '희귀한 순' 정렬 기준 */
+export const relicOdds = (r: Combo) =>
+  (TYPES[r.type].w / total(TYPES)) * (MATERIALS[r.model].w / total(MATERIALS)) * (BACKDROPS[r.bg].w / total(BACKDROPS)) * (SYMBOLS[r.sym].w / total(SYMBOLS));
+
+/** 모든 조합의 확률을 작은 것부터 (누적 합과 함께). 처음 쓸 때 한 번 만든다 */
+let table: { p: Float64Array; cum: Float64Array } | null = null;
+function oddsTable() {
+  if (table) return table;
+  const ws = (l: Weighted[]) => l.map((x) => x.w / total(l));
+  const [t, m, b, s] = [ws(TYPES), ws(MATERIALS), ws(BACKDROPS), ws(SYMBOLS)];
+  // 확률이 같은 값끼리 묶어 (값 → 개수) 로 곱한다. 53,760 조합도 수백 칸으로 줄어든다
+  const uniq = (xs: number[]) => {
+    const c = new Map<number, number>();
+    for (const x of xs) c.set(x, (c.get(x) ?? 0) + 1);
+    return c;
+  };
+  const mul = (A: Map<number, number>, B: Map<number, number>) => {
+    const out = new Map<number, number>();
+    for (const [a, na] of A) for (const [b2, nb] of B) out.set(a * b2, (out.get(a * b2) ?? 0) + na * nb);
+    return out;
+  };
+  const all = mul(mul(uniq(t), uniq(m)), mul(uniq(b), uniq(s)));
+  const ps = [...all.keys()].sort((x, y) => x - y);
+  const p = new Float64Array(ps);
+  const cum = new Float64Array(ps.length);
+  let acc = 0;
+  ps.forEach((v, i) => (cum[i] = acc += v * all.get(v)!));
+  return (table = { p, cum });
+}
+
+/** 이 유물보다 드물거나 같은 조합이 나올 확률 (%) — '상위 몇 %' */
+export function relicTop(r: Combo) {
+  const { p, cum } = oddsTable();
+  const v = relicOdds(r) * (1 + 1e-9);
+  let lo = 0;
+  let hi = p.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (p[mid] <= v) lo = mid;
+    else hi = mid - 1;
+  }
+  return p[lo] <= v ? cum[lo] * 100 : 0;
+}
+
+/** 무드 = 유물 전체의 희귀도 단계 (TIERS 번호) */
+export const moodOf = (r: Combo) => tierOfCum(relicTop(r));
+
+/** 무드마다 실제로 나올 확률 (%) */
+export function moodPcts() {
+  const { p, cum } = oddsTable();
+  const out = TIERS.map(() => 0);
+  let prev = 0;
+  for (let i = 0; i < p.length; i++) {
+    out[tierOfCum(cum[i] * 100)] += (cum[i] - prev) * 100;
+    prev = cum[i];
+  }
+  return out;
+}
 
 export const relicName = (r: Pick<Relic, 'type' | 'model'>) => `${MATERIALS[r.model].name} ${TYPES[r.type].name}`;
 export const relicTitle = (r: Pick<Relic, 'type' | 'model' | 'no'>) => `${relicName(r)} #${r.no}`;
