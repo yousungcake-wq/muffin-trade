@@ -11,7 +11,7 @@ import type { GameEvent, GameState } from '../../src/engine/types';
 import { PREFS_MAX_BYTES, isPrefKey, makePatch, type ReqMsg, type ServerMsg, type Sync } from '../../src/net/protocol';
 import { hashPassword, newToken, sha256, verifyPassword, type PasswordHash } from './auth';
 import { market } from './market';
-import { FUTURES_OPS, OPS } from './ops';
+import { FUTURES_OPS, getOp, refreshSeed } from './ops';
 import * as G from '../../src/engine/game';
 import { advanceBinary, advanceFutures, advanceSync, crashWake, hasFutures } from './tick';
 import { viewState } from './view';
@@ -392,9 +392,16 @@ export class UserDO extends DurableObject<Env> {
         if (nb) ev.push(nb);
         if (msg.op === 'tick') await advanceBinary(d, now, market, ev);
         if (FUTURES_OPS.has(msg.op) && hasFutures(d)) await advanceFutures(d, now, market, ev);
-        const op = OPS[msg.op];
+        const op = getOp(msg.op);
         if (!op) throw new GameError('알 수 없는 요청이에요.');
+        // 유출됐을 수 있는 시드는 새 판을 시작하기 전에 갈아 끼운다
+        await refreshSeed(d);
         result = await op(d, msg.args, { now, mk: market });
+        // 응답에 현재 서버 시드가 섞여 나가지 않도록 마지막으로 확인
+        if (result === d || (result !== undefined && d.fair.serverSeed.length > 0 && JSON.stringify(result).includes(d.fair.serverSeed))) {
+          console.error('blocked seed leak', msg.op);
+          throw new GameError('알 수 없는 요청이에요.');
+        }
       }, ws);
       reply({ ok: true, result, ...sync });
     } catch (e) {

@@ -57,7 +57,7 @@ const GUESSES: HiloGuess[] = ['higher', 'lower', 'same', 'hi', 'lo', 'skip'];
 /** 선물 관련 op — 실행 전에 가격 처리(청산 등)를 먼저 따라잡는다 */
 export const FUTURES_OPS = new Set(['tick', 'placeOrder', 'closePosition', 'closeAll', 'setTpSl', 'cancelOrder', 'cancelAllOrders']);
 
-export const OPS: Record<string, Op> = {
+const OPS_TABLE: Record<string, Op> = {
   // ── 선물 ──
   async placeOrder(s, a, { now, mk }) {
     const o = obj(a);
@@ -293,7 +293,7 @@ export const OPS: Record<string, Op> = {
   async rotateSeed(s, a) {
     if (Object.values(s.active).some(Boolean)) throw new GameError('진행 중인 게임을 끝낸 뒤 시드를 바꿀 수 있어요.');
     const client = a === undefined || a === null || a === '' ? undefined : str(a, 64, '클라이언트 시드').trim() || undefined;
-    s.fair = await rotate(s.fair, client);
+    s.fair = { ...(await rotate(s.fair, client)), epoch: SEED_EPOCH };
     return { kind: 'success' as const, text: '시드를 교체했어요. 이전 서버 시드가 공개됐어요.' };
   },
 
@@ -324,3 +324,22 @@ export const OPS: Record<string, Op> = {
     return F.upgradeFert(s, int(obj(a).g, '정원'), now);
   },
 };
+
+/**
+ * 요청 이름 → 처리 함수. 자기 자신의 키만 인정한다.
+ * (일반 객체라 'constructor' · 'toString' 같은 이름이 프로토타입에서 함수로 잡히면
+ *  Object(state) 가 상태를 통째로 돌려주어 서버 시드가 새던 문제를 막는다)
+ */
+export const OPS: Readonly<Record<string, Op>> = Object.freeze(Object.assign(Object.create(null) as Record<string, Op>, OPS_TABLE));
+export function getOp(name: unknown): Op | undefined {
+  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(OPS_TABLE, name) ? OPS[name] : undefined;
+}
+
+/** 강제 시드 교체 세대. 올리면 모든 계정이 다음 요청 때(진행 중 게임이 없으면) 새 서버 시드로 바뀐다 */
+export const SEED_EPOCH = 1;
+export async function refreshSeed(s: GameState) {
+  if ((s.fair.epoch ?? 0) >= SEED_EPOCH) return false;
+  if (Object.values(s.active).some(Boolean)) return false;
+  s.fair = { ...(await rotate(s.fair)), epoch: SEED_EPOCH };
+  return true;
+}

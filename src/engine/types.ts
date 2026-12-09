@@ -81,6 +81,8 @@ export interface FairState {
   clientSeed: string;
   nonce: number;
   previous?: { serverSeed: string; serverSeedHash: string; clientSeed: string; nonce: number };
+  /** 서버가 강제로 시드를 갈아 끼운 세대 (유출 사고 대응) */
+  epoch?: number;
 }
 
 export interface MinesRound {

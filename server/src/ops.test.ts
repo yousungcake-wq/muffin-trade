@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame } from '../../src/engine/game';
 import { newFair } from '../../src/casino/fair';
 import type { GameState } from '../../src/engine/types';
-import { OPS } from './ops';
+import { OPS, SEED_EPOCH, getOp, refreshSeed } from './ops';
 import { viewState } from './view';
 import type { Market } from './market';
 
@@ -22,6 +22,31 @@ async function fresh(balance = 100): Promise<GameState> {
 const run = async (s: GameState, op: string, args?: unknown) => OPS[op](s, args, { now: Date.now(), mk });
 
 describe('server ops', () => {
+  it('프로토타입 이름으로는 처리 함수를 찾을 수 없다 (서버 시드 유출 방지)', () => {
+    for (const name of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__', '__defineGetter__', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString']) {
+      expect(getOp(name)).toBeUndefined();
+      expect((OPS as Record<string, unknown>)[name]).toBeUndefined();
+    }
+    expect(getOp(123)).toBeUndefined();
+    expect(getOp('dice')).toBeTypeOf('function');
+    expect(Object.isFrozen(OPS)).toBe(true);
+  });
+
+  it('유출됐을 수 있는 시드는 진행 중 게임이 없을 때 한 번만 강제로 바뀐다', async () => {
+    const s = await fresh();
+    const old = s.fair.serverSeed;
+    await run(s, 'startMines', { amount: 1, mines: 3 });
+    expect(await refreshSeed(s)).toBe(false); // 진행 중이면 미룸
+    expect(s.fair.serverSeed).toBe(old);
+    await run(s, 'cashoutMines').catch(() => run(s, 'revealMine', 0));
+    if (s.active.mines) s.active.mines = undefined;
+    expect(await refreshSeed(s)).toBe(true);
+    expect(s.fair.serverSeed).not.toBe(old);
+    expect(s.fair.previous?.serverSeed).toBe(old); // 이전 시드는 공개되어 검증 가능
+    expect(s.fair.epoch).toBe(SEED_EPOCH);
+    expect(await refreshSeed(s)).toBe(false); // 한 번만
+  });
+
   it('진행 중 라운드의 비밀값은 보기 상태·응답에서 가려진다', async () => {
     const s = await fresh();
     const r = (await run(s, 'startMines', { amount: 1, mines: 3 })) as { layout: number[] };
