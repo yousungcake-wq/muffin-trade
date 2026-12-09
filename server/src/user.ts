@@ -449,17 +449,23 @@ export class UserDO extends DurableObject<Env> {
     if (msg.op.startsWith('relic.')) return this.relicOp(ws, msg, reply);
     let result: unknown;
     try {
+      // 선물 요청은 먼저 그동안의 청산·체결·TP/SL 을 따로 반영해 둔다.
+      // (한 번에 하면, 따라잡다가 청산된 포지션을 닫으려는 요청이 실패할 때 그 청산까지 함께 취소되어
+      //  '포지션이 없어요' 만 뜨고 화면엔 포지션이 계속 남았다)
+      if (FUTURES_OPS.has(msg.op) && hasFutures(this.state)) {
+        await this.commit(async (d, now, ev) => {
+          advanceSync(d, now, ev);
+          await advanceFutures(d, now, market, ev);
+        });
+      }
       const sync = await this.commit(async (d, now, ev) => {
         advanceSync(d, now, ev);
         const nb = G.nightBonus(d, now);
         if (nb) ev.push(nb);
         if (msg.op === 'tick') await advanceBinary(d, now, market, ev);
-        if (FUTURES_OPS.has(msg.op)) {
-          if (hasFutures(d)) await advanceFutures(d, now, market, ev);
-          // 포지션·주문이 없던 동안의 가격은 재생할 필요가 없다. 여기서 맞춰 두지 않으면
-          // 새로 연 포지션이 '진입 전' 가격으로 청산될 수 있다 (진입 37분 · 청산 36분 버그)
-          else d.lastSeen = now;
-        }
+        // 포지션·주문이 없던 동안의 가격은 재생할 필요가 없다. 여기서 맞춰 두지 않으면
+        // 새로 연 포지션이 '진입 전' 가격으로 청산될 수 있다 (진입 37분 · 청산 36분 버그)
+        if (FUTURES_OPS.has(msg.op) && !hasFutures(d)) d.lastSeen = now;
         const op = getOp(msg.op);
         if (!op) throw new GameError('알 수 없는 요청이에요.');
         // 유출됐을 수 있는 시드는 새 판을 시작하기 전에 갈아 끼운다

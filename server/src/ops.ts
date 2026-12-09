@@ -99,7 +99,7 @@ const OPS_TABLE: Record<string, Op> = {
     const symbol = checkSymbol(o.symbol);
     const fraction = num(o.fraction, '비율');
     if (!(fraction > 0 && fraction <= 1)) bad('비율');
-    if (!s.positions[symbol]) throw new GameError('포지션이 없어요.');
+    if (!s.positions[symbol]) throw new GameError('포지션이 없어요. 이미 청산됐거나 종료됐을 수 있어요.');
     return G.closePosition(s, symbol, fraction, await mk.price(symbol), now);
   },
   async closeAll(s, _a, { now, mk }) {
@@ -110,7 +110,7 @@ const OPS_TABLE: Record<string, Op> = {
   async setTpSl(s, a, { mk }) {
     const o = obj(a);
     const symbol = checkSymbol(o.symbol);
-    if (!s.positions[symbol]) throw new GameError('포지션이 없어요.');
+    if (!s.positions[symbol]) throw new GameError('포지션이 없어요. 이미 청산됐거나 종료됐을 수 있어요.');
     const tp = optNum(o.tp, '익절가');
     const sl = optNum(o.sl, '손절가');
     G.setTpSl(s, symbol, tp && tp > 0 ? tp : undefined, sl && sl > 0 ? sl : undefined, await mk.price(symbol));

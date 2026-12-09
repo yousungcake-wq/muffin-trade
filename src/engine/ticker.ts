@@ -6,11 +6,13 @@
  */
 import { game, send } from './store';
 import { processPrices } from './game';
-import { getPrices, market } from '../market/feed';
+import { fast, getPrices, market } from '../market/feed';
 import { serverNow } from '../net/client';
 import type { GameState } from './types';
 
 const MIN_GAP = 2000;
+/** 예측으로 보냈는데 서버가 아직 아니라고 하면(마크가격 기준 차이) 이 간격으로만 다시 묻는다 */
+const PREDICT_GAP = 5000;
 const FUTURES_IDLE = 60_000;
 
 const hasFutures = (s: GameState) => Object.keys(s.positions).length > 0 || s.orders.length > 0;
@@ -47,17 +49,37 @@ export function startTicker() {
     );
   };
 
-  // 실시간 시세로 체결/청산에 닿았는지 미리 살핀다 (상태 사본에서만)
+  // 실시간 시세로 체결/청산에 닿았는지 미리 살핀다 (상태 사본에서만).
+  // 서버처럼 실시간 현재가(최우선 호가 중간값)에 마크-현재가 차이를 더한 값으로도 본다
+  // → 마크가격(1초 간격)만 보면 짧게 찍고 돌아온 가격을 놓친다.
   let lastCheck = 0;
-  market.subscribe(() => {
+  let lastPredict = 0;
+  const check = () => {
     const s = game.get();
     if (!hasFutures(s)) return;
     const now = Date.now();
-    if (now - lastCheck < 400) return;
+    if (now - lastCheck < 300) return;
     lastCheck = now;
-    const copy = structuredClone({ ...s, bets: [], trades: [], ledger: [], farm: undefined }) as GameState;
-    if (processPrices(copy, getPrices(), now).length) fire();
-  });
+    const base = getPrices();
+    const live = fast.get();
+    const lp: typeof base = {};
+    for (const sym of new Set([...Object.keys(s.positions), ...s.orders.map((o) => o.symbol)])) {
+      const q = live[sym];
+      const b = base[sym];
+      if (!q || now - q.t > 5000) continue;
+      const basis = b?.mark !== undefined && b?.last !== undefined ? b.mark - b.last : 0;
+      lp[sym] = { last: q.p, mark: q.p + basis };
+    }
+    const lite = () => structuredClone({ ...s, bets: [], trades: [], ledger: [], farm: undefined }) as GameState;
+    const hit = processPrices(lite(), base, now).length > 0 || (Object.keys(lp).length > 0 && processPrices(lite(), lp, now).length > 0);
+    if (hit && now - lastPredict >= PREDICT_GAP) {
+      lastPredict = now;
+      last = 0;
+      fire();
+    }
+  };
+  market.subscribe(check);
+  fast.subscribe(check);
 
   game.subscribe(plan);
   document.addEventListener('visibilitychange', () => {
