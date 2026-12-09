@@ -130,6 +130,7 @@ export const OPS: Record<string, Op> = {
   claimAttendance: (s, _a, { now }) => G.claimAttendance(s, now),
   openBox: (s, _a, { now }) => G.openBox(s, now, secureRandom()),
   watchTick: (s, _a, { now }) => G.watchTick(s, now),
+  openWatchBox: (s, _a, { now }) => G.openWatchBox(s, now, secureRandom()),
   /** 따라잡기만 (바이너리 만기 · 선물 체결 · 상자 충전). 실제 처리는 handle 의 공통 단계에서 */
   tick: () => true,
 

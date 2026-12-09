@@ -47,7 +47,7 @@ function NavLink({ page, game, icon: Icon, label, badge }: { page: Page; game?: 
   );
 }
 
-type Fold = Partial<Record<'casino' | 'crypto' | 'relic', boolean>>;
+type Fold = Partial<Record<'casino' | 'crypto', boolean>>;
 function useFold() {
   const [f, setF] = useState<Fold>(() => {
     try {
@@ -83,16 +83,13 @@ function SideNav() {
         <NavLink page="lobby" icon={I.Home} label="홈" />
         <NavLink page="browser" icon={I.Globe} label="브라우저" />
         <NavLink page="farm" icon={I.Sprout} label="농장" />
+        <NavLink page="account" icon={I.User} label="내 계정" />
       </div>
       <Group title="카지노" folded={!!fold.casino} onToggle={() => toggle('casino')} active={page === 'casino' || page === 'games'}>
         <NavLink page="games" icon={I.Menu} label="전체보기" />
         {games.map((g) => (
           <NavLink key={g} page="casino" game={g} icon={GAME_META[g].icon} label={GAME_META[g].name} />
         ))}
-      </Group>
-      <Group title="유물" folded={!!fold.relic} onToggle={() => toggle('relic')} active={page === 'relic' || page === 'account'}>
-        <NavLink page="relic" icon={I.Gem} label="Relic" />
-        <NavLink page="account" icon={I.User} label="내 계정" />
       </Group>
       <Group title="크립토" folded={!!fold.crypto} onToggle={() => toggle('crypto')} active={page === 'futures' || page === 'binary' || page === 'markets'}>
         <NavLink page="markets" icon={I.Chart} label="전체보기" />

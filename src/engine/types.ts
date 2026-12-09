@@ -266,7 +266,9 @@ export interface GameState {
   deadlockDay?: string;
   /** 반영한 유물 판매 대금 id (같은 대금을 두 번 받지 않게, 최근 것만) */
   relicPaid?: string[];
-  watch?: { day: string; sec: number; paid: number; at: number };
+  watch?: { day: string; sec: number; paid: number; at: number; box?: boolean };
+  /** 아직 안 연 영상 시청 보너스 상자 */
+  watchBoxes?: number;
   /** 마지막으로 가격 체크(틱)를 수행한 시각 */
   lastSeen: number;
   stats: {

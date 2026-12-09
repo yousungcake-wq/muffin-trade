@@ -4,7 +4,11 @@ import { I } from '../components/Icons';
 import { useStore } from '../lib/store';
 import { openExternal } from '../native';
 import { useGame } from '../ui';
-import { WATCH_GAP, WATCH_REWARD, WATCH_STEPS, WATCH_STEP_SEC, watchToday } from '../engine/game';
+import { WATCH_BOX_SEC, WATCH_GAP, WATCH_REWARD, WATCH_STEPS, WATCH_STEP_SEC, watchToday } from '../engine/game';
+import { BOX_TABLE } from '../engine/config';
+import { send } from '../engine/store';
+import { BoxOpen } from '../fx/BoxOpen';
+import { hold } from '../casino/reveal';
 import {
   blockedCount,
   blockedLog,
@@ -25,7 +29,7 @@ import {
   type Sheet,
 } from '../browser/panel';
 
-const RELEASES = 'https://github.com/yousungcake-wq/muffin-trade/releases/latest';
+export const RELEASES = 'https://github.com/yousungcake-wq/muffin-trade/releases/latest';
 
 /** 바로가기 (주소만 담은 링크) */
 const QUICK: Link[] = [
@@ -50,6 +54,12 @@ function WebOnly() {
         </div>
         <b>안드로이드 앱 전용 기능이에요</b>
         <p className="muted">앱에서 좋아하는 영상 사이트를 열어 두고, 영상은 작은 창으로 띄운 채 게임을 할 수 있어요.</p>
+        <div className="bs-reward">
+          <I.Gift size={18} />
+          <span>
+            앱에서 영상을 보면 <b>하루 {WATCH_REWARD * WATCH_STEPS} USDT</b> + <b>1시간 랜덤박스</b>
+          </span>
+        </div>
         <ul className="bs-list">
           <li>영상 창 확대·축소·이동, 화면 밖으로 밀어 두기</li>
           <li>영상이 끝나면 다음 영상 자동 재생</li>
@@ -237,11 +247,14 @@ function Home() {
   );
 }
 
-/** 오늘 영상 시청 보너스 진행 (10·20·30분에 10 USDT) */
+/** 오늘 영상 시청 보너스 진행 (10·20·30분에 10 USDT, 1시간에 보너스 상자) */
 export function WatchCard({ compact }: { compact?: boolean }) {
   const w = useGame((g) => g.watch);
+  const boxes = useGame((g) => g.watchBoxes ?? 0);
   const playing = useStore(panel, (s) => s.playing && s.hasVideo && s.mode !== 'hidden');
   const [, force] = useState(0);
+  const [prize, setPrize] = useState<{ amount: number; tier: number; release: () => void; n: number } | null>(null);
+  const [opening, setOpening] = useState(false);
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => force((n) => n + 1), 1000);
@@ -249,31 +262,62 @@ export function WatchCard({ compact }: { compact?: boolean }) {
   }, [playing]);
   const now = Date.now();
   const t = watchToday({ watch: w } as Parameters<typeof watchToday>[0], now);
-  const full = WATCH_STEP_SEC * WATCH_STEPS;
+  const full = WATCH_BOX_SEC;
   // 서버 기록 + 마지막 신호 뒤 지난 시간 (화면 표시용 추정)
   const live = playing && t.at ? Math.min(WATCH_GAP, (now - t.at) / 1000) : 0;
   const sec = Math.min(full, t.sec + live);
-  const done = t.paid >= WATCH_STEPS;
+  const done = !!t.box;
   const mm = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-  const nextAt = WATCH_STEP_SEC * (t.paid + 1);
+  const nextAt = t.paid < WATCH_STEPS ? WATCH_STEP_SEC * (t.paid + 1) : WATCH_BOX_SEC;
+  const open = async () => {
+    if (opening) return;
+    setOpening(true);
+    const r = await send<{ amount: number }>('openWatchBox');
+    setOpening(false);
+    if (!r) return;
+    const release = hold(r.amount, 30_000);
+    setPrize({ amount: r.amount, tier: Math.max(0, BOX_TABLE.findIndex((b) => b.amount === r.amount)), release, n: Date.now() });
+  };
   return (
-    <div className={'bro-watch' + (compact ? ' compact' : '') + (playing ? ' on' : '') + (done ? ' done' : '')}>
+    <div className={'bro-watch' + (compact ? ' compact' : '') + (playing ? ' on' : '') + (done && !boxes ? ' done' : '')}>
       <div className="bw-top">
         <b>영상 시청 보너스</b>
-        <span>{done ? '오늘 30 USDT 모두 받았어요' : playing ? `시청 중 · 다음 보너스까지 ${mm(Math.max(0, nextAt - sec))}` : '영상을 틀면 시간이 쌓여요'}</span>
+        <span>
+          {done ? '오늘 보너스를 모두 받았어요' : playing ? `시청 중 · 다음 보너스까지 ${mm(Math.max(0, nextAt - sec))}` : '영상을 틀면 시간이 쌓여요'}
+        </span>
       </div>
       <div className="bw-bar">
         <i style={{ width: (sec / full) * 100 + '%' }} />
         {Array.from({ length: WATCH_STEPS }, (_, k) => (
-          <em key={k} className={t.paid > k ? 'got' : ''} style={{ left: ((k + 1) / WATCH_STEPS) * 100 + '%' }}>
+          <em key={k} className={t.paid > k ? 'got' : ''} style={{ left: ((WATCH_STEP_SEC * (k + 1)) / full) * 100 + '%' }}>
             +{WATCH_REWARD}
           </em>
         ))}
+        <em className={'box' + (done ? ' got' : '')} style={{ left: '100%' }}>
+          <I.Gift size={12} /> 상자
+        </em>
       </div>
+      {boxes > 0 && (
+        <button className="btn-accent bw-open" disabled={opening} onClick={open}>
+          <I.Gift size={16} /> 보너스 상자 열기{boxes > 1 ? ` (${boxes})` : ''}
+        </button>
+      )}
       {!compact && (
         <small className="muted">
-          오늘 {mm(sec)} 시청 · 어떤 사이트든 영상이 재생되면 10분마다 {WATCH_REWARD} USDT (하루 최대 {WATCH_REWARD * WATCH_STEPS} USDT, 00:00 KST 초기화)
+          오늘 {mm(sec)} 시청 · 어떤 사이트든 영상이 재생되면 10·20·30분에 {WATCH_REWARD} USDT씩, 1시간이면 랜덤박스 하나 (00:00 KST 초기화)
         </small>
+      )}
+      {prize && (
+        <BoxOpen
+          key={prize.n}
+          prize={prize.amount}
+          tier={prize.tier}
+          release={prize.release}
+          onClose={() => {
+            prize.release();
+            setPrize(null);
+          }}
+        />
       )}
     </div>
   );

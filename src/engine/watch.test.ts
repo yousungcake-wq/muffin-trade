@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newGame, watchTick, WATCH_TICK_MS } from './game';
+import { newGame, openWatchBox, watchTick, WATCH_TICK_MS } from './game';
 
 const FAIR = { serverSeed: 's', serverSeedHash: 'h', clientSeed: 'c', nonce: 0 };
 // 2026-12-08 10:00 KST
@@ -21,6 +21,23 @@ describe('watch bonus', () => {
     expect(events).toHaveLength(3);
     expect(s.watch!.paid).toBe(3);
     expect(s.ledger.filter((l) => l.kind === 'watch')).toHaveLength(3);
+    expect(s.watchBoxes ?? 0).toBe(0);
+  });
+  it('gives one box at 60 minutes that survives the day and opens once', () => {
+    const s = newGame(T0, FAIR);
+    s.balance = 0;
+    let t = T0;
+    watchTick(s, t);
+    for (let i = 0; i < 200; i++) watchTick(s, (t += WATCH_TICK_MS));
+    expect(s.watch!.sec).toBe(3600);
+    expect(s.watchBoxes).toBe(1);
+    watchTick(s, t + 86_400_000); // 다음 날에도 상자는 남는다
+    expect(s.watchBoxes).toBe(1);
+    const r = openWatchBox(s, t, 0.5);
+    expect(r.amount).toBe(20);
+    expect(s.balance).toBe(50);
+    expect(s.watchBoxes).toBe(0);
+    expect(() => openWatchBox(s, t, 0.5)).toThrow();
   });
   it('ignores long gaps and caps each tick', () => {
     const s = newGame(T0, FAIR);

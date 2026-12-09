@@ -102,6 +102,9 @@ export class RelicDO extends DurableObject<Env> {
     if (r.ok && r.v.credit) this.notify(r.v.seller);
     return r;
   }
+  grind(u: string, ids: string[]) {
+    return this.run((b, now) => b.grind(u, ids, now, rnd));
+  }
   avatar(u: string, id: string | null) {
     return this.run((b) => b.setAvatar(u, id));
   }

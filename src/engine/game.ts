@@ -509,11 +509,14 @@ export function claimAttendance(s: GameState, now: number): GameEvent {
 
 // ── 영상 시청 보너스 ──────────────────────────────────────────
 // 브라우저에서 영상이 재생되는 동안 화면이 30초마다 신호를 보낸다. 서버는 신호 사이 시간을
-// (최대 WATCH_GAP 까지) 오늘 시청 시간으로 더하고, 10·20·30분에 10 USDT 씩 준다.
+// (최대 WATCH_GAP 까지) 오늘 시청 시간으로 더하고, 10·20·30분에 10 USDT 씩,
+// 1시간이 되면 보너스 상자(파산 랜덤박스와 같은 표) 하나를 준다. 상자는 날이 바뀌어도 남는다.
 
 export const WATCH_STEP_SEC = 600;
 export const WATCH_REWARD = 10;
 export const WATCH_STEPS = 3;
+/** 이만큼 보면 보너스 상자 (초) */
+export const WATCH_BOX_SEC = 3600;
 /** 신호 하나로 인정하는 최대 시간 (초). 이보다 오래 끊겼다 오면 0 부터 다시 잰다 */
 export const WATCH_GAP = 35;
 export const WATCH_TICK_MS = 30_000;
@@ -527,7 +530,7 @@ export function watchToday(s: GameState, now: number) {
 export function watchTick(s: GameState, now: number): GameEvent | { sec: number; paid: number } {
   const w = { ...watchToday(s, now) };
   const gap = (now - w.at) / 1000;
-  if (w.at && gap > 0 && gap <= WATCH_GAP + 10) w.sec = Math.min(WATCH_STEP_SEC * WATCH_STEPS, w.sec + Math.min(gap, WATCH_GAP));
+  if (w.at && gap > 0 && gap <= WATCH_GAP + 10) w.sec = Math.min(WATCH_BOX_SEC, w.sec + Math.min(gap, WATCH_GAP));
   w.at = now;
   let paid = 0;
   while (w.paid < WATCH_STEPS && w.sec >= WATCH_STEP_SEC * (w.paid + 1)) {
@@ -536,9 +539,27 @@ export function watchTick(s: GameState, now: number): GameEvent | { sec: number;
     s.balance += WATCH_REWARD;
     ledger(s, now, 'watch', WATCH_REWARD, `영상 시청 ${w.paid * 10}분 보너스`);
   }
+  let box = false;
+  if (!w.box && w.sec >= WATCH_BOX_SEC) {
+    w.box = true;
+    box = true;
+    s.watchBoxes = (s.watchBoxes ?? 0) + 1;
+  }
   s.watch = w;
-  if (paid) return { kind: 'success', text: `영상 시청 ${w.paid * 10}분 보너스 +${paid} USDT${w.paid >= WATCH_STEPS ? ' · 오늘 보너스를 모두 받았어요' : ''}` };
+  if (box) return { kind: 'success', text: '영상 1시간 시청 · 보너스 상자를 열 수 있어요!' };
+  if (paid) return { kind: 'success', text: `영상 시청 ${w.paid * 10}분 보너스 +${paid} USDT` };
   return { sec: w.sec, paid: w.paid };
+}
+
+/** 영상 1시간 보너스 상자 (파산 · 하루 한도와 상관없음) */
+export function openWatchBox(s: GameState, now: number, r: number): { amount: number; event: GameEvent } {
+  if (!(s.watchBoxes ?? 0)) throw new GameError('열 수 있는 시청 보너스 상자가 없어요. 영상을 1시간 보면 하나 생겨요.');
+  s.watchBoxes = (s.watchBoxes ?? 0) - 1;
+  const prize = pickWeighted(BOX_TABLE, r).amount;
+  s.balance += prize;
+  s.stats.boxesOpened++;
+  ledger(s, now, 'watch', prize, '영상 시청 1시간 상자');
+  return { amount: prize, event: { kind: 'success', text: `시청 보너스 상자 · ${prize.toLocaleString()} USDT!` } };
 }
 
 export function boxesOpenedToday(s: GameState, now: number) {

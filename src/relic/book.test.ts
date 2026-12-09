@@ -94,6 +94,39 @@ describe('Relic book', () => {
     expect(() => b.setShowcase('a', [r.id])).toThrow(/숨긴/);
   });
 
+  it('grind: 5 of mine → 1 free relic, outside the daily limits, keeps resale lock', () => {
+    const b = new RelicBook();
+    // 4명이 4개씩 + a 가 4개 → 오늘 수량 끝
+    for (let u = 0; u < 4; u++) for (let i = 0; i < 4; i++) b.draw('u' + u, T, rnd);
+    const mine = Array.from({ length: 4 }, () => b.draw('a', T, rnd));
+    expect(b.status('a', T).left).toBe(0);
+    // 다섯 번째는 사서 채운다 (잠금 걸림)
+    const other = [...b.relics.values()].find((r) => r.owner === 'u0')!;
+    b.list('u0', other.id, 5, T);
+    b.buy('a', other.id, 5, T);
+    b.setAvatar('a', mine[0].id);
+    b.setShowcase('a', [mine[1].id, null, null, null, null, null]);
+    const ids = [...mine.map((r) => r.id), other.id];
+    expect(() => b.grind('a', ids.slice(0, 4), T, rnd)).toThrow(/5개/);
+    expect(() => b.grind('a', [...ids.slice(0, 4), ids[0]], T, rnd)).toThrow(/5개/);
+    expect(() => b.grind('u1', ids, T, rnd)).toThrow(/내 유물/);
+    b.list('a', mine[2].id, 100, T);
+    expect(() => b.grind('a', ids, T, rnd)).toThrow(/판매 중/);
+    b.unlist('a', mine[2].id);
+    const before = b.relics.size;
+    const r = b.grind('a', ids, T + 1000, rnd);
+    expect(r.owner).toBe('a');
+    expect(r.via).toBe('grind');
+    expect(b.relics.size).toBe(before - 4);
+    for (const id of ids) expect(b.relics.has(id)).toBe(false);
+    expect(r.lockUntil).toBe(T + RELIC_RESALE_LOCK);
+    const p = b.profile('a', 'a');
+    expect(p.avatar).toBeUndefined();
+    expect(p.show.every((x) => x === null)).toBe(true);
+    expect(b.status('a', T).mine).toBe(4);
+    expect(b.dirty.has('r:' + ids[0])).toBe(true);
+  });
+
   it('survives a snapshot round trip', () => {
     const b = new RelicBook();
     const r = b.draw('a', T, rnd);

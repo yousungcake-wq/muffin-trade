@@ -11,6 +11,7 @@ import {
   BACKDROPS,
   MATERIALS,
   RELIC_DAILY,
+  RELIC_GRIND,
   RELIC_PER_USER,
   RELIC_PRICE,
   RELIC_PRICE_MAX,
@@ -155,6 +156,23 @@ export class RelicBook {
     this.day.minted++;
     this.day.by[user] = (this.day.by[user] ?? 0) + 1;
     return this.mint(user, 'draw', now, rnd);
+  }
+
+  /** 갈아버리기: 내 유물 RELIC_GRIND 개를 없애고 무료로 1번 뽑는다. 하루 수량 · 1인 한도에 들어가지 않는다.
+   *  갈린 것 중 재판매 잠금이 남은 게 있으면 새 유물이 그 잠금을 이어받는다 (잠금 우회 방지) */
+  grind(user: string, ids: string[], now: number, rnd: Rnd): Relic {
+    if (!Array.isArray(ids) || ids.length !== RELIC_GRIND || new Set(ids).size !== RELIC_GRIND) throw new RelicError(`서로 다른 유물 ${RELIC_GRIND}개를 골라 주세요.`);
+    const list = ids.map((id) => this.own(user, id));
+    if (list.some((r) => r.price !== undefined)) throw new RelicError('판매 중인 유물은 갈 수 없어요. 판매를 먼저 취소해 주세요.');
+    const lock = Math.max(0, ...list.map((r) => r.lockUntil ?? 0));
+    for (const r of list) {
+      this.detach(user, r.id);
+      this.relics.delete(r.id);
+      this.touch(r);
+    }
+    const r = this.mint(user, 'grind', now, rnd);
+    if (lock > now) r.lockUntil = lock;
+    return r;
   }
 
   private own(user: string, id: string): Relic {

@@ -3,14 +3,13 @@ import { PageHead } from './Games';
 import { Empty, Tabs } from '../components/Common';
 import { I } from '../components/Icons';
 import { RelicArt } from '../relic/RelicArt';
-import { Avatar, GradeTag, RelicSheet, RelicTile, sellerName } from '../relic/ui';
+import { Avatar, RelicReveal, RelicSheet, RelicTile, revealFx, sellerName } from '../relic/ui';
 import { relicDraw, relicMarket, relicSearch, relicStatus, type MarketPage, type MarketSort, type RelicStatus } from '../relic/api';
-import { GRADES, MATERIALS, RELIC_PER_USER, RELIC_PRICE, TYPES, gradeOf, gradePct, type Relic } from '../relic/catalog';
+import { GRADES, MATERIALS, RELIC_PER_USER, RELIC_PRICE, TYPES, gradePct, type Relic } from '../relic/catalog';
 import { fmtUsd } from '../lib/format';
 import { fmtDuration } from '../lib/time';
 import { goUser, useGame, useNow } from '../ui';
 import { sfx } from '../fx/sound';
-import { celebrate, flash, shake, vibrate } from '../fx/fx';
 
 type Tab = 'draw' | 'market' | 'find';
 const TAB_KEY = 'muffin-trade:relic:tab';
@@ -79,13 +78,8 @@ function DrawTab() {
     setBusy(false);
     void load();
     if (!r) return;
-    const gi = gradeOf(r.model);
     setGot(r);
-    flash(GRADES[gi].color + '88');
-    shake(Math.min(3, 1 + Math.floor(gi / 2)));
-    vibrate(gi >= 4 ? [80, 40, 80, 40, 200] : [40, 30, 60]);
-    if (gi >= 2) celebrate({ amount: 0, mult: [1, 1, 3, 6, 20, 100][gi], noCombo: true, noBanner: true, tier: (gi >= 4 ? 4 : 3) as 3 | 4 });
-    else sfx.win(1, 1);
+    revealFx(r);
   };
 
   const p = {
@@ -125,7 +119,8 @@ function DrawTab() {
             {poor && !soldOut && !myOut && <small>잔고가 부족해요</small>}
           </button>
           <p className="muted rl-note">
-            남은 수량은 자정에 시스템이 뽑아 거래소에 400–1,000 USDT로 올려요. 늦으면 거래소에서만 구할 수 있어요.
+            남은 수량은 자정에 시스템이 뽑아 거래소에 400–1,000 USDT로 올려요. 늦으면 거래소에서만 구할 수 있어요.<br />
+            유물 5개를 갈면 무료로 1번 더 뽑을 수 있어요 (내 계정 → 보유 유물 → 갈아버리기, 하루 수량과 별개).
           </p>
         </div>
       </section>
@@ -157,28 +152,7 @@ function DrawTab() {
         </div>
       </section>
 
-      {got && (
-        <div className="rl-reveal" onClick={() => setGot(null)}>
-          <div className="rl-reveal-card" style={{ ['--gc' as string]: GRADES[gradeOf(got.model)].color }} onClick={(e) => e.stopPropagation()}>
-            <div className="rl-rays" />
-            <GradeTag model={got.model} />
-            <div className="rl-reveal-art">
-              <RelicArt r={got} size="100%" />
-            </div>
-            <b className="rl-reveal-name">
-              {MATERIALS[got.model].name} {TYPES[got.type].name} <span>#{got.no}</span>
-            </b>
-            <div className="rl-row2">
-              <button className="btn-ghost" onClick={() => (setView(got), setGot(null))}>
-                자세히
-              </button>
-              <button className="btn-accent" onClick={() => setGot(null)}>
-                확인
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {got && <RelicReveal r={got} onClose={() => setGot(null)} onDetail={() => (setView(got), setGot(null))} />}
       {view && <RelicSheet r={view} onClose={() => setView(null)} />}
     </div>
   );

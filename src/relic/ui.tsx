@@ -27,6 +27,8 @@ import {
 } from './catalog';
 import { mine, relicAvatar, relicBuy, relicHide, relicList, relicShowcase, relicUnlist } from './api';
 import { useStore } from '../lib/store';
+import { sfx } from '../fx/sound';
+import { celebrate, flash, shake, vibrate } from '../fx/fx';
 
 export const sellerName = (u: string) => (u === SYSTEM_SELLER ? 'MuffinX' : u);
 const pctTxt = (p: number) => (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + '%';
@@ -42,13 +44,14 @@ export function GradeTag({ model, small }: { model: number; small?: boolean }) {
 }
 
 /** 목록 칸 */
-export function RelicTile({ r, onClick, sub, badge }: { r: Relic; onClick?: () => void; sub?: React.ReactNode; badge?: React.ReactNode }) {
+export function RelicTile({ r, onClick, sub, badge, sel, dim }: { r: Relic; onClick?: () => void; sub?: React.ReactNode; badge?: React.ReactNode; sel?: boolean; dim?: boolean }) {
   const g = GRADES[gradeOf(r.model)];
   return (
-    <button className={'rl-tile g-' + g.key + (r.hidden ? ' hid' : '')} style={{ ['--gc' as string]: g.color }} onClick={onClick}>
+    <button className={'rl-tile g-' + g.key + (r.hidden || dim ? ' hid' : '') + (sel ? ' sel' : '')} style={{ ['--gc' as string]: g.color }} onClick={onClick}>
       <div className="rl-tile-art">
         <RelicArt r={r} size="100%" />
         {badge && <span className="rl-tile-badge">{badge}</span>}
+        {sel && <span className="rl-tile-check"><I.Check size={16} /></span>}
       </div>
       <div className="rl-tile-name">
         <b>{TYPES[r.type].name}</b>
@@ -134,7 +137,7 @@ export function RelicSheet({ r, onClose, onChanged }: { r: Relic; onClose: () =>
           <button className="link-btn" onClick={() => (onClose(), goUser(r.owner))}>
             {sellerName(r.owner)}
           </button>
-          <span className="muted">· {r.via === 'system' ? '시스템 발행' : '뽑기 발행'}</span>
+          <span className="muted">· {r.via === 'system' ? '시스템 발행' : r.via === 'grind' ? '갈아서 발행' : '뽑기 발행'}</span>
         </div>
 
         {isMine ? (
@@ -215,6 +218,43 @@ function Attr({ k, v, p }: { k: string; v: string; p: number }) {
       <span className="muted">{k}</span>
       <b>{v}</b>
       <span className="rl-pct">{pctTxt(p)}</span>
+    </div>
+  );
+}
+
+/** 새 유물이 나왔을 때 등급만큼 화면 효과 */
+export function revealFx(r: Relic) {
+  const gi = gradeOf(r.model);
+  flash(GRADES[gi].color + '88');
+  shake(Math.min(3, 1 + Math.floor(gi / 2)));
+  vibrate(gi >= 4 ? [80, 40, 80, 40, 200] : [40, 30, 60]);
+  if (gi >= 2) celebrate({ amount: 0, mult: [1, 1, 3, 6, 20, 100][gi], noCombo: true, noBanner: true, tier: (gi >= 4 ? 4 : 3) as 3 | 4 });
+  else sfx.win(1, 1);
+}
+
+/** 뽑기 결과 카드 */
+export function RelicReveal({ r, onClose, onDetail, title }: { r: Relic; onClose: () => void; onDetail?: () => void; title?: string }) {
+  return (
+    <div className="rl-reveal" onClick={onClose}>
+      <div className="rl-reveal-card" style={{ ['--gc' as string]: GRADES[gradeOf(r.model)].color }} onClick={(e) => e.stopPropagation()}>
+        <div className="rl-rays" />
+        {title && <small className="rl-reveal-title">{title}</small>}
+        <GradeTag model={r.model} />
+        <div className="rl-reveal-art">
+          <RelicArt r={r} size="100%" />
+        </div>
+        <b className="rl-reveal-name">
+          {MATERIALS[r.model].name} {TYPES[r.type].name} <span>#{r.no}</span>
+        </b>
+        <div className="rl-row2">
+          <button className="btn-ghost" onClick={onDetail ?? onClose}>
+            자세히
+          </button>
+          <button className="btn-accent" onClick={onClose}>
+            확인
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -471,6 +471,8 @@ export class UserDO extends DurableObject<Env> {
           return done(await R.avatar(me, a.id ? str(a.id) : null));
         case 'relic.showcase':
           return done(await R.showcase(me, Array.isArray(a.ids) ? a.ids.map((x) => (typeof x === 'string' ? x.slice(0, 40) : null)) : []));
+        case 'relic.grind':
+          return done(await R.grind(me, Array.isArray(a.ids) ? a.ids.slice(0, 10).map((x) => str(x)) : []));
         case 'relic.hide':
           return done(await R.hide(me, str(a.id), !!a.hidden));
         case 'relic.draw':

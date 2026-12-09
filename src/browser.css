@@ -429,6 +429,26 @@ input.switch:checked::after {
   background: var(--accent);
   color: var(--accent-ink);
 }
+.bw-bar em.box {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #3a2c55;
+  color: #d9b8ff;
+}
+.bw-bar em.box.got {
+  background: #b06cff;
+  color: #fff;
+}
+.bw-open {
+  height: 40px;
+  animation: bw-pulse 1.6s ease-in-out infinite;
+}
+@keyframes bw-pulse {
+  50% {
+    box-shadow: 0 0 0 4px var(--accent-glow);
+  }
+}
 .bro-watch small {
   font-size: 12px;
   line-height: 1.45;

@@ -970,3 +970,64 @@ small.center {
     padding: 12px;
   }
 }
+
+/* 갈아버리기 */
+.pf-grind-btn {
+  color: #ff9a6b;
+}
+.rl-tile.sel {
+  border-color: #ff7a45;
+  box-shadow: 0 0 0 2px #ff7a45, 0 0 22px -6px #ff7a45;
+}
+.rl-tile-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ff7a45;
+  color: #fff;
+}
+.pf-grind-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-panel);
+  background: #2a1b17;
+  border: 1px solid rgba(255, 122, 69, 0.45);
+  box-shadow: 0 10px 30px -10px #000;
+}
+.pf-grind-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.pf-grind-info b {
+  font-size: 16px;
+  color: #ff9a6b;
+}
+.pf-grind-info span {
+  font-size: 12px;
+}
+.pf-grind-bar .btn-accent.danger {
+  background: #ff5c3c;
+  color: #fff;
+}
+.rl-reveal-title {
+  color: #ff9a6b;
+  font-weight: 700;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .pf-grind-bar {
+    bottom: calc(68px + var(--sab));
+  }
+}

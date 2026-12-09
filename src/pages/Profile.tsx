@@ -3,12 +3,13 @@ import { PageHead } from './Games';
 import { Empty } from '../components/Common';
 import { I } from '../components/Icons';
 import { useStore } from '../lib/store';
+import { sfx } from '../fx/sound';
 import { net } from '../net/client';
 import { go, useUi } from '../ui';
 import { RelicArt } from '../relic/RelicArt';
-import { Avatar, RelicSheet, RelicTile } from '../relic/ui';
-import { avatarOf, loadMine, mine, relicProfile, relicShowcase, type RelicProfile } from '../relic/api';
-import { GRADES, MATERIALS, SHOWCASE, TYPES, collection, gradeOf, showcaseSet, type Relic } from '../relic/catalog';
+import { Avatar, RelicReveal, RelicSheet, RelicTile, revealFx } from '../relic/ui';
+import { avatarOf, loadMine, mine, relicGrind, relicProfile, relicShowcase, type RelicProfile } from '../relic/api';
+import { GRADES, MATERIALS, RELIC_GRIND, SHOWCASE, TYPES, collection, gradeOf, showcaseSet, type Relic } from '../relic/catalog';
 
 type Sort = 'new' | 'grade' | 'type';
 
@@ -23,6 +24,11 @@ export function ProfilePage() {
   const [pick, setPick] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>('new');
   const [loaded, setLoaded] = useState(false);
+  // 갈아버리기: 고른 유물 id (null 이면 꺼짐)
+  const [grind, setGrind] = useState<string[] | null>(null);
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [got, setGot] = useState<Relic | null>(null);
 
   const load = useCallback(async () => {
     if (isMe) await loadMine();
@@ -46,6 +52,25 @@ export function ProfilePage() {
   const sorted = [...relics].sort((a, b) =>
     sort === 'grade' ? b.model - a.model || a.type - b.type : sort === 'type' ? a.type - b.type || b.model - a.model : b.mintedAt - a.mintedAt,
   );
+
+  const grindable = relics.filter((r) => r.price === undefined);
+  const toggleGrind = (r: Relic) => {
+    if (!grind || r.price !== undefined) return;
+    setSure(false);
+    setGrind(grind.includes(r.id) ? grind.filter((x) => x !== r.id) : grind.length < RELIC_GRIND ? [...grind, r.id] : grind);
+  };
+  const doGrind = async () => {
+    if (!grind || grind.length !== RELIC_GRIND || busy) return;
+    setBusy(true);
+    sfx.drop();
+    const r = await relicGrind(grind);
+    setBusy(false);
+    setSure(false);
+    if (!r) return;
+    setGrind(null);
+    setGot(r);
+    revealFx(r);
+  };
 
   const place = async (slot: number, r: Relic | null) => {
     if (!my) return;
@@ -131,6 +156,11 @@ export function ProfilePage() {
       <section className="pf-sec">
         <div className="pf-sec-head">
           <h3>보유 유물</h3>
+          {isMe && !grind && grindable.length >= RELIC_GRIND && (
+            <button className="btn-ghost sm pf-grind-btn" onClick={() => setGrind([])}>
+              <I.Flame size={14} /> 갈아버리기
+            </button>
+          )}
           <div className="mini-seg">
             {(['new', 'grade', 'type'] as Sort[]).map((k) => (
               <button key={k} className={sort === k ? 'on' : ''} onClick={() => setSort(k)}>
@@ -149,7 +179,9 @@ export function ProfilePage() {
               <RelicTile
                 key={r.id}
                 r={r}
-                onClick={() => setView(r)}
+                onClick={() => (grind ? toggleGrind(r) : setView(r))}
+                sel={!!grind?.includes(r.id)}
+                dim={!!grind && r.price !== undefined}
                 badge={r.hidden ? <I.EyeOff size={12} /> : r.price !== undefined ? '판매 중' : p?.avatar === r.id ? '대표' : undefined}
               />
             ))}
@@ -157,6 +189,23 @@ export function ProfilePage() {
         )}
       </section>
 
+      {grind && (
+        <div className="pf-grind-bar">
+          <div className="pf-grind-info">
+            <b>
+              {grind.length} / {RELIC_GRIND}
+            </b>
+            <span className="muted">{sure ? '고른 유물은 영영 사라져요' : `${RELIC_GRIND}개를 갈면 무료 뽑기 1번`}</span>
+          </div>
+          <button className="btn-ghost" onClick={() => (setGrind(null), setSure(false))}>
+            취소
+          </button>
+          <button className={'btn-accent' + (sure ? ' danger' : '')} disabled={grind.length !== RELIC_GRIND || busy} onClick={() => (sure ? doGrind() : setSure(true))}>
+            {sure ? '정말 갈기' : '갈기'}
+          </button>
+        </div>
+      )}
+      {got && <RelicReveal r={got} title="갈아버리기 · 무료 뽑기" onClose={() => setGot(null)} onDetail={() => (setView(got), setGot(null))} />}
       {view && <RelicSheet r={byId.get(view.id) ?? view} onClose={() => setView(null)} onChanged={load} />}
       {pick !== null && my && (
         <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && setPick(null)}>

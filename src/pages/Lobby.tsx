@@ -7,6 +7,9 @@ import { canAttend, claimAttendance, canOpenBox, nextAttendAt } from '../engine/
 import { DAILY_REWARD } from '../engine/config';
 import { fmtDuration } from '../lib/time';
 import { fmtPrice } from '../lib/format';
+import { isNative, openExternal } from '../native';
+import { RELEASES } from './Browser';
+import { WATCH_REWARD, WATCH_STEPS } from '../engine/game';
 
 /** 상단 프로모션 배너 3장 */
 function Promos() {
@@ -126,6 +129,32 @@ export function LobbyPage() {
   return (
     <div className="page-wide lobby">
       <Promos />
+      <div className={'lobby-strip' + (isNative ? ' one' : '')}>
+        <a className="strip-card relic" href={hrefOf('relic')} onClick={(e) => (e.preventDefault(), go('relic'))}>
+          <span className="sc-ic">
+            <I.Gem size={22} />
+          </span>
+          <span className="sc-body">
+            <b>Relic · 오늘의 유물</b>
+            <small>하루 20개 한정 · 도감을 채워 보세요</small>
+          </span>
+          <I.ChevronRight size={18} />
+        </a>
+        {!isNative && (
+          <button className="strip-card install" onClick={() => openExternal(RELEASES)}>
+            <span className="sc-ic">
+              <I.Gift size={22} />
+            </span>
+            <span className="sc-body">
+              <b>앱 설치하고 영상 보면 보상</b>
+              <small>
+                하루 {WATCH_REWARD * WATCH_STEPS} USDT + 1시간 시청 랜덤박스
+              </small>
+            </span>
+            <span className="btn-accent sm">앱 받기</span>
+          </button>
+        )}
+      </div>
       <section>
         <SecHead icon={<I.Dice size={18} />} title="카지노" sub="RTP 98–99% · 공정성 검증" more="games" />
         <div className="thumb-row">

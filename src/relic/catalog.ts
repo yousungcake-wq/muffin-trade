@@ -18,6 +18,8 @@ export const RELIC_PRICE_MIN = 1;
 export const RELIC_PRICE_MAX = 1_000_000;
 /** 거래소에서 산 유물은 이 시간 동안 다시 팔 수 없다 */
 export const RELIC_RESALE_LOCK = 24 * 3600_000;
+/** 갈아버리기: 이만큼 갈면 무료 뽑기 1번 (하루 20개 · 1인 4개와 별개) */
+export const RELIC_GRIND = 5;
 /** 계정에 진열하는 칸 */
 export const SHOWCASE = 6;
 /** 시스템 판매자 이름 */
@@ -173,7 +175,7 @@ export interface Relic {
   owner: string;
   mintedAt: number;
   /** 발행 경로: 뽑기 · 시스템(남은 수량) */
-  via: 'draw' | 'system';
+  via: 'draw' | 'system' | 'grind';
   /** 판매 중이면 가격 */
   price?: number;
   listedAt?: number;

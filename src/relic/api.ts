@@ -53,6 +53,7 @@ export const relicUnlist = (id: string) => after(send<Relic>('relic.unlist', { i
 export const relicAvatar = (id: string | null) => after(send('relic.avatar', { id }));
 export const relicShowcase = (ids: (string | null)[]) => after(send('relic.showcase', { ids }));
 export const relicHide = (id: string, hidden: boolean) => after(send<Relic>('relic.hide', { id, hidden }));
+export const relicGrind = (ids: string[]) => after(send<Relic>('relic.grind', { ids }));
 
 /** 대표 유물 */
 export const avatarOf = (p: RelicProfile | null | undefined) => (p?.avatar ? p.relics.find((r) => r.id === p.avatar) ?? null : null);
