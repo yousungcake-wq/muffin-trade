@@ -9,6 +9,14 @@ export const BANKRUPT_THRESHOLD = 5;
 
 export const MAX_LEVERAGE = 125;
 export const DEFAULT_LEVERAGE = 20;
+/** 동시에 걸어 둘 수 있는 지정가 주문 수 (전체) */
+export const MAX_ORDERS = 50;
+/** 심볼별 레버리지 설정을 기억하는 최대 개수 (넘으면 쓰지 않는 것부터 잊음) */
+export const MAX_LEVERAGE_KEYS = 30;
+/** 동시에 열어 둘 수 있는 바이너리 수 */
+export const MAX_BINARY = 20;
+/** 포지션 · 주문을 동시에 가질 수 있는 종목 수 */
+export const MAX_SYMBOLS = 30;
 
 /**
  * 레버리지 구간별 최대 증거금 (USDT).

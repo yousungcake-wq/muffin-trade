@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { newGame } from '../../src/engine/game';
+import { newGame, pruneLeverage } from '../../src/engine/game';
+import { MAX_BINARY, MAX_LEVERAGE_KEYS, MAX_ORDERS, MAX_SYMBOLS } from '../../src/engine/config';
+import { market } from './market';
+import { GameError } from '../../src/engine/game';
 import { newFair } from '../../src/casino/fair';
 import type { GameState } from '../../src/engine/types';
 import { OPS, SEED_EPOCH, getOp, refreshSeed } from './ops';
@@ -12,6 +15,7 @@ const mk: Market = {
   priceAt: async () => 100,
   range: async () => [],
   trades: async () => [],
+  listed: async (s) => s !== 'ZZZZUSDT',
 };
 
 async function fresh(balance = 100): Promise<GameState> {
@@ -115,5 +119,52 @@ describe('server ops', () => {
     for (let i = 0; i < 5; i++) await run(s, 'dice', { amount: 1, target: 50, over: true });
     expect(s.fair.nonce).toBe(5);
     expect(new Set(s.bets.map((b) => b.nonce)).size).toBe(5);
+  });
+
+  it('지정가 주문 수·종목 수에 상한이 있다 (응답 증폭 방지)', async () => {
+    const s = await fresh(1e7);
+    const lim = (symbol: string) => run(s, 'placeOrder', { symbol, side: 'long', type: 'limit', notional: 10, price: 50, leverage: 1 });
+    for (let i = 0; i < MAX_SYMBOLS; i++) await lim(`S${String.fromCharCode(65 + (i % 26))}${i}USDT`);
+    await expect(lim('NEWCOINUSDT')).rejects.toThrow(GameError);
+    while (s.orders.length < MAX_ORDERS) await lim('SA0USDT');
+    await expect(lim('SA0USDT')).rejects.toThrow(GameError);
+    expect(s.orders).toHaveLength(MAX_ORDERS);
+  });
+
+  it('바이너리 동시 진행 수에 상한이 있다', async () => {
+    const s = await fresh(1e6);
+    const open = () => run(s, 'openBinary', { symbol: 'BTCUSDT', direction: 'up', amount: 1, durationMs: 60_000 });
+    for (let i = 0; i < MAX_BINARY; i++) await open();
+    await expect(open()).rejects.toThrow(GameError);
+  });
+
+  it('레버리지 설정은 오래된 것부터 정리된다', async () => {
+    const s = await fresh();
+    for (let i = 0; i < 200; i++) s.leverage[`X${i}USDT`] = 5;
+    pruneLeverage(s);
+    expect(Object.keys(s.leverage).length).toBeLessThanOrEqual(MAX_LEVERAGE_KEYS);
+    await run(s, 'setLeverage', { symbol: 'BTCUSDT', leverage: 7 });
+    expect(s.leverage.BTCUSDT).toBe(7);
+    expect(Object.keys(s.leverage).length).toBeLessThanOrEqual(MAX_LEVERAGE_KEYS);
+  });
+
+  it('상장되지 않은 심볼은 500 이 아니라 안내 오류로 막힌다', async () => {
+    const s = await fresh();
+    await expect(run(s, 'placeOrder', { symbol: 'ZZZZUSDT', side: 'long', type: 'market', notional: 10, leverage: 1 })).rejects.toThrow(GameError);
+    await expect(run(s, 'setLeverage', { symbol: 'ZZZZUSDT', leverage: 3 })).rejects.toThrow(GameError);
+    await expect(run(s, 'openBinary', { symbol: 'ZZZZUSDT', direction: 'up', amount: 1, durationMs: 60_000 })).rejects.toThrow(GameError);
+    expect(s.leverage.ZZZZUSDT).toBeUndefined();
+  });
+
+  it('거래소 응답이 실패해도 GameError 로 바뀐다', async () => {
+    const orig = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () => new Response('nope', { status: 400 })) as typeof fetch;
+      await expect(market.price('QQQQUSDT')).rejects.toThrow(GameError);
+      globalThis.fetch = (async () => { throw new Error('down'); }) as typeof fetch;
+      await expect(market.price('QQQQUSDT')).rejects.toThrow(GameError);
+    } finally {
+      globalThis.fetch = orig;
+    }
   });
 });

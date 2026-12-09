@@ -396,6 +396,8 @@ export class UserDO extends DurableObject<Env> {
         if (!op) throw new GameError('알 수 없는 요청이에요.');
         // 유출됐을 수 있는 시드는 새 판을 시작하기 전에 갈아 끼운다
         await refreshSeed(d);
+        // 예전에 무제한으로 쌓였을 수 있는 레버리지 설정 정리
+        G.pruneLeverage(d);
         result = await op(d, msg.args, { now, mk: market });
         // 응답에 현재 서버 시드가 섞여 나가지 않도록 마지막으로 확인
         if (result === d || (result !== undefined && d.fair.serverSeed.length > 0 && JSON.stringify(result).includes(d.fair.serverSeed))) {

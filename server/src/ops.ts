@@ -25,6 +25,12 @@ type Op = (s: GameState, a: unknown, c: Ctx) => unknown;
 const bad = (what = '요청'): never => {
   throw new GameError(`${what}을(를) 확인해 주세요.`);
 };
+/** 새로 거래를 여는 요청: 형식 + 실제 상장 여부까지 확인 */
+async function tradable(mk: Market, v: unknown) {
+  const symbol = checkSymbol(v);
+  if (!(await mk.listed(symbol))) throw new GameError('거래할 수 없는 종목이에요.');
+  return symbol;
+}
 const obj = (a: unknown) => (a && typeof a === 'object' && !Array.isArray(a) ? (a as Record<string, unknown>) : bad());
 const num = (v: unknown, what = '값') => (typeof v === 'number' && Number.isFinite(v) ? v : bad(what));
 const int = (v: unknown, what = '값') => (Number.isInteger(v) ? (v as number) : bad(what));
@@ -61,7 +67,7 @@ const OPS_TABLE: Record<string, Op> = {
   // ── 선물 ──
   async placeOrder(s, a, { now, mk }) {
     const o = obj(a);
-    const symbol = checkSymbol(o.symbol);
+    const symbol = await tradable(mk, o.symbol);
     const input: G.OrderInput = {
       symbol,
       side: oneOf(o.side, SIDES, '방향'),
@@ -110,16 +116,16 @@ const OPS_TABLE: Record<string, Op> = {
     G.setTpSl(s, symbol, tp && tp > 0 ? tp : undefined, sl && sl > 0 ? sl : undefined, await mk.price(symbol));
     return true;
   },
-  setLeverage(s, a) {
+  async setLeverage(s, a, { mk }) {
     const o = obj(a);
-    G.setLeverage(s, checkSymbol(o.symbol), int(o.leverage, '레버리지'));
+    G.setLeverage(s, await tradable(mk, o.symbol), int(o.leverage, '레버리지'));
     return true;
   },
 
   // ── 바이너리 ──
   async openBinary(s, a, { now, mk }) {
     const o = obj(a);
-    const symbol = checkSymbol(o.symbol);
+    const symbol = await tradable(mk, o.symbol);
     const durationMs = num(o.durationMs, '만기');
     if (!BINARY_DURATIONS.some((d) => d.ms === durationMs)) bad('만기');
     const strike = await mk.price(symbol);

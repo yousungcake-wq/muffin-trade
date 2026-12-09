@@ -36,7 +36,7 @@ export interface Sync {
 /** 최신순 목록은 새 항목만 보낸다 */
 export const LISTS = { bets: 500, trades: 300, ledger: 300 } as const;
 type ListKey = keyof typeof LISTS;
-const isList = (k: string): k is ListKey => k in LISTS;
+const isList = (k: string): k is ListKey => Object.prototype.hasOwnProperty.call(LISTS, k);
 
 export type Patch = Record<string, unknown>;
 interface Add {

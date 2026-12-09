@@ -14,6 +14,9 @@ import {
   DAILY_REWARD,
   LEVERAGE_BRACKETS,
   MAX_LEVERAGE,
+  MAX_LEVERAGE_KEYS,
+  MAX_ORDERS,
+  MAX_SYMBOLS,
   MIN_NOTIONAL,
 } from './config';
 import type { BetRecord, GameEvent, GameState, LedgerKind, Order, Position, PriceMap, Side, TradeAction } from './types';
@@ -145,6 +148,19 @@ export function setLeverage(s: GameState, symbol: string, lev: number) {
   if (s.orders.some((o) => o.symbol === symbol && !o.reduceOnly))
     throw new GameError('대기 중인 주문을 먼저 취소해 주세요.');
   s.leverage[symbol] = lev;
+  pruneLeverage(s, symbol);
+}
+
+/** 레버리지 설정은 최대 MAX_LEVERAGE_KEYS 개만 기억한다. 포지션 · 주문이 없는 오래된 것부터 지운다 */
+export function pruneLeverage(s: GameState, keep?: string) {
+  const keys = Object.keys(s.leverage);
+  let extra = keys.length - MAX_LEVERAGE_KEYS;
+  for (const k of keys) {
+    if (extra <= 0) break;
+    if (k === keep || s.positions[k] || s.orders.some((o) => o.symbol === k)) continue;
+    delete s.leverage[k];
+    extra--;
+  }
 }
 
 // ── 체결 ──────────────────────────────────────────────────────
@@ -275,6 +291,10 @@ export function placeOrder(s: GameState, input: OrderInput, last: number, now: n
   if (!(last > 0)) throw new GameError('가격 정보를 불러오는 중이에요.');
   if (!(input.notional >= MIN_NOTIONAL - EPS)) throw new GameError(`최소 주문 금액은 ${MIN_NOTIONAL} USDT 예요.`);
   const pos = s.positions[symbol];
+  if (!reduceOnly && !pos && !s.orders.some((o) => o.symbol === symbol)) {
+    const used = new Set([...Object.keys(s.positions), ...s.orders.map((o) => o.symbol)]);
+    if (used.size >= MAX_SYMBOLS) throw new GameError(`포지션 · 주문은 ${MAX_SYMBOLS}개 종목까지 동시에 가질 수 있어요.`);
+  }
   if (pos && pos.side === side && pos.leverage !== leverage)
     throw new GameError(`이미 ${pos.leverage}배 포지션이 있어요. 같은 레버리지로만 추가할 수 있어요.`);
 
@@ -325,6 +345,7 @@ export function placeOrder(s: GameState, input: OrderInput, last: number, now: n
     reduceOnly,
     createdAt: now,
   };
+  if (s.orders.length >= MAX_ORDERS) throw new GameError(`지정가 주문은 ${MAX_ORDERS}개까지 걸어 둘 수 있어요.`);
   s.orders.push(o);
   return { kind: 'info', text: `${symbol} 지정가 주문 등록 @ ${price}` };
 }

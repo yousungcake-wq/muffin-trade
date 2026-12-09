@@ -45,6 +45,8 @@ Cloudflare Worker (server/src/index.ts)
 
 - 요청 이름은 `getOp` 로 `OPS` 의 **자기 키만** 찾습니다 (`constructor` · `toString` 같은 프로토타입 이름 거부). 응답에 현재 서버 시드가 섞이면 보내지 않고 막습니다.
 - `SEED_EPOCH` (`server/src/ops.ts`) 를 올리면 모든 계정이 다음 요청 때(진행 중 게임이 없으면) 서버 시드를 강제로 새로 받습니다. 시드가 샜을 수 있는 사고 뒤에 씁니다.
+- 상태가 끝없이 커지지 않게 상한을 둡니다 (`src/engine/config.ts`): 지정가 주문 `MAX_ORDERS` 50 · 종목 `MAX_SYMBOLS` 30 · 바이너리 `MAX_BINARY` 20 · 레버리지 설정 `MAX_LEVERAGE_KEYS` 30 (넘으면 포지션·주문 없는 오래된 것부터 지움, 요청마다 `pruneLeverage`).
+- 종목은 형식(`checkSymbol`)에 더해 거래소 `exchangeInfo` 의 상장 목록(`Market.listed`, 10분 캐시)으로 확인합니다. 거래소 응답 실패는 500 이 아니라 안내 오류(GameError)로 돌려줍니다.
 
 ## 로컬 개발
 
