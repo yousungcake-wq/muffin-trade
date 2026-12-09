@@ -7,6 +7,7 @@ import { newFair } from '../../src/casino/fair';
 import type { GameState } from '../../src/engine/types';
 import { OPS, SEED_EPOCH, getOp, refreshSeed } from './ops';
 import { viewState } from './view';
+import { advanceFutures } from './tick';
 import type { Market } from './market';
 
 const mk: Market = {
@@ -166,5 +167,24 @@ describe('server ops', () => {
     } finally {
       globalThis.fetch = orig;
     }
+  });
+
+  it('진입 전 가격으로 청산되지 않는다 (진입 37분 · 청산 36분 버그)', async () => {
+    const s = await fresh(1000);
+    const t0 = Date.UTC(2026, 11, 9, 9, 30);
+    s.lastSeen = t0; // 포지션 없이 접속해 있던 시각 (예전엔 이 값이 그대로 남았다)
+    const open = t0 + 7 * 60_000 + 20_000; // 37분 20초 진입
+    s.positions.EDENUSDT = { symbol: 'EDENUSDT', side: 'long', qty: 60, entry: 0.10369, leverage: 125, margin: 0.05, openedAt: open };
+    const candle = (min: number, low: number) => ({ time: (t0 + min * 60_000) / 1000, open: 0.1037, high: 0.1038, low, close: 0.1037, volume: 1 });
+    // 36분 캔들에 청산가 아래 저가가 있었고, 진입 뒤에는 없었다
+    const range = async () => [candle(6, 0.1028), candle(7, 0.1036), candle(8, 0.1036)];
+    const ev: unknown[] = [];
+    await advanceFutures(s, t0 + 9 * 60_000, { ...mk, range: range as unknown as Market['range'] }, ev as never);
+    expect(s.positions.EDENUSDT).toBeDefined();
+    expect(s.stats.liquidations).toBe(0);
+    // 진입 뒤 캔들에서 실제로 내려가면 청산된다
+    const range2 = async () => [candle(9, 0.1028)];
+    await advanceFutures(s, t0 + 11 * 60_000, { ...mk, range: range2 as unknown as Market['range'] }, ev as never);
+    expect(s.positions.EDENUSDT).toBeUndefined();
   });
 });

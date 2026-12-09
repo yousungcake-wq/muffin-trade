@@ -68,7 +68,7 @@ export async function advanceFutures(s: GameState, now: number, mk: Market, even
           if (t.p < lo) lo = t.p;
         }
         const basis = mark - last;
-        G.processSymbol(s, sym, { last, lastHigh: hi, lastLow: lo, markHigh: Math.max(mark, hi + basis), markLow: Math.min(mark, lo + basis) }, now, events);
+        G.processSymbol(s, sym, { last, lastHigh: hi, lastLow: lo, markHigh: Math.max(mark, hi + basis), markLow: Math.min(mark, lo + basis) }, now, events, since);
         continue;
       }
       await replay(s, sym, since, now, mk, events);
@@ -94,7 +94,7 @@ async function replay(s: GameState, sym: string, since: number, now: number, mk:
   const markByT = new Map(mark.map((c) => [c.time, c]));
   for (const c of last) {
     const m = markByT.get(c.time);
-    G.processSymbol(s, sym, { last: c.close, lastHigh: c.high, lastLow: c.low, markHigh: m?.high ?? c.high, markLow: m?.low ?? c.low }, Math.min(now, c.time * 1000 + step - 1), events);
+    G.processSymbol(s, sym, { last: c.close, lastHigh: c.high, lastLow: c.low, markHigh: m?.high ?? c.high, markLow: m?.low ?? c.low }, Math.min(now, c.time * 1000 + step - 1), events, c.time * 1000);
   }
 }
 

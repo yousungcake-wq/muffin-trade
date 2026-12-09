@@ -454,7 +454,12 @@ export class UserDO extends DurableObject<Env> {
         const nb = G.nightBonus(d, now);
         if (nb) ev.push(nb);
         if (msg.op === 'tick') await advanceBinary(d, now, market, ev);
-        if (FUTURES_OPS.has(msg.op) && hasFutures(d)) await advanceFutures(d, now, market, ev);
+        if (FUTURES_OPS.has(msg.op)) {
+          if (hasFutures(d)) await advanceFutures(d, now, market, ev);
+          // 포지션·주문이 없던 동안의 가격은 재생할 필요가 없다. 여기서 맞춰 두지 않으면
+          // 새로 연 포지션이 '진입 전' 가격으로 청산될 수 있다 (진입 37분 · 청산 36분 버그)
+          else d.lastSeen = now;
+        }
         const op = getOp(msg.op);
         if (!op) throw new GameError('알 수 없는 요청이에요.');
         // 유출됐을 수 있는 시드는 새 판을 시작하기 전에 갈아 끼운다

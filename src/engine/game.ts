@@ -417,9 +417,14 @@ export interface TickPrice {
  * 한 심볼의 가격 구간에 대해 지정가 체결, TP/SL, 청산을 처리합니다.
  * 실시간에서는 high=low=현재가, 오프라인 따라잡기에서는 캔들 고/저를 넘깁니다.
  */
-export function processSymbol(s: GameState, symbol: string, t: TickPrice, now: number, events: GameEvent[]) {
+/**
+ * from: 이 가격(고·저)이 시작된 시각. 그보다 나중에 만든 주문·포지션에는 적용하지 않는다
+ * (진입 전에 찍힌 저가로 청산되는 일 방지).
+ */
+export function processSymbol(s: GameState, symbol: string, t: TickPrice, now: number, events: GameEvent[], from?: number) {
+  const after = (at: number) => from !== undefined && at > from + 1;
   // 1) 지정가 주문
-  for (const o of s.orders.filter((x) => x.symbol === symbol)) {
+  for (const o of s.orders.filter((x) => x.symbol === symbol && !after(x.createdAt))) {
     const hit = o.side === 'long' ? t.lastLow <= o.price : t.lastHigh >= o.price;
     if (!hit) continue;
     s.orders = s.orders.filter((x) => x.id !== o.id);
@@ -438,6 +443,8 @@ export function processSymbol(s: GameState, symbol: string, t: TickPrice, now: n
 
   const p = s.positions[symbol];
   if (!p) return;
+  // 이 구간 도중에 열린 포지션: 진입 전 가격이 섞여 있을 수 있으니 이번 구간은 건너뛴다
+  if (after(p.openedAt)) return;
 
   // 2) 청산 — 마크가격이 청산가를 넘었을 때만
   const lp = liqPrice(p);

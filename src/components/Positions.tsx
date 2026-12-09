@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useStore } from '../lib/store';
+import { fast } from '../market/feed';
 import { send } from '../engine/store';
 import { cancelAllOrders, cancelOrder, liqPrice, pnlOf } from '../engine/game';
 import type { Position, TradeAction } from '../engine/types';
@@ -22,9 +24,14 @@ function usePriceOf() {
   const marks = useMarket((m) => m.marks);
   const tickers = useMarket((m) => m.tickers);
   const symbols = useMarket((m) => m.symbols);
+  // 최우선 호가 중간값 (초당 수 회). 마크가격은 거래소가 1초에 한 번만 보내서 PnL 이 굼떠 보인다
+  const live = useStore(fast, (x) => x);
   return {
     mark: (s: string) => marks[s] ?? tickers[s]?.last,
-    last: (s: string) => tickers[s]?.last ?? marks[s],
+    last: (s: string) => {
+      const f = live[s];
+      return f && Date.now() - f.t < 5000 ? f.p : (tickers[s]?.last ?? marks[s]);
+    },
     prec: (s: string, fallback: number) => symbols[s]?.pricePrecision ?? autoPrec(fallback),
   };
 }
@@ -74,8 +81,10 @@ function usePosRows(list: Position[]) {
   const p = usePriceOf();
   return list.map((pos) => {
     const mark = p.mark(pos.symbol) ?? pos.entry;
-    const pnl = Math.max(-pos.margin, pnlOf(pos, mark));
-    return { pos, mark, pnl, roe: (pnl / pos.margin) * 100, liq: liqPrice(pos), prec: p.prec(pos.symbol, pos.entry), last: p.last(pos.symbol) ?? mark };
+    const last = p.last(pos.symbol) ?? mark;
+    // 화면 PnL 은 실시간 현재가 기준 (청산 판정은 서버가 마크가격으로)
+    const pnl = Math.max(-pos.margin, pnlOf(pos, last));
+    return { pos, mark, pnl, roe: (pnl / pos.margin) * 100, liq: liqPrice(pos), prec: p.prec(pos.symbol, pos.entry), last };
   });
 }
 
