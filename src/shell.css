@@ -1448,3 +1448,11 @@ a.promo:hover .promo-art {
   margin: 4px 0 -4px;
   font-size: 16px;
 }
+.pnl-hide {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-self: center;
+  font-size: 14px;
+  cursor: pointer;
+}

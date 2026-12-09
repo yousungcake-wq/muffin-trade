@@ -24,6 +24,7 @@ const Native = registerPlugin<{
   shareImage(o: { name: string; data: string }): Promise<void>;
 }>('WebPanel');
 
+const HIDE_KEY = 'muffin-trade:pnl-hide';
 const W = 1080;
 const H = 1350;
 const FONT = "'Outfit Variable', 'Pretendard Variable', Pretendard, sans-serif";
@@ -53,7 +54,7 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, ma
   return size;
 }
 
-export async function drawPnlCard(cv: HTMLCanvasElement, d: PnlShot) {
+export async function drawPnlCard(cv: HTMLCanvasElement, d: PnlShot, hideAmount = false) {
   cv.width = W;
   cv.height = H;
   const ctx = cv.getContext('2d')!;
@@ -138,9 +139,12 @@ export async function drawPnlCard(cv: HTMLCanvasElement, d: PnlShot) {
   ctx.fillStyle = main;
   ctx.fillText(roe, 74, 640 + size * 0.95);
   ctx.shadowBlur = 0;
-  ctx.font = `700 54px ${FONT}`;
-  ctx.fillStyle = '#fff';
-  ctx.fillText(`${sign(d.pnl)}${fmt2(d.pnl)} USDT`, 80, 640 + size * 0.95 + 96);
+  // 손익 금액(USDT)은 숨길 수 있다 — 수익률만 자랑
+  if (!hideAmount) {
+    ctx.font = `700 54px ${FONT}`;
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`${sign(d.pnl)}${fmt2(d.pnl)} USDT`, 80, 640 + size * 0.95 + 96);
+  }
 
   // 진입가 · 현재가
   const by = H - 300;
@@ -185,10 +189,12 @@ function download(blob: Blob, name: string) {
 export function PnlShareModal({ shot, onClose }: { shot: PnlShot; onClose: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
+  const [hide, setHide] = useState(() => localStorage.getItem(HIDE_KEY) === '1');
   const name = `pnl-${shot.symbol}-${shot.time}.png`;
   useEffect(() => {
-    if (ref.current) void drawPnlCard(ref.current, shot).then(() => setReady(true));
-  }, [shot]);
+    localStorage.setItem(HIDE_KEY, hide ? '1' : '0');
+    if (ref.current) void drawPnlCard(ref.current, shot, hide).then(() => setReady(true));
+  }, [shot, hide]);
 
   const save = async () => {
     const cv = ref.current;
@@ -230,6 +236,9 @@ export function PnlShareModal({ shot, onClose }: { shot: PnlShot; onClose: () =>
     <Modal title="수익 공유" onClose={onClose}>
       <div className="pnl-share">
         <canvas ref={ref} className="pnl-canvas" />
+        <label className="pnl-hide">
+          <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} /> 손익 금액(USDT) 숨기기
+        </label>
         <div className="pnl-actions">
           <button className="btn-accent" disabled={!ready} onClick={save}>
             <I.Download size={16} /> 이미지 저장
