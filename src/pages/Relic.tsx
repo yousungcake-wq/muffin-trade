@@ -136,7 +136,7 @@ function DrawTab() {
             </div>
           ))}
         </div>
-        <p className="muted">종류 14가지는 같은 확률. 배경 20가지 · 문양 24가지는 각자 희귀도가 따로 있어요.</p>
+        <p className="muted">종류 14가지는 같은 확률. 배경 20가지 · 문양 24가지는 각자 희귀도가 따로 있고, 상세 화면에서 속성마다 등급 색으로 보여요.</p>
       </section>
 
       <section className="rl-dex">

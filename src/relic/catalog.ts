@@ -97,6 +97,12 @@ export const GRADES: Grade[] = [
 ];
 export const gradeOf = (model: number) => Math.max(0, GRADES.findIndex((g) => g.models.includes(model)));
 export const gradePct = (g: number) => GRADES[g].models.reduce((a, m) => a + MATERIALS[m].w, 0) / 10;
+/** 배경 · 문양처럼 따로 희귀도가 있는 속성의 등급 (확률 % → GRADES 칸). 색과 이름은 등급과 같다 */
+export const ATTR_TIERS = [8, 5, 3, 1.5, 0.8];
+export const attrTier = (pct: number) => {
+  const i = ATTR_TIERS.findIndex((t) => pct >= t - 1e-9);
+  return i < 0 ? ATTR_TIERS.length : i;
+};
 
 export interface Backdrop {
   name: string;

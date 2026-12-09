@@ -216,8 +216,13 @@ small.center {
   gap: 2px;
   padding: 8px;
   border-radius: var(--r-field);
-  background: var(--field);
+  background: color-mix(in srgb, var(--ac) 9%, var(--field));
+  border-top: 2px solid var(--ac);
   min-width: 0;
+}
+.rl-attr.t-legend,
+.rl-attr.t-myth {
+  box-shadow: 0 0 14px -6px var(--ac);
 }
 .rl-attr span {
   font-size: 11px;
@@ -229,7 +234,7 @@ small.center {
   text-overflow: ellipsis;
 }
 .rl-pct {
-  color: var(--gc);
+  color: var(--ac);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

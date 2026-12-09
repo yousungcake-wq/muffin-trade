@@ -16,6 +16,7 @@ import {
   SYMBOLS,
   SYSTEM_SELLER,
   TYPES,
+  attrTier,
   bgPct,
   gradeOf,
   gradePct,
@@ -127,10 +128,10 @@ export function RelicSheet({ r, onClose, onChanged }: { r: Relic; onClose: () =>
           <p className="muted">{TYPES[r.type].lore}</p>
         </div>
         <div className="rl-attrs">
-          <Attr k="등급" v={g.name} p={gradePct(gi)} />
-          <Attr k="모델" v={MATERIALS[r.model].name} p={modelPct(r.model)} />
-          <Attr k="배경" v={BACKDROPS[r.bg].name} p={bgPct(r.bg)} />
-          <Attr k="문양" v={SYMBOLS[r.sym].name} p={symPct(r.sym)} />
+          <Attr k="등급" v={g.name} p={gradePct(gi)} tier={gi} />
+          <Attr k="모델" v={MATERIALS[r.model].name} p={modelPct(r.model)} tier={gi} />
+          <Attr k="배경" v={BACKDROPS[r.bg].name} p={bgPct(r.bg)} tier={attrTier(bgPct(r.bg))} />
+          <Attr k="문양" v={SYMBOLS[r.sym].name} p={symPct(r.sym)} tier={attrTier(symPct(r.sym))} />
         </div>
         <div className="rl-owner">
           <span className="muted">소유</span>
@@ -212,12 +213,15 @@ export function RelicSheet({ r, onClose, onChanged }: { r: Relic; onClose: () =>
   );
 }
 
-function Attr({ k, v, p }: { k: string; v: string; p: number }) {
+function Attr({ k, v, p, tier }: { k: string; v: string; p: number; tier: number }) {
+  const t = GRADES[tier];
   return (
-    <div className="rl-attr">
+    <div className={'rl-attr t-' + t.key} style={{ ['--ac' as string]: t.color }}>
       <span className="muted">{k}</span>
       <b>{v}</b>
-      <span className="rl-pct">{pctTxt(p)}</span>
+      <span className="rl-pct">
+        {pctTxt(p)} · {t.name}
+      </span>
     </div>
   );
 }

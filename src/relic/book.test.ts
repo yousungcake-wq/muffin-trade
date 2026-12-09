@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RelicBook, relicDay } from './book';
-import { RELIC_DAILY, RELIC_PER_USER, RELIC_RESALE_LOCK, RELIC_SYS_MAX, RELIC_SYS_MIN, SYSTEM_SELLER, collection, showcaseSet, sellerGets } from './catalog';
+import { attrTier, bgPct, symPct, BACKDROPS, SYMBOLS, RELIC_DAILY, RELIC_PER_USER, RELIC_RESALE_LOCK, RELIC_SYS_MAX, RELIC_SYS_MIN, SYSTEM_SELLER, collection, showcaseSet, sellerGets } from './catalog';
 
 // KST 2026-12-09 12:00
 const T = Date.UTC(2026, 11, 9, 3, 0);
@@ -146,5 +146,19 @@ describe('Relic book', () => {
     expect(showcaseSet(Array.from({ length: 6 }, (_, t) => ({ type: t, model: 0, bg: t, sym: t })))?.key).toBe('material');
     expect(showcaseSet(Array.from({ length: 6 }, (_, t) => ({ type: t, model: t % 3, bg: t, sym: t })))?.key).toBe('six');
     expect(showcaseSet(rs.slice(0, 5))).toBeNull();
+  });
+
+  it('backgrounds and symbols get their own rarity tier', () => {
+    expect(attrTier(11)).toBe(0);
+    expect(attrTier(5)).toBe(1);
+    expect(attrTier(3)).toBe(2);
+    expect(attrTier(1.5)).toBe(3);
+    expect(attrTier(0.8)).toBe(4);
+    expect(attrTier(0.2)).toBe(5);
+    // 흔한 것과 가장 드문 것은 다른 등급
+    expect(attrTier(bgPct(0))).toBe(0);
+    expect(attrTier(bgPct(BACKDROPS.length - 1))).toBe(5);
+    expect(attrTier(symPct(0))).toBe(0);
+    expect(attrTier(symPct(SYMBOLS.length - 1))).toBe(5);
   });
 });
