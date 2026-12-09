@@ -16,6 +16,9 @@ import { MarketsPage } from './pages/Markets';
 import { BrowserPage } from './pages/Browser';
 import { RecordsPage } from './pages/Records';
 import { InvitePage } from './pages/Invite';
+import { RelicPage } from './pages/Relic';
+import { ProfilePage } from './pages/Profile';
+import { loadMine } from './relic/api';
 
 /**
  * 빠른 시세(최우선 호가)는 어느 화면에 있든 계속 받는다.
@@ -47,6 +50,8 @@ function Skeleton() {
 
 export function App() {
   const page = useUi((u) => u.page);
+  // 대표 유물(하단 메뉴 계정 아이콘)을 처음에 한 번
+  useEffect(() => void loadMine(), []);
   const error = useMarket((m) => m.error);
   const ready = useMarket((m) => m.ready);
   const needsMarket = page === 'futures' || page === 'binary' || page === 'markets';
@@ -66,6 +71,8 @@ export function App() {
       {page === 'fairness' && <FairnessPage />}
       {page === 'records' && <RecordsPage />}
       {page === 'invite' && <InvitePage />}
+      {page === 'relic' && <RelicPage />}
+      {page === 'account' && <ProfilePage />}
       <Toasts />
       <FxLayer />
     </Shell>

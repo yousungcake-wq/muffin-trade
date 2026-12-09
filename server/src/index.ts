@@ -19,6 +19,7 @@ import type { Env } from './user';
 
 export { UserDO, LimiterDO } from './user';
 export { InviteDO } from './invite';
+export { RelicDO } from './relic';
 import { normCode, type KeyType } from './invite';
 
 const CORS = {

@@ -608,6 +608,27 @@ export function debit(s: GameState, amount: number) {
   s.stats.betCount++;
 }
 
+// ── 유물 (잔고 쪽) ────────────────────────────────────────────
+
+/** 유물 뽑기 · 구매 대금 (베팅 통계에는 넣지 않는다) */
+export function relicPay(s: GameState, now: number, amount: number, note: string) {
+  if (!(amount > 0) || !isFinite(amount)) throw new GameError('금액을 확인해 주세요.');
+  if (amount > s.balance + EPS) throw new GameError('잔고가 부족해요.');
+  s.balance = Math.max(0, s.balance - amount);
+  ledger(s, now, 'relic', -amount, note);
+}
+
+/** 유물 판매 대금 (id 마다 한 번만). 받은 건 true */
+export function relicCredit(s: GameState, now: number, c: { id: string; amount: number; note: string }): boolean {
+  const paid = (s.relicPaid ??= []);
+  if (paid.includes(c.id)) return false;
+  paid.push(c.id);
+  if (paid.length > 200) paid.splice(0, paid.length - 200);
+  s.balance += c.amount;
+  ledger(s, now, 'relic', c.amount, c.note);
+  return true;
+}
+
 /** 결과 확정: 지급 + 기록. debit 은 미리 되어 있어야 함 */
 export function settleBet(s: GameState, rec: Omit<BetRecord, 'id' | 'payout'> & { payout?: number }): BetRecord {
   const payout = rec.payout ?? Math.floor(rec.amount * rec.multiplier * 1e8) / 1e8;

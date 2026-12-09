@@ -16,6 +16,7 @@ Cloudflare Worker (server/src/index.ts)
   │           · 요청을 한 줄로 처리 → nonce 경합 · 이중 지급 없음
   │           · 타이머·알람 없음: 깰 때마다 밀린 일을 따라잡음 (아래 '늦게 계산하기')
   ├─ InviteDO 전체에 하나: 초대키 장부 (키 · 계정별 생성 한도 · 이어짐)
+  ├─ RelicDO  전체에 하나: 유물 · 프로필 · 판매 대금 장부 (docs/RELIC.md)
   └─ LimiterDO IP 단위 가입(시간당 10회) · 로그인(10분당 30회) 제한
 ```
 

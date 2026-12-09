@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createStore, useStore } from './lib/store';
 import { game } from './engine/store';
 import { market } from './market/feed';
+import { net } from './net/client';
 import { equityOf, inPlay, kstHour, lockedInOrders, pnlOf } from './engine/game';
 import { DL_FROM, DL_TO } from './casino/games';
 import { dayKey } from './lib/time';
@@ -10,13 +11,15 @@ import { DEFAULT_LEVERAGE } from './engine/config';
 import type { GameState } from './engine/types';
 
 /** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
-export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records' | 'invite';
+export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records' | 'invite' | 'relic' | 'account';
 export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock';
 export const CASINO_GAMES: CasinoGame[] = ['slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno', 'deadlock'];
 
 interface UiState {
   page: Page;
   game: CasinoGame | null;
+  /** 계정 화면에서 보는 사람 (null = 나) */
+  user: string | null;
   symbol: string;
   interval: string;
   pickerOpen: boolean;
@@ -34,13 +37,16 @@ const saved = (() => {
   }
 })();
 
-function parseHash(): { page: Page; game: CasinoGame | null } {
+function parseHash(): { page: Page; game: CasinoGame | null; user: string | null } {
   const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  if (a === 'casino') return (CASINO_GAMES as string[]).includes(b) ? { page: 'casino', game: b as CasinoGame } : { page: 'games', game: null };
-  if (a === 'crypto') return { page: 'markets', game: null };
-  if (a === 'futures' || a === 'trade') return { page: 'futures', game: null };
-  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness' || a === 'browser' || a === 'records' || a === 'invite') return { page: a, game: null };
-  return { page: 'lobby', game: null };
+  const n = { game: null, user: null };
+  if (a === 'casino') return (CASINO_GAMES as string[]).includes(b) ? { ...n, page: 'casino', game: b as CasinoGame } : { ...n, page: 'games' };
+  if (a === 'crypto') return { ...n, page: 'markets' };
+  if (a === 'futures' || a === 'trade') return { ...n, page: 'futures' };
+  if (a === 'u' && b) return { ...n, page: 'account', user: decodeURIComponent(b).toLowerCase() };
+  if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness' || a === 'browser' || a === 'records' || a === 'invite' || a === 'relic' || a === 'account')
+    return { ...n, page: a };
+  return { ...n, page: 'lobby' };
 }
 
 export const ui = createStore<UiState>({
@@ -74,7 +80,17 @@ export const HOME_PAGES: Page[] = ['lobby', 'games', 'markets', 'casino', 'futur
 export function go(page: Page, game?: CasinoGame) {
   const href = hrefOf(page, game);
   if (location.hash !== href) location.hash = href.slice(1);
-  ui.set((u) => ({ ...u, page: page === 'casino' && !game ? 'games' : page, game: game ?? null, drawer: false }));
+  ui.set((u) => ({ ...u, page: page === 'casino' && !game ? 'games' : page, game: game ?? null, user: null, drawer: false }));
+  window.scrollTo(0, 0);
+}
+
+/** 다른 사람 계정 보기 (내 아이디면 내 계정) */
+export function goUser(name: string) {
+  const me = net.get().username;
+  if (!name || name === me) return go('account');
+  const href = '#/u/' + encodeURIComponent(name);
+  if (location.hash !== href) location.hash = href.slice(1);
+  ui.set((u) => ({ ...u, page: 'account', game: null, user: name, drawer: false }));
   window.scrollTo(0, 0);
 }
 

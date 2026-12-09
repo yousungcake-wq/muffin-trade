@@ -43,7 +43,7 @@ export interface TradeRecord {
   leverage: number;
 }
 
-export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox' | 'watch' | 'night';
+export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox' | 'watch' | 'night' | 'relic';
 
 export interface LedgerEntry {
   id: string;
@@ -264,6 +264,8 @@ export interface GameState {
   nightDay?: string;
   /** DEADLOCK 을 한 날 (KST 날짜) — 하루 한 번 */
   deadlockDay?: string;
+  /** 반영한 유물 판매 대금 id (같은 대금을 두 번 받지 않게, 최근 것만) */
+  relicPaid?: string[];
   watch?: { day: string; sec: number; paid: number; at: number };
   /** 마지막으로 가격 체크(틱)를 수행한 시각 */
   lastSeen: number;

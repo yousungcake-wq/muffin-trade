@@ -19,7 +19,7 @@ const GAMES: { value: VerifyGame; label: string }[] = [
   { value: 'flip', label: 'Flip' },
   { value: 'viper', label: 'Viper' },
   { value: 'balloon', label: 'Balloon' },
-  { value: 'slot', label: 'SLOT' },
+  { value: 'slot', label: 'Slot' },
   { value: 'deadlock', label: 'DEADLOCK' },
 ];
 

@@ -6,6 +6,8 @@ import { DAILY_REWARD } from '../engine/config';
 import { fmtUsd } from '../lib/format';
 import { HOME_PAGES, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
+import { avatarOf, mine } from '../relic/api';
+import { Avatar } from '../relic/ui';
 import { APP_VERSION, isNative } from '../native';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
@@ -45,7 +47,7 @@ function NavLink({ page, game, icon: Icon, label, badge }: { page: Page; game?: 
   );
 }
 
-type Fold = Partial<Record<'casino' | 'crypto', boolean>>;
+type Fold = Partial<Record<'casino' | 'crypto' | 'relic', boolean>>;
 function useFold() {
   const [f, setF] = useState<Fold>(() => {
     try {
@@ -87,6 +89,10 @@ function SideNav() {
         {games.map((g) => (
           <NavLink key={g} page="casino" game={g} icon={GAME_META[g].icon} label={GAME_META[g].name} />
         ))}
+      </Group>
+      <Group title="유물" folded={!!fold.relic} onToggle={() => toggle('relic')} active={page === 'relic' || page === 'account'}>
+        <NavLink page="relic" icon={I.Gem} label="Relic" />
+        <NavLink page="account" icon={I.User} label="내 계정" />
       </Group>
       <Group title="크립토" folded={!!fold.crypto} onToggle={() => toggle('crypto')} active={page === 'futures' || page === 'binary' || page === 'markets'}>
         <NavLink page="markets" icon={I.Chart} label="전체보기" />
@@ -223,7 +229,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className={'content page-' + page}>{children}</main>
-        {mobile && <BottomNav onMenu={() => setDrawer(true)} badge={b.any} />}
+        {mobile && <BottomNav onMenu={() => setDrawer(true)} />}
       </div>
       {mobile && drawer && (
         <div className="drawer-back" onClick={() => setDrawer(false)}>
@@ -242,8 +248,9 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function BottomNav({ onMenu, badge }: { onMenu: () => void; badge: boolean }) {
+function BottomNav({ onMenu }: { onMenu: () => void }) {
   const page = useUi((u) => u.page);
+  const av = useStore(mine, (m) => avatarOf(m));
   const item = (p: Page, label: string, Icon: (p: { size?: number }) => JSX.Element, on: boolean, dot = false) => (
     <button className={on ? 'on' : ''} onClick={() => go(p)}>
       <Icon size={20} />
@@ -260,7 +267,10 @@ function BottomNav({ onMenu, badge }: { onMenu: () => void; badge: boolean }) {
       {item('lobby', '홈', I.Home, HOME_PAGES.includes(page))}
       {item('browser', '브라우저', I.Globe, page === 'browser')}
       {item('farm', '농장', I.Sprout, page === 'farm')}
-      {item('wallet', '지갑', I.Wallet, page === 'wallet', badge)}
+      <button className={page === 'account' ? 'on' : ''} onClick={() => go('account')}>
+        {av ? <Avatar r={av} name="" size={22} /> : <I.User size={20} />}
+        <span>계정</span>
+      </button>
     </nav>
   );
 }

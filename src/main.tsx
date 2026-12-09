@@ -19,6 +19,7 @@ import './styles.css';
 import './shell.css';
 import './casino.css';
 import './browser.css';
+import './relic.css';
 
 // 예전(서버 이전) 이 기기 저장 데이터는 쓰지 않는다 — 계정으로 새로 시작
 localStorage.removeItem('muffin-trade:v1');

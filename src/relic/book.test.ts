@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { RelicBook, relicDay } from './book';
+import { RELIC_DAILY, RELIC_PER_USER, RELIC_RESALE_LOCK, RELIC_SYS_MAX, RELIC_SYS_MIN, SYSTEM_SELLER, collection, showcaseSet, sellerGets } from './catalog';
+
+// KST 2026-12-09 12:00
+const T = Date.UTC(2026, 11, 9, 3, 0);
+const DAY = 86_400_000;
+let seed = 1;
+const rnd = () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+
+describe('Relic book', () => {
+  it('daily limit: 20 overall, 4 per user', () => {
+    const b = new RelicBook();
+    for (let i = 0; i < RELIC_PER_USER; i++) b.draw('a', T, rnd);
+    expect(() => b.draw('a', T, rnd)).toThrow(/4번/);
+    for (let u = 0; u < 4; u++) for (let i = 0; i < 4; i++) b.draw('u' + u, T, rnd);
+    expect(b.status('zz', T).left).toBe(0);
+    expect(() => b.draw('zz', T, rnd)).toThrow(/모두/);
+    expect(b.relics.size).toBe(RELIC_DAILY);
+    // 종류별 번호는 1부터 이어진다
+    const byType = new Map<number, number[]>();
+    for (const r of b.relics.values()) byType.set(r.type, [...(byType.get(r.type) ?? []), r.no]);
+    for (const nos of byType.values()) expect(nos.sort((x, y) => x - y)).toEqual(nos.map((_, i) => i + 1));
+  });
+
+  it('leftovers are drawn by the system at midnight KST and listed at 400–1000', () => {
+    const b = new RelicBook();
+    b.draw('a', T, rnd);
+    b.draw('a', T, rnd);
+    const tomorrow = Date.UTC(2026, 11, 9, 15, 0); // KST 12-10 00:00
+    expect(relicDay(tomorrow)).toBe('2026-12-10');
+    b.rollover(tomorrow, rnd);
+    const sys = [...b.relics.values()].filter((r) => r.owner === SYSTEM_SELLER);
+    expect(sys.length).toBe(RELIC_DAILY - 2);
+    for (const r of sys) {
+      expect(r.price).toBeGreaterThanOrEqual(RELIC_SYS_MIN);
+      expect(r.price).toBeLessThanOrEqual(RELIC_SYS_MAX);
+      expect(Number.isInteger(r.price)).toBe(true);
+    }
+    expect(b.status('a', tomorrow).mine).toBe(0);
+    expect(b.status('a', tomorrow).left).toBe(RELIC_DAILY);
+    // 며칠 비어 있어도 최근 3일치까지만
+    b.rollover(tomorrow + 10 * DAY, rnd);
+    expect([...b.relics.values()].filter((r) => r.owner === SYSTEM_SELLER).length).toBe(RELIC_DAILY - 2 + 3 * RELIC_DAILY);
+  });
+
+  it('list → buy: ownership moves, seller credit = 75%, resale lock, showcase cleaned', () => {
+    const b = new RelicBook();
+    const r = b.draw('alice', T, rnd);
+    b.setAvatar('alice', r.id);
+    b.setShowcase('alice', [r.id]);
+    expect(() => b.list('bob', r.id, 500, T)).toThrow(/내 유물/);
+    expect(() => b.list('alice', r.id, 0.5, T)).toThrow();
+    expect(() => b.list('alice', r.id, 10.001, T)).toThrow();
+    b.list('alice', r.id, 500, T);
+    expect(() => b.buy('alice', r.id, 500, T)).toThrow(/내가/);
+    expect(() => b.buy('bob', r.id, 400, T)).toThrow(/바뀌었/);
+    const res = b.buy('bob', r.id, 500, T);
+    expect(res.relic.owner).toBe('bob');
+    expect(res.credit!.amount).toBe(375);
+    expect(sellerGets(999.99)).toBe(749.99);
+    expect(b.profiles.get('alice')!.avatar).toBeUndefined();
+    expect(b.profiles.get('alice')!.show[0]).toBeNull();
+    expect(() => b.buy('carol', r.id, 500, T)).toThrow(/팔렸/);
+    expect(() => b.list('bob', r.id, 900, T + 1000)).toThrow(/24시간/);
+    expect(() => b.list('bob', r.id, 900, T + RELIC_RESALE_LOCK)).not.toThrow();
+    // 대금: 판매자만 가져가고 ack 하면 사라진다
+    expect(b.pending('alice').map((c) => c.amount)).toEqual([375]);
+    b.ack('bob', [res.credit!.id]);
+    expect(b.pending('alice').length).toBe(1);
+    b.ack('alice', [res.credit!.id]);
+    expect(b.pending('alice').length).toBe(0);
+  });
+
+  it('system listings pay nobody', () => {
+    const b = new RelicBook();
+    b.rollover(T, rnd);
+    b.rollover(T + DAY, rnd);
+    const r = [...b.relics.values()].find((x) => x.owner === SYSTEM_SELLER)!;
+    const res = b.buy('bob', r.id, r.price!, T + DAY);
+    expect(res.credit).toBeUndefined();
+    expect(b.credits.size).toBe(0);
+  });
+
+  it('hidden relics are private and cannot be showcased', () => {
+    const b = new RelicBook();
+    const r = b.draw('a', T, rnd);
+    b.setHidden('a', r.id, true);
+    expect(b.profile('b', 'a').relics.length).toBe(0);
+    expect(b.profile('a', 'a').relics.length).toBe(1);
+    expect(() => b.setShowcase('a', [r.id])).toThrow(/숨긴/);
+  });
+
+  it('survives a snapshot round trip', () => {
+    const b = new RelicBook();
+    const r = b.draw('a', T, rnd);
+    b.list('a', r.id, 777, T);
+    const b2 = new RelicBook({ relics: [...b.relics.values()], ...b.meta(), profiles: Object.fromEntries(b.profiles), credits: [...b.credits.values()] });
+    expect(b2.market({}).items[0].price).toBe(777);
+    expect(b2.search('a')).toEqual(['a']);
+    expect(b2.status('a', T).mine).toBe(1);
+  });
+
+  it('collection and showcase sets', () => {
+    const rs = Array.from({ length: 8 }, (_, m) => ({ type: 2, model: m, bg: 0, sym: 0 }));
+    const c = collection(rs);
+    expect(c.done).toBe(1);
+    expect(c.sets[2].size).toBe(8);
+    expect(showcaseSet(rs.slice(0, 6))?.key).toBe('lineage');
+    expect(showcaseSet(Array.from({ length: 6 }, (_, t) => ({ type: t, model: 0, bg: t, sym: t })))?.key).toBe('material');
+    expect(showcaseSet(Array.from({ length: 6 }, (_, t) => ({ type: t, model: t % 3, bg: t, sym: t })))?.key).toBe('six');
+    expect(showcaseSet(rs.slice(0, 5))).toBeNull();
+  });
+});

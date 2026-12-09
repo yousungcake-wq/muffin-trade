@@ -15,11 +15,13 @@ import { FUTURES_OPS, OPS } from './ops';
 import * as G from '../../src/engine/game';
 import { advanceBinary, advanceFutures, advanceSync, crashWake, hasFutures } from './tick';
 import { viewState } from './view';
+import { RELIC_PRICE } from '../../src/relic/catalog';
 
 export interface Env {
   USER: DurableObjectNamespace<UserDO>;
   LIMIT: DurableObjectNamespace<LimiterDO>;
   INVITE: DurableObjectNamespace<import('./invite').InviteDO>;
+  RELIC: DurableObjectNamespace<import('./relic').RelicDO>;
   /** 초대키 관리자 아이디 (쉼표로 여러 개) */
   ADMIN_USERS?: string;
 }
@@ -320,6 +322,7 @@ export class UserDO extends DurableObject<Env> {
       if (!this.lastView) this.lastView = view;
       server.send(JSON.stringify({ t: 'hello', now: Date.now(), username: this.auth!.username, state: this.lastView, prefs: this.prefs } satisfies ServerMsg));
       await this.schedule();
+      await this.relicCollect().catch((e) => console.error('relic collect', e));
     }).catch((e) => console.error('hello failed', e));
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -380,6 +383,7 @@ export class UserDO extends DurableObject<Env> {
   private async handle(ws: WebSocket, msg: ReqMsg, reply: (o: Record<string, unknown>) => void) {
     if (msg.op === 'prefs') return this.setPrefs(ws, msg.args, reply);
     if (!this.state) return reply({ ok: false, error: '계정을 찾을 수 없어요.' });
+    if (msg.op.startsWith('relic.')) return this.relicOp(ws, msg, reply);
     let result: unknown;
     try {
       const sync = await this.commit(async (d, now, ev) => {
@@ -434,6 +438,80 @@ export class UserDO extends DurableObject<Env> {
       }
     }
     return sync;
+  }
+
+  // ── 유물: 장부는 RelicDO, 돈은 여기 ───────────────────────────
+  private relic() {
+    return this.env.RELIC.get(this.env.RELIC.idFromName('global'));
+  }
+
+  private async relicOp(ws: WebSocket, msg: ReqMsg, reply: (o: Record<string, unknown>) => void) {
+    const me = this.auth!.username;
+    const R = this.relic();
+    const a = (msg.args && typeof msg.args === 'object' ? msg.args : {}) as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 40) : '');
+    const user = (v: unknown) => str(v).toLowerCase();
+    const done = (r: { ok: true; v: unknown } | { ok: false; error: string }) => reply(r.ok ? { ok: true, result: r.v } : { ok: false, error: r.error });
+    try {
+      switch (msg.op) {
+        case 'relic.status':
+          await this.relicCollect();
+          return done(await R.status(me));
+        case 'relic.market':
+          return done(await R.market({ type: typeof a.type === 'number' ? a.type : undefined, sort: str(a.sort) as never, seller: user(a.seller) || undefined, offset: Number(a.offset) || 0 }));
+        case 'relic.profile':
+          return done(await R.profile(me, user(a.user) || me));
+        case 'relic.search':
+          return done(await R.search(user(a.q)));
+        case 'relic.list':
+          return done(await R.list(me, str(a.id), Number(a.price)));
+        case 'relic.unlist':
+          return done(await R.unlist(me, str(a.id)));
+        case 'relic.avatar':
+          return done(await R.avatar(me, a.id ? str(a.id) : null));
+        case 'relic.showcase':
+          return done(await R.showcase(me, Array.isArray(a.ids) ? a.ids.map((x) => (typeof x === 'string' ? x.slice(0, 40) : null)) : []));
+        case 'relic.hide':
+          return done(await R.hide(me, str(a.id), !!a.hidden));
+        case 'relic.draw':
+        case 'relic.buy': {
+          // 잔고를 먼저 빼 보고(부족하면 여기서 끝), 장부가 승인하면 확정·즉시 저장
+          let res: unknown;
+          const sync = await this.commit(async (d, now) => {
+            const draw = msg.op === 'relic.draw';
+            const price = draw ? RELIC_PRICE : Number(a.price);
+            G.relicPay(d, now, price, draw ? '유물 뽑기' : '유물 구매');
+            const r = draw ? await R.draw(me) : await R.buy(me, str(a.id), price);
+            if (!r.ok) throw new GameError(r.error);
+            res = r.v;
+          }, ws);
+          await this.flush();
+          return reply({ ok: true, result: res, ...sync });
+        }
+      }
+      reply({ ok: false, error: '알 수 없는 요청이에요.' });
+    } catch (e) {
+      if (!(e instanceof GameError)) console.error(msg.op, e);
+      reply({ ok: false, error: e instanceof GameError ? e.message : '서버에서 문제가 생겼어요. 잠시 후 다시 시도해 주세요.' });
+    }
+  }
+
+  /** 쌓인 판매 대금을 받아 잔고에 넣고 장부에서 지운다 (같은 id 는 한 번만) */
+  private async relicCollect() {
+    if (!this.state || !this.auth) return;
+    const R = this.relic();
+    const p = await R.pending(this.auth.username);
+    if (!p.ok || !p.v.length) return;
+    await this.commit(async (d, now, ev) => {
+      for (const c of p.v) if (G.relicCredit(d, now, c)) ev.push({ kind: 'success', text: `${c.note} · +${c.amount.toLocaleString()} USDT` });
+    });
+    await this.flush();
+    await R.ack(this.auth.username, p.v.map((c) => c.id));
+  }
+
+  /** RelicDO 가 판매 직후 부른다 */
+  relicNotify(): Promise<void> {
+    return this.run(() => this.relicCollect());
   }
 
   private async setPrefs(ws: WebSocket, args: unknown, reply: (o: Record<string, unknown>) => void) {

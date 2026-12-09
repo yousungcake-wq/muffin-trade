@@ -21,7 +21,7 @@ export const GAME_NAME: Record<GameId, string> = {
   viper: 'Viper',
   deadlock: 'DEADLOCK',
   balloon: 'Balloon',
-  slot: 'SLOT',
+  slot: 'Slot',
   binary: '바이너리',
 };
 
