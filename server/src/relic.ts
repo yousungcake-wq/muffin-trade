@@ -105,6 +105,10 @@ export class RelicDO extends DurableObject<Env> {
   grind(u: string, ids: string[]) {
     return this.run((b, now) => b.grind(u, ids, now, rnd));
   }
+  /** 관리자: 시스템 유물 count 개를 거래소에 400–1,000 USDT 로 올린다 */
+  seed(count: number) {
+    return this.run((b, now) => b.seed(count, now, rnd));
+  }
   avatar(u: string, id: string | null) {
     return this.run((b) => b.setAvatar(u, id));
   }

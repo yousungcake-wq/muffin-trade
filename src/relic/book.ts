@@ -149,6 +149,17 @@ export class RelicBook {
     };
   }
 
+  /** 관리자 · 거래소에 호가 채우기: count 개의 시스템 유물을 400–1,000 USDT 로 등록. 하루 수량과 별개 */
+  seed(count: number, now: number, rnd: Rnd): number {
+    const n = Math.max(0, Math.min(200, Math.floor(count)));
+    for (let i = 0; i < n; i++) {
+      const r = this.mint(SYSTEM_SELLER, 'system', now, rnd);
+      r.price = RELIC_SYS_MIN + Math.floor(rnd() * (RELIC_SYS_MAX - RELIC_SYS_MIN + 1));
+      r.listedAt = now;
+    }
+    return n;
+  }
+
   draw(user: string, now: number, rnd: Rnd): Relic {
     this.rollover(now, rnd);
     if (this.day.minted >= RELIC_DAILY) throw new RelicError('오늘의 유물이 모두 나갔어요. 자정(KST)에 다시 열려요.');

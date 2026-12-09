@@ -112,3 +112,4 @@ export const adminTree = () => post('/api/admin/tree', {}, getToken()) as Promis
 export const adminCreate = (type: 'special' | 'normal', count: number, note: string) => post('/api/admin/create', { type, count, note }, getToken()) as Promise<{ keys: InviteKey[] }>;
 export const adminAcct = (u: string, patch: { blocked?: boolean; quota?: number }) => post('/api/admin/acct', { u, ...patch }, getToken()) as Promise<{ acct: InviteAcct }>;
 export const adminRevoke = (code: string) => post('/api/admin/revoke', { code }, getToken());
+export const adminRelicSeed = (count: number) => post('/api/admin/relic-seed', { count }, getToken()) as Promise<{ minted: number }>;

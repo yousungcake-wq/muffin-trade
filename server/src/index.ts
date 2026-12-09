@@ -149,6 +149,7 @@ export default {
         case '/api/admin/tree':
         case '/api/admin/create':
         case '/api/admin/acct':
+        case '/api/admin/relic-seed':
         case '/api/admin/revoke': {
           if (req.method !== 'POST') break;
           const t = bearer(req);
@@ -179,6 +180,12 @@ export default {
             if (typeof b.blocked === 'boolean') patch.blocked = b.blocked;
             if (typeof b.quota === 'number') patch.quota = b.quota;
             return json({ ok: true, acct: await inv.setAcct(u, patch) });
+          }
+          if (p === '/api/admin/relic-seed') {
+            const stub = env.RELIC.get(env.RELIC.idFromName('global'));
+            const count = Math.max(1, Math.min(100, Math.floor(Number(b.count) || 20)));
+            const rr = await stub.seed(count);
+            return rr.ok ? json({ ok: true, minted: rr.v }) : err(500, rr.error);
           }
           const r = await inv.revoke(String(b.code ?? ''));
           return r.ok ? json(r) : err(400, r.error);

@@ -3,7 +3,7 @@ import { I } from '../components/Icons';
 import { toast } from '../engine/store';
 import { useNow } from '../ui';
 import { fmtDuration } from '../lib/time';
-import { adminAcct, adminCreate, adminRevoke, adminTree, inviteCreate, invitesMine, type InviteAcct, type InviteKey, type InviteMine } from '../net/auth';
+import { adminAcct, adminCreate, adminRelicSeed, adminRevoke, adminTree, inviteCreate, invitesMine, type InviteAcct, type InviteKey, type InviteMine } from '../net/auth';
 
 const SITE = 'https://muffin.tarte.eat/';
 const TYPE_LABEL = { special: '특수', normal: '일반', legacy: '기존 가입자' } as const;
@@ -107,6 +107,8 @@ function AdminPanel() {
   const [type, setType] = useState<'special' | 'normal'>('special');
   const [count, setCount] = useState('1');
   const [note, setNote] = useState('');
+  const [seed, setSeed] = useState('20');
+  const [seeding, setSeeding] = useState(false);
   const [made, setMade] = useState<InviteKey[]>([]);
   const [q, setQ] = useState('');
   const load = useCallback(() => {
@@ -202,6 +204,32 @@ function AdminPanel() {
           </button>
         </div>
         <p className="muted small">특수 키로 가입한 계정은 조건을 채우면 특수 키를 2개 더 만들 수 있어요. 일반 키로 가입한 계정은 만들 수 없어요.</p>
+        <div className="iv-head" style={{ marginTop: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div className="input-wrap" style={{ maxWidth: 110 }}>
+            <input inputMode="numeric" placeholder="20" value={seed} onChange={(e) => setSeed(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+            <span className="unit muted small">개</span>
+          </div>
+          <button
+            className="btn-ghost"
+            disabled={seeding}
+            onClick={async () => {
+              const n = Math.max(1, Math.min(100, Number(seed) || 20));
+              if (!confirm(`시스템 유물 ${n}개를 거래소에 400–1,000 USDT로 올려요. 되돌리기 어렵습니다. 진행할까요?`)) return;
+              setSeeding(true);
+              try {
+                const r = await adminRelicSeed(n);
+                toast({ kind: 'success', text: `시스템 유물 ${r.minted}개 등록` });
+              } catch (e) {
+                toast({ kind: 'danger', text: (e as Error).message });
+              } finally {
+                setSeeding(false);
+              }
+            }}
+          >
+            <I.Gem size={16} /> 시스템 유물 거래소에 올리기
+          </button>
+        </div>
+        <p className="muted small">거래소 호가가 비어 있을 때 채우는 용도. 판매 대금은 누구에게도 가지 않아요.</p>
         {made.length > 0 && (
           <div className="iv-list">
             {made.map((k) => (
