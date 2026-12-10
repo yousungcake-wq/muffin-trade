@@ -14,13 +14,37 @@ function rich(balance = 10_000) {
 }
 
 describe('trading', () => {
-  it('opens and closes a long with no fees', () => {
+  it('opens and closes a long, paying a 0.01% margin fee on close', () => {
     const s = rich();
     G.placeOrder(s, { symbol: 'BTCUSDT', side: 'long', type: 'market', notional: 1000, leverage: 10 }, 100, T0);
     expect(s.balance).toBeCloseTo(9900);
     G.closePosition(s, 'BTCUSDT', 1, 110, T0);
-    expect(s.balance).toBeCloseTo(10_100);
+    // 증거금 100 × 10배 × 0.01% = 0.1
+    expect(s.balance).toBeCloseTo(10_099.9);
+    expect(s.trades[0].fee).toBeCloseTo(0.1);
+    expect(s.xp).toBeCloseTo(10);
     expect(s.positions.BTCUSDT).toBeUndefined();
+  });
+
+  it('charges no margin fee on liquidation', () => {
+    const s = rich();
+    G.placeOrder(s, { symbol: 'X', side: 'long', type: 'market', notional: 1000, leverage: 10 }, 100, T0);
+    G.processPrices(s, { X: { last: 89, mark: 89 } }, T0);
+    expect(s.positions.X).toBeUndefined();
+    expect(s.balance).toBeCloseTo(9900);
+    expect(s.trades[0].fee).toBeUndefined();
+    expect(s.xp ?? 0).toBe(0);
+  });
+
+  it('levels up with a small reward', () => {
+    const s = rich();
+    expect(G.addXp(s, 'dice', 499, T0)).toBe(0);
+    expect(G.addXp(s, 'dice', 1, T0)).toBe(1);
+    expect(s.balance).toBeCloseTo(10_002.5);
+    expect(s.ledger[0].kind).toBe('level');
+    s.xpBoost = { dice: 80 };
+    G.addXp(s, 'dice', 100, T0); // 상한 50%
+    expect(s.xp).toBeCloseTo(650);
   });
 
   it('liquidates only when mark strictly crosses the liquidation price', () => {
@@ -55,7 +79,7 @@ describe('trading', () => {
     G.placeOrder(s, { symbol: 'X', side: 'short', type: 'market', notional: 1500, leverage: 10 }, 100, T0);
     expect(s.positions.X.side).toBe('short');
     expect(s.positions.X.qty).toBeCloseTo(5);
-    expect(s.balance).toBeCloseTo(9950);
+    expect(s.balance).toBeCloseTo(9949.9);
   });
 
   it('fills limit orders and refunds on cancel', () => {

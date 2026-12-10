@@ -41,9 +41,11 @@ export interface TradeRecord {
   /** 실현손익 (open/add 는 0) */
   pnl: number;
   leverage: number;
+  /** 마진 피 (종료 시에만, 청산 제외) */
+  fee?: number;
 }
 
-export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox' | 'watch' | 'night' | 'relic' | 'admin';
+export type LedgerKind = 'attendance' | 'box' | 'migration' | 'farm' | 'moneybox' | 'watch' | 'night' | 'relic' | 'admin' | 'level' | 'invite';
 
 export interface LedgerEntry {
   id: string;
@@ -55,7 +57,7 @@ export interface LedgerEntry {
 
 // ── 카지노 ──────────────────────────────────────────────────
 
-export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'binary';
+export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'binary' | 'baccarat' | 'blackjack';
 
 export interface BetRecord {
   id: string;
@@ -212,6 +214,32 @@ export interface DeadlockRound {
   startedAt: number;
 }
 
+export interface BjHand {
+  cards: HiloCard[];
+  /** 이 손에 걸린 금액 (더블하면 두 배) */
+  amount: number;
+  doubled?: boolean;
+  done?: boolean;
+}
+
+export interface BlackjackRound {
+  /** 처음 건 금액 */
+  amount: number;
+  hands: BjHand[];
+  /** 지금 진행 중인 손 */
+  idx: number;
+  /** [0] 오픈 카드, [1] 히든 카드 (끝나기 전에는 화면에 보내지 않는다) */
+  dealer: HiloCard[];
+  /** 미리 뽑은 카드 (화면에 보내지 않는다) */
+  deck: HiloCard[];
+  cursor: number;
+  split?: boolean;
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
 export interface ActiveGames {
   mines?: MinesRound;
   hilo?: HiloRound;
@@ -221,6 +249,7 @@ export interface ActiveGames {
   viper?: ViperRound;
   balloon?: BalloonRound;
   deadlock?: DeadlockRound;
+  blackjack?: BlackjackRound;
 }
 
 // ── 바이너리 ─────────────────────────────────────────────────
@@ -273,6 +302,16 @@ export interface GameState {
   watch?: { day: string; sec: number; paid: number; at: number; box?: boolean };
   /** 아직 안 연 영상 시청 보너스 상자 */
   watchBoxes?: number;
+  /** 누적 경험치 */
+  xp?: number;
+  /** 진열한 유물 특성으로 얻는 게임별 추가 경험치 % (서버가 계산해 넣음) */
+  xpBoost?: Partial<Record<string, number>>;
+  /** 초대 보상 등으로 받은 상자 (파산 · 하루 한도와 상관없음) */
+  freeBoxes?: number;
+  /** 출석 조건을 채워 초대자 보상을 서버에 알렸는지 */
+  inviteQ?: boolean;
+  /** 이미 받은 초대 보상 (초대받은 아이디) */
+  invitePaid?: string[];
   /** 마지막으로 가격 체크(틱)를 수행한 시각 */
   lastSeen: number;
   stats: {

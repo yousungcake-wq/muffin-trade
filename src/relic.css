@@ -1042,3 +1042,34 @@ small.center {
     bottom: calc(68px + var(--sab));
   }
 }
+
+/* 특성 */
+.rl-trait {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd84a;
+  background: rgba(255, 216, 74, 0.1);
+  border: 1px solid rgba(255, 216, 74, 0.25);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rl-tile .rl-trait { margin: 2px auto 0; font-size: 10px; padding: 0 6px; }
+.rl-reveal-card .rl-trait { margin: 6px auto 0; font-size: 13px; }
+.rl-trait-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-2, rgba(255, 255, 255, 0.03));
+}
+.rl-trait-row small { flex-basis: 100%; font-size: 11px; }

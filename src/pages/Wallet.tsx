@@ -15,6 +15,32 @@ import { BoxOpen } from '../fx/BoxOpen';
 import { hold, useHeld } from '../casino/reveal';
 import { useStore } from '../lib/store';
 import { loadMine, mine } from '../relic/api';
+import { levelOf, levelReward, XP_PER_FEE } from '../engine/level';
+import { TRAIT_LABEL, type XpGame } from '../relic/trait';
+
+function LevelCard({ xp, boost }: { xp: number; boost?: Partial<Record<string, number>> }) {
+  const lv = levelOf(xp);
+  const pct = lv.need ? Math.min(100, (lv.cur / lv.need) * 100) : 100;
+  const boosts = Object.entries(boost ?? {}).filter(([, v]) => (v ?? 0) > 0).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
+  return (
+    <section className="card reward-card level-card">
+      <div className="rc-icon lv-badge">{lv.level}</div>
+      <div className="rc-body">
+        <b>레벨 {lv.level}</b>
+        <span className="muted">
+          {lv.need ? `${Math.floor(lv.cur).toLocaleString()} / ${lv.need.toLocaleString()} XP · 다음 보상 ${levelReward(lv.level)} USDT` : '최대 레벨'}
+        </span>
+        <div className="mb-bar">
+          <i style={{ width: `${pct}%` }} />
+        </div>
+        <span className="muted lv-help">
+          카지노 · 바이너리 베팅 1 USDT = 1 XP (블랙잭 0.5) · 선물 마진 피 1 USDT = {XP_PER_FEE} XP
+          {boosts.length > 0 && ' · 유물 특성 ' + boosts.map(([g, v]) => `${TRAIT_LABEL[g as XpGame] ?? g} +${v}%`).join(', ')}
+        </span>
+      </div>
+    </section>
+  );
+}
 
 const LEDGER_LABEL: Record<LedgerKind, string> = {
   attendance: '출석 보상',
@@ -26,6 +52,8 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
   night: '야간 보너스',
   relic: '유물',
   admin: '관리자 조정',
+  level: '레벨업 보상',
+  invite: '초대 보상',
 };
 
 const ACTION: Record<string, string> = { open: '진입', add: '추가 진입', close: '종료', liquidation: '강제 청산', tp: '익절', sl: '손절' };
@@ -124,7 +152,9 @@ function TradeTable({ trades }: { trades: TradeRecord[] }) {
               </td>
               <td className="nowrap">{ACTION[t.action] ?? t.action}</td>
               <td className="right nowrap">{t.price}</td>
-              <td className={'right nowrap ' + pnlClass(t.pnl)}>{t.action === 'open' || t.action === 'add' ? '--' : fmtSigned(t.pnl)}</td>
+              <td className={'right nowrap ' + pnlClass(t.pnl)}>{t.action === 'open' || t.action === 'add' ? '--' : fmtSigned(t.pnl)}
+                {t.fee ? <div className="muted small">피 -{t.fee.toFixed(4)}</div> : null}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -150,11 +180,11 @@ export function WalletPage() {
   const bets = useMemo(() => s.bets.slice(0, 100), [s.bets]);
 
   const [opening, setOpening] = useState(false);
-  const doOpenBox = async () => {
+  const doOpenBox = async (op: 'openBox' | 'openFreeBox' = 'openBox') => {
     if (opening) return;
     setOpening(true);
     // 상자 내용물은 서버가 정한다
-    const r = await send<{ amount: number }>('openBox');
+    const r = await send<{ amount: number }>(op);
     setOpening(false);
     if (!r) return;
     // 연출이 끝날 때까지 잔고에 미리 보이지 않게
@@ -177,6 +207,7 @@ export function WalletPage() {
             <InPlayStat s={s} value={acc.inPlay} />
           </div>
         </section>
+        <LevelCard xp={s.xp ?? 0} boost={s.xpBoost} />
         <section className="card reward-card">
           <div className="rc-icon">
             <I.Calendar size={22} />
@@ -218,10 +249,24 @@ export function WalletPage() {
               {s.nextBoxAt ? `충전 ${fmtDuration(s.nextBoxAt - now)}` : '가득 참'} · 오늘 {openedToday}/{BOX_DAILY}
             </span>
           </div>
-          <button className="btn-accent" disabled={!bankrupt || s.boxes <= 0 || dayDone} onClick={doOpenBox}>
+          <button className="btn-accent" disabled={!bankrupt || s.boxes <= 0 || dayDone} onClick={() => doOpenBox()}>
             {!bankrupt ? '파산 시' : dayDone ? fmtDuration(nextAttendAt(now) - now) : s.boxes > 0 ? '열기' : '없음'}
           </button>
         </section>
+        {(s.freeBoxes ?? 0) > 0 && (
+          <section className="card reward-card hot">
+            <div className="rc-icon">
+              <I.Gift size={22} />
+            </div>
+            <div className="rc-body">
+              <b>초대 보상 상자 × {s.freeBoxes}</b>
+              <span className="muted">파산이 아니어도 · 하루 한도와 상관없이 열 수 있어요</span>
+            </div>
+            <button className="btn-accent" disabled={opening} onClick={() => doOpenBox('openFreeBox')}>
+              열기
+            </button>
+          </section>
+        )}
         <section className="card reward-card money-box">
           <div className="rc-icon">
             <I.Coin size={22} />

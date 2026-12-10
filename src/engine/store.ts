@@ -6,6 +6,8 @@ import { createStore } from '../lib/store';
 import { GameError, newGame } from './game';
 import type { GameEvent, GameState } from './types';
 import { ServerError, bindGame, call, connect } from '../net/client';
+import { levelOf, levelReward } from './level';
+import { confetti, popText } from '../fx/fx';
 
 /** 서버 상태를 받기 전 빈 자리 (화면은 받은 뒤에 그린다) */
 export const game = createStore<GameState>(newGame(0, { serverSeed: '', serverSeedHash: '', clientSeed: '', nonce: 0 }));
@@ -73,7 +75,24 @@ export function sendNow<R>(op: string, args: unknown, fn: (draft: GameState, now
 }
 
 export function startEngine(onReady: () => void) {
-  bindGame((s) => game.set(s), (events) => events.forEach(toast), onReady);
+  let lastLevel = 0;
+  bindGame(
+    (s) => {
+      game.set(s);
+      // 레벨업 알림 (처음 받은 상태는 기준만 잡는다)
+      const lv = levelOf(s.xp ?? 0).level;
+      if (lastLevel && lv > lastLevel) {
+        let sum = 0;
+        for (let l = lastLevel; l < lv; l++) sum += levelReward(l);
+        toast({ kind: 'success', text: `레벨 ${lv} 달성! 보상 +${Math.round(sum * 100) / 100} USDT` });
+        confetti(50);
+        popText({ x: innerWidth / 2, y: innerHeight * 0.35 }, `LEVEL ${lv}`, 'lv-up');
+      }
+      lastLevel = lv;
+    },
+    (events) => events.forEach(toast),
+    onReady,
+  );
   connect();
 }
 

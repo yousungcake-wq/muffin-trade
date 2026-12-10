@@ -3,12 +3,13 @@
 **가상 머니 소셜 카지노 + 실시세 암호화폐 거래 + 농장 게임.** 실제 돈은 오가지 않습니다.
 
 - 🌐 https://muffin.tarte.eat · 📱 안드로이드 앱(APK, [Releases](https://github.com/yousungcake-wq/muffin-trade/releases))
-- **카지노** — MuffinX Originals 14종: DEADLOCK (새벽 1–4시 한정) · Slot · Viper · Balloon · Dice · Mines · Chicken · Limbo · Crash · Flip · HiLo · Plinko · Moles · Keno.
-  모든 게임·옵션 RTP 98–99% (테스트로 검증), Provably Fair
-- **크립토** — USDT 무기한 선물 (최대 125배 · 수수료 0% · 정확한 청산가 · 수익 카드 이미지 저장), 바이너리 (BTC·ETH·SOL·XRP·HYPE·DOGE·ZEC·BNB·ASTER · 15초~2분 · 배당 1.95배)
+- **카지노** — MuffinX Originals 16종: DEADLOCK (새벽 1–4시 한정) · Slot · Blackjack · Baccarat · Viper · Balloon · Dice · Mines · Chicken · Limbo · Crash · Flip · HiLo · Plinko · Moles · Keno.
+  RTP 98–99% (테스트로 검증 · 예외: 블랙잭 기본 전략 약 99.4%, 바카라 타이 약 95.2%), Provably Fair · 홈 즐겨찾기
+- **크립토** — USDT 무기한 선물 (최대 125배 · 종료 시 마진 피 0.01%/1배 · 정확한 청산가 · 수익 카드 이미지 저장), 바이너리 (BTC·ETH·SOL·XRP·HYPE·DOGE·ZEC·BNB·ASTER · 15초~2분 · 배당 1.95배)
 - **농장** — 시간으로만 자라는 작물, 이론상 최대 하루 약 70 USDT
 - **보상** — 출석 100 USDT (매일 22:00 KST 갱신), 새벽 접속 10 USDT, 영상 시청 하루 최대 30 USDT + 1시간 랜덤박스, 파산 시 랜덤박스
-- **Relic** — 하루 20개 한정 유물 뽑기(400 USDT, 1인 4개) · 고정가 거래소(수수료 25%) · 갈아버리기(5개 → 무료 뽑기) · 도감 · 진열장 6칸 · 대표 유물
+- **레벨** — 베팅 1 USDT = 1 XP (블랙잭 0.5), 선물 마진 피 1 USDT = 100 XP. 레벨업마다 작은 보상 · 초대한 친구가 출석 3번을 채우면 750 USDT + 보상 상자
+- **Relic** — 하루 20개 한정 유물 뽑기(400 USDT, 1인 4개) · 고정가 거래소(수수료 25%) · 갈아버리기(5개 → 무료 뽑기) · 도감 · 진열장 6칸 · 대표 유물 · 유물마다 게임 하나의 XP 특성 (진열 시, 게임별 최대 +50%)
 - **계정** — 초대키로만 가입. 모든 게임 처리는 서버에서 (Cloudflare Workers + Durable Objects) → 기기를 바꿔도 이어서, 조작 불가
 - **안드로이드 앱** — 인앱 브라우저: 영상만 작은 창으로 띄운 채 게임, 다음 영상 자동 재생, 광고·팝업·링크 납치 차단
 

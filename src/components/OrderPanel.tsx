@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../lib/store';
+import { XP_PER_FEE } from '../engine/level';
 import { lastTrade } from '../market/feed';
 import { send } from '../engine/store';
 import { canAttend, claimAttendance, liqPrice, maxMarginFor, maxNotionalFor, setLeverage } from '../engine/game';
-import { DAILY_REWARD, LEVERAGE_BRACKETS, MAX_LEVERAGE, MIN_NOTIONAL } from '../engine/config';
+import { DAILY_REWARD, LEVERAGE_BRACKETS, MARGIN_FEE_RATE, MAX_LEVERAGE, MIN_NOTIONAL } from '../engine/config';
 import type { Side } from '../engine/types';
 import { fmtPrice, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
 import { go, useAccount, useGame, useMarket, useNow, useSymbolLeverage, useUi } from '../ui';
@@ -88,12 +89,16 @@ export function OrderPanel({ compact }: { compact?: boolean }) {
   const info = (s: Side) => (
     <div className={'op-info ' + (s === 'long' ? 'up' : 'down')}>
       <div>
-        <Term tip="마크 가격이 이 가격을 넘으면 청산됩니다 (유지증거금·수수료 없음)">청산 가격</Term>
+        <Term tip="마크 가격이 이 가격을 넘으면 청산됩니다 (유지증거금 없음)">청산 가격</Term>
         <span>{estLiq(s) ? fmtPrice(estLiq(s), prec) : '--'}</span>
       </div>
       <div>
         <Term tip="이 주문에 묶이는 격리 증거금">증거금</Term>
         <span>{fmtUsd(notional ? margin : 0)}</span>
+      </div>
+      <div>
+        <Term tip={`포지션을 종료할 때만 붙는 수수료: 레버리지 1배당 증거금의 ${MARGIN_FEE_RATE * 100}% (= 명목가의 ${MARGIN_FEE_RATE * 100}%). 강제 청산에는 없어요. 1 USDT 당 ${XP_PER_FEE} XP`}>마진 피</Term>
+        <span>{notional ? fmtUsd(notional * MARGIN_FEE_RATE) : '--'}</span>
       </div>
       <div>
         <Term tip="현재 레버리지와 구간 한도에서 열 수 있는 최대 크기">최대 오픈</Term>

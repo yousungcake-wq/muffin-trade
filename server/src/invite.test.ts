@@ -99,6 +99,23 @@ describe('invite', () => {
     expect((await inv.find(keys[3].code)).accts[0].u).toBe('user03');
   });
 
+  it('초대 보상은 키를 만든 사람에게 한 번만 (관리자 키는 없음)', async () => {
+    const inv = fakeInvite();
+    const [k] = await inv.adminCreate('special', 1);
+    await inv.claim(k.code, 'alice');
+    expect(await inv.qualify('alice')).toBeNull();
+    const st = { attendCount: 3, createdAt: 0 };
+    const made = await inv.create('alice', st);
+    expect(made.ok).toBe(true);
+    if (!made.ok) return;
+    await inv.claim(made.key.code, 'bob');
+    expect(await inv.qualify('bob')).toBe('alice');
+    expect(await inv.qualify('bob')).toBeNull();
+    expect((await inv.rewards('alice')).map((r) => r.from)).toEqual(['bob']);
+    await inv.ackRewards('alice', ['bob']);
+    expect(await inv.rewards('alice')).toEqual([]);
+  });
+
   it('토큰은 서명이 맞아야 통과한다', async () => {
     const { token } = await newToken('alice', 'k1');
     expect(await verifyToken(token, 'k1')).toMatchObject({ username: 'alice' });

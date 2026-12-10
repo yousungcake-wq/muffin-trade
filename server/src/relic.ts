@@ -127,6 +127,9 @@ export class RelicDO extends DurableObject<Env> {
   search(p: string) {
     return this.run((b) => b.search(p));
   }
+  shown(u: string) {
+    return this.run((b) => b.shown(u));
+  }
   pending(u: string) {
     return this.run((b) => b.pending(u));
   }

@@ -1205,8 +1205,8 @@ select {
     right: 0;
     bottom: calc(60px + var(--sab));
     z-index: 41;
-    /* 베팅 바 높이 설정: 바탕은 하단 메뉴에 붙어 있고 버튼만 위로 올라간다 */
-    padding: 8px 10px calc(8px + var(--mb-lift, 0px));
+    /* 베팅 바 높이 설정(--mb-lift): 바는 하단 메뉴에 붙어 있고 버튼이 위아래로 커진다 */
+    padding: 8px 10px;
     background: rgba(23, 36, 48, 0.97);
     backdrop-filter: blur(8px);
     border-top: 1px solid var(--line-2);
@@ -1227,7 +1227,7 @@ select {
     flex: 1;
   }
   .m-betbar .btn-bet {
-    height: 52px;
+    height: calc(52px + var(--mb-lift, 0px));
     width: 100%;
     font-size: 16px;
     box-shadow: none;
@@ -1238,11 +1238,11 @@ select {
   }
   .m-betbar .btn-up,
   .m-betbar .btn-down {
-    height: 52px;
+    height: calc(52px + var(--mb-lift, 0px));
   }
   .mb-side {
     width: 52px;
-    min-height: 52px;
+    min-height: calc(52px + var(--mb-lift, 0px));
     padding: 0;
     flex-shrink: 0;
   }
@@ -1286,7 +1286,12 @@ select {
     gap: 8px;
   }
   .mb-stack .hilo-opts .btn-ghost.tall {
-    padding: 6px 8px;
+    padding: calc(6px + var(--mb-lift, 0px) / 6) 8px;
+  }
+  /* 진행형 게임 버튼들도 높이 설정만큼 */
+  .mb-stack .btn-ghost,
+  .mb-stack .btn-bet {
+    min-height: calc(44px + var(--mb-lift, 0px) / 2);
   }
   .mb-stack .hilo-opts > button:last-child {
     min-height: 34px;
@@ -3598,3 +3603,121 @@ select {
   box-shadow: inset 0 0 0 2px #ff5a4f;
   animation: hd-alert-ring 1.4s ease-out infinite;
 }
+
+/* ── Baccarat ── */
+.bac-sides {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.bac-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: 10px;
+  border: 2px solid var(--line-2);
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: 13px;
+}
+.bac-side span { font-size: 12px; opacity: 0.75; }
+.bac-side.player.on { border-color: #3d8bff; background: rgba(61, 139, 255, 0.15); }
+.bac-side.banker.on { border-color: #ff4d5e; background: rgba(255, 77, 94, 0.15); }
+.bac-side.tie.on { border-color: #2fd18b; background: rgba(47, 209, 139, 0.15); }
+.bac-stage, .bj-stage {
+  background: radial-gradient(ellipse at 50% 40%, #146b45 0%, #0b3d2a 70%, #082b1e 100%);
+}
+.bac-table {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  width: 100%;
+  max-width: 560px;
+  margin: auto;
+  padding: 16px;
+}
+.bac-hand {
+  border-radius: 16px;
+  padding: 12px;
+  min-height: 150px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.18);
+  transition: box-shadow 0.3s, border-color 0.3s;
+}
+.bac-hand.player { border-color: rgba(61, 139, 255, 0.45); }
+.bac-hand.banker { border-color: rgba(255, 77, 94, 0.45); }
+.bac-hand.win.player { box-shadow: 0 0 0 3px #3d8bff, 0 0 30px rgba(61, 139, 255, 0.5); }
+.bac-hand.win.banker { box-shadow: 0 0 0 3px #ff4d5e, 0 0 30px rgba(255, 77, 94, 0.5); }
+.bac-hand.tie { box-shadow: 0 0 0 3px #2fd18b; }
+.bac-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  color: #fff;
+}
+.bac-total, .bj-total {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 18px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+.bac-cards, .bj-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.bac-cards .pcard.sm, .bj-cards .pcard.sm { width: 54px; height: 78px; }
+.bac-result {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 900;
+  color: #fff;
+  margin-bottom: 14px;
+  min-height: 30px;
+}
+.bac-result.player { color: #7fb2ff; }
+.bac-result.banker { color: #ff8a96; }
+.bac-result.tie { color: #6ff0b4; }
+
+/* ── Blackjack ── */
+.bj-table {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  margin: auto;
+}
+.bj-row { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bj-row.player { flex-direction: row; gap: 18px; justify-content: center; flex-wrap: wrap; }
+.bj-label { color: #fff; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.bj-mid { font-size: 11px; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.55); border-top: 1px dashed rgba(255, 255, 255, 0.2); border-bottom: 1px dashed rgba(255, 255, 255, 0.2); padding: 4px 14px; }
+.bj-hand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+}
+.bj-hand.cur { border-color: #ffd84a; background: rgba(255, 216, 74, 0.08); }
+.bj-hand.win { border-color: var(--up); }
+.bj-hand.lose { border-color: var(--down); opacity: 0.85; }
+.bj-hand.push { border-color: rgba(255, 255, 255, 0.4); }
+.bj-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.bj-acts .btn-ghost { font-weight: 800; }

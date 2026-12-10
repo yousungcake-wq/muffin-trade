@@ -56,5 +56,6 @@ export function startPrefsSync() {
     } finally {
       applying = false;
     }
+    window.dispatchEvent(new Event('muffin-prefs'));
   });
 }

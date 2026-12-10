@@ -298,6 +298,13 @@ export class RelicBook {
     return r;
   }
 
+  /** 진열장에 놓인 내 유물 (특성 계산용) */
+  shown(user: string): Relic[] {
+    const p = this.profiles.get(user);
+    if (!p) return [];
+    return p.show.map((id) => (id ? this.relics.get(id) : undefined)).filter((r): r is Relic => !!r && r.owner === user && !r.hidden);
+  }
+
   /** 계정 화면: 숨긴 유물은 본인에게만 */
   profile(viewer: string, user: string) {
     const mine = viewer === user;

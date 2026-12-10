@@ -13,7 +13,7 @@ export interface FxSettings {
   lift: number;
 }
 
-export const LIFT_MAX = 120;
+export const LIFT_MAX = 60;
 
 export const VOL_MAX = 200;
 

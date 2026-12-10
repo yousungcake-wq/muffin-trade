@@ -24,6 +24,8 @@ export const GAME_NAME: Record<GameId, string> = {
   balloon: 'Balloon',
   slot: 'Slot',
   binary: '바이너리',
+  baccarat: 'Baccarat',
+  blackjack: 'Blackjack',
 };
 
 function GameIcon({ game }: { game: GameId }) {

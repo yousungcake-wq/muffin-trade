@@ -385,6 +385,7 @@ function History() {
                 {fmtSigned(t.pnl)} USDT
               </div>
             )}
+            {t.fee ? <div className="muted small">마진 피 -{t.fee.toFixed(4)}</div> : null}
           </div>
         </div>
       ))}

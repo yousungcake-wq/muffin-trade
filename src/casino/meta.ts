@@ -17,5 +17,7 @@ export const GAME_META: Record<CasinoGame, { name: string; desc: string; icon: I
   balloon: { name: 'Balloon', desc: '펌프할수록 커지는 배율. 터지기 전에 내려요.', icon: I.Balloon, hue: ['#ff5fa2', '#8e1f63'] },
   slot: { name: 'Slot', desc: '8개 이상 모이면 터지는 스캐터 슬롯. 배율 폭탄과 프리스핀.', icon: I.Slot, hue: ['#ff7a3d', '#7a1fa8'] },
   deadlock: { name: 'DEADLOCK', desc: '새벽 1–4시, 하루 한 번. 리볼버 한 자루, 실탄 한 발. 10,000× 앞에서 딜러가 사라져요.', icon: I.Cylinder, hue: ['#ff1f3d', '#12020a'] },
+  baccarat: { name: 'Baccarat', desc: '플레이어 · 뱅커 · 타이. 9에 가까운 쪽에 걸어요.', icon: I.Chip, hue: ['#d83a4a', '#5a0f1d'] },
+  blackjack: { name: 'Blackjack', desc: '21을 넘지 않게. 히트 · 스탠드 · 더블 · 스플릿.', icon: I.Spade, hue: ['#1f9d5c', '#0b3d2a'] },
   crash: { name: 'Crash', desc: '올라가는 배당, 터지기 전에 내려요.', icon: I.Rocket, hue: ['#f2b544', '#9a5b0d'] },
 };

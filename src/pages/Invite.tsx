@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { I } from '../components/Icons';
+import { INVITE_REWARD, INVITE_REWARD_ATTEND } from '../engine/config';
 import { toast } from '../engine/store';
 import { useNow } from '../ui';
 import { fmtDuration } from '../lib/time';
@@ -112,6 +113,9 @@ function MyInvites({ me, reload }: { me: InviteMine; reload: () => void }) {
         <>
           <p className="muted">
             출석 {elig.needAttend}번을 하고 가입한 지 6시간이 지나면 초대키를 {acct.quota}개까지 만들 수 있어요.
+          </p>
+          <p className="iv-reward">
+            <I.Gift size={14} /> 내 키로 가입한 친구가 출석 {INVITE_REWARD_ATTEND}번을 채우면 <b>{INVITE_REWARD} USDT + 보상 상자</b>를 드려요.
           </p>
           <div className="iv-cond">
             <span className={elig.attend >= elig.needAttend ? 'ok' : ''}>

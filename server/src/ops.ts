@@ -5,6 +5,7 @@
 import * as G from '../../src/engine/game';
 import { GameError } from '../../src/engine/game';
 import * as C from '../../src/casino/engine';
+import * as K from '../../src/casino/cards';
 import * as F from '../../src/farm/farm';
 import { floats, floatsAt, rotate } from '../../src/casino/fair';
 import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from '../../src/casino/slot';
@@ -145,6 +146,7 @@ const OPS_TABLE: Record<string, Op> = {
   openBox: (s, _a, { now }) => G.openBox(s, now, secureRandom()),
   watchTick: (s, _a, { now }) => G.watchTick(s, now),
   openWatchBox: (s, _a, { now }) => G.openWatchBox(s, now, secureRandom()),
+  openFreeBox: (s, _a, { now }) => G.openFreeBox(s, now, secureRandom()),
   /** 따라잡기만 (바이너리 만기 · 선물 체결 · 상자 충전). 실제 처리는 handle 의 공통 단계에서 */
   tick: () => true,
 
@@ -272,6 +274,21 @@ const OPS_TABLE: Record<string, Op> = {
     return { rec, pop: g!.pop };
   },
 
+  async baccarat(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), side: oneOf(o.side, ['player', 'banker', 'tie'] as const, '베팅') };
+    return withFloats(s, K.BAC_FLOATS, (fs, m) => C.betBaccarat(s, inp, fs, m, now));
+  },
+
+  async startBlackjack(s, a, { now }) {
+    const r = await withFloats(s, K.BJ_DECK, (fs, m) => C.startBlackjack(s, num(obj(a).amount, '금액'), fs, m, now));
+    return r.rec ? r : { round: hideRound(s.active.blackjack!) };
+  },
+  actBlackjack(s, a, { now }) {
+    const r = C.actBlackjack(s, oneOf(obj(a).action, ['hit', 'stand', 'double', 'split'] as const, '선택'), now);
+    return r.rec ? r : { round: hideRound(s.active.blackjack!) };
+  },
+
   async startDeadlock(s, a, { now }) {
     const inp = { amount: num(obj(a).amount, '금액') };
     return hideRound(await withFloats(s, DL_ROUNDS * 2, (fs, m) => C.startDeadlock(s, inp, fs, m, now)));
@@ -353,7 +370,7 @@ export function getOp(name: unknown): Op | undefined {
 export const SEED_EPOCH = 1;
 export const staleSeed = (s: GameState) => (s.fair.epoch ?? 0) < SEED_EPOCH;
 /** 서버 시드로 새 판을 여는 요청들 (진행 중인 판을 이어 가는 요청은 빠짐) */
-export const NEW_ROUND_OPS = new Set(['dice', 'limbo', 'keno', 'plinko', 'moles', 'slot', 'startMines', 'startHilo', 'startChicken', 'startCrash', 'startFlip', 'startBalloon', 'startViper', 'startDeadlock']);
+export const NEW_ROUND_OPS = new Set(['dice', 'limbo', 'keno', 'plinko', 'moles', 'slot', 'startMines', 'startHilo', 'startChicken', 'startCrash', 'startFlip', 'startBalloon', 'startViper', 'startDeadlock', 'baccarat', 'startBlackjack']);
 
 export async function refreshSeed(s: GameState) {
   if ((s.fair.epoch ?? 0) >= SEED_EPOCH) return false;

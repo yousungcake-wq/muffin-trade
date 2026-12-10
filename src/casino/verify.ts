@@ -1,8 +1,9 @@
 import { floats, floatsAt, sha256 } from './fair';
 import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from './slot';
 import * as R from './games';
+import { baccaratDeal } from './cards';
 
-export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock';
+export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'baccarat' | 'blackjack';
 
 export interface VerifyOpts {
   mines: number;
@@ -37,6 +38,21 @@ export async function verify(game: VerifyGame, serverSeed: string, clientSeed: s
     }
     case 'keno':
       result = `추첨 ${R.kenoDraw(fs).join(', ')}`;
+      break;
+    case 'baccarat': {
+      const r = baccaratDeal(fs.slice(0, 6));
+      const cs = (l: typeof r.player) => l.map((c) => R.RANK_LABEL[c.rank] + '♠♥♦♣'[c.suit]).join(' ');
+      result = `플레이어 ${cs(r.player)} (${r.pt}) · 뱅커 ${cs(r.banker)} (${r.bt}) → ${r.winner === 'tie' ? '타이' : r.winner === 'player' ? '플레이어' : '뱅커'}`;
+      break;
+    }
+    case 'blackjack':
+      result = `카드 순서 (나 · 딜러 · 나 · 딜러 히든 · 그다음 받는 순서) ${fs
+        .slice(0, 16)
+        .map((f) => {
+          const c = R.hiloCard(f);
+          return R.RANK_LABEL[c.rank] + '♠♥♦♣'[c.suit];
+        })
+        .join(' ')}`;
       break;
     case 'hilo':
       result = `카드 순서 ${fs

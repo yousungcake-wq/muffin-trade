@@ -33,6 +33,13 @@ export interface InviteAcct {
   blocked: boolean;
   /** 관리자가 만든 키로 가입 = 1, 그 사람이 초대 = 2 … (예전 기록은 처음 볼 때 계산해 채운다) */
   depth?: number;
+  /** 출석 조건을 채워 초대자 보상을 이미 처리함 (지우고 다시 가입해도 이어진다) */
+  rewarded?: boolean;
+}
+/** 초대자에게 줄 보상 (받을 때까지 'rw:<초대자>:<초대받은 사람>' 에 둔다) */
+export interface InviteReward {
+  from: string;
+  at: number;
 }
 export interface Stats {
   attendCount: number;
@@ -143,7 +150,7 @@ export class InviteDO extends DurableObject {
       // 같은 아이디를 지우고 다시 가입해도 막힘 · 이미 만든 키 수는 이어진다 (재가입으로 한도를 새로 받지 못하게)
       const prev = await this.getAcct(u);
       const depth = k.by === ADMIN ? 1 : (await this.depthOf(await this.getAcct(k.by))) + 1;
-      const a: InviteAcct = { u, via: code, type: k.type, at: now, quota: k.type === 'special' ? INVITE_QUOTA : 0, made: prev?.made ?? [], blocked: prev?.blocked ?? false, depth };
+      const a: InviteAcct = { u, via: code, type: k.type, at: now, quota: k.type === 'special' ? INVITE_QUOTA : 0, made: prev?.made ?? [], blocked: prev?.blocked ?? false, depth, ...(prev?.rewarded ? { rewarded: true } : {}) };
       await this.ctx.storage.put({ ['k:' + code]: k, ['a:' + u]: a });
       return { ok: true as const, type: k.type };
     });
@@ -160,6 +167,37 @@ export class InviteDO extends DurableObject {
       }
       const a = await this.getAcct(u);
       if (a && a.via === code && a.made.length === 0 && !a.blocked) await this.ctx.storage.delete('a:' + u);
+    });
+  }
+
+  /**
+   * 초대받은 u 가 출석 조건을 채웠다: 키를 만든 사람(관리자 제외)에게 보상을 하나 쌓는다. 계정마다 한 번만.
+   * 보상을 받을 사람의 아이디를 돌려준다 (없으면 null)
+   */
+  qualify(u: string): Promise<string | null> {
+    return this.run(async () => {
+      const a = await this.getAcct(u);
+      if (!a || a.rewarded) return null;
+      a.rewarded = true;
+      const k = a.via ? await this.getKey(a.via) : undefined;
+      const to = k && k.by !== ADMIN && k.usedBy === u ? k.by : null;
+      const banned = to ? (await this.ctx.storage.get<Ban>(['ban:' + u, 'ban:' + to])).size > 0 : false;
+      const put: Record<string, unknown> = { ['a:' + u]: a };
+      if (to && !banned) put[`rw:${to}:${u}`] = { from: u, at: Date.now() } satisfies InviteReward;
+      await this.ctx.storage.put(put);
+      return to && !banned ? to : null;
+    });
+  }
+
+  /** 아직 안 받은 초대 보상 */
+  rewards(u: string): Promise<InviteReward[]> {
+    return this.run(async () => [...(await this.ctx.storage.list<InviteReward>({ prefix: `rw:${u}:`, limit: 100 })).values()]);
+  }
+
+  /** 받은 보상 지우기 */
+  ackRewards(u: string, from: string[]): Promise<void> {
+    return this.run(async () => {
+      if (from.length) await this.ctx.storage.delete(from.slice(0, 128).map((f) => `rw:${u}:${f}`));
     });
   }
 

@@ -16,6 +16,7 @@ export function viewState(s: GameState): GameState {
   if (a.viper) a.viper = { ...a.viper, dice: a.viper.dice.slice(0, a.viper.rolls * 2) };
   if (a.balloon) a.balloon = { ...a.balloon, pop: -1 };
   if (a.deadlock) a.deadlock = { ...a.deadlock, chambers: [] };
+  if (a.blackjack) a.blackjack = hideRound(a.blackjack);
   return v;
 }
 
@@ -28,5 +29,8 @@ export function hideRound<T extends object>(r: T): T {
   if ('dice' in o && 'rolls' in o) o.dice = (o.dice as number[]).slice(0, (o.rolls as number) * 2);
   if ('pop' in o) o.pop = -1;
   if ('chambers' in o) o.chambers = [];
+  // 블랙잭: 남은 카드와 딜러 히든 카드
+  if ('deck' in o) o.deck = [];
+  if ('dealer' in o && 'hands' in o) o.dealer = (o.dealer as unknown[]).slice(0, 1);
   return o as T;
 }

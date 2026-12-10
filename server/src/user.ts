@@ -16,6 +16,8 @@ import * as G from '../../src/engine/game';
 import { advanceBinary, advanceFutures, advanceSync, crashWake, hasFutures } from './tick';
 import { viewState } from './view';
 import { RELIC_PRICE } from '../../src/relic/catalog';
+import { boostsOf } from '../../src/relic/trait';
+import { INVITE_REWARD, INVITE_REWARD_ATTEND } from '../../src/engine/config';
 
 export interface Env {
   USER: DurableObjectNamespace<UserDO>;
@@ -386,6 +388,8 @@ export class UserDO extends DurableObject<Env> {
       server.send(JSON.stringify({ t: 'hello', now: Date.now(), username: this.auth!.username, state: this.lastView, prefs: this.prefs } satisfies ServerMsg));
       await this.schedule();
       await this.relicCollect().catch((e) => console.error('relic collect', e));
+      await this.inviteQualify().catch((e) => console.error('invite qualify', e));
+      await this.inviteCollect().catch((e) => console.error('invite collect', e));
     }).catch((e) => console.error('hello failed', e));
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -482,6 +486,7 @@ export class UserDO extends DurableObject<Env> {
         }
       }, ws);
       reply({ ok: true, result, ...sync });
+      if (msg.op === 'claimAttendance') await this.inviteQualify().catch((e) => console.error('invite qualify', e));
     } catch (e) {
       if (!(e instanceof GameError)) console.error(msg.op, e);
       reply({ ok: false, error: e instanceof GameError ? e.message : '서버에서 문제가 생겼어요. 잠시 후 다시 시도해 주세요.' });
@@ -558,11 +563,18 @@ export class UserDO extends DurableObject<Env> {
         case 'relic.avatar':
           return done(await R.avatar(me, a.id ? str(a.id) : null));
         case 'relic.showcase':
-          return done(await R.showcase(me, Array.isArray(a.ids) ? a.ids.map((x) => (typeof x === 'string' ? x.slice(0, 40) : null)) : []));
         case 'relic.grind':
-          return done(await R.grind(me, Array.isArray(a.ids) ? a.ids.slice(0, 10).map((x) => str(x)) : []));
-        case 'relic.hide':
-          return done(await R.hide(me, str(a.id), !!a.hidden));
+        case 'relic.hide': {
+          // 진열장이 바뀔 수 있는 요청: 끝나면 특성 보너스를 다시 계산
+          const r =
+            msg.op === 'relic.showcase'
+              ? await R.showcase(me, Array.isArray(a.ids) ? a.ids.map((x) => (typeof x === 'string' ? x.slice(0, 40) : null)) : [])
+              : msg.op === 'relic.grind'
+                ? await R.grind(me, Array.isArray(a.ids) ? a.ids.slice(0, 10).map((x) => str(x)) : [])
+                : await R.hide(me, str(a.id), !!a.hidden);
+          if (r.ok) await this.relicCollect();
+          return done(r);
+        }
         case 'relic.draw':
         case 'relic.buy': {
           // 잔고를 먼저 빼 보고(부족하면 여기서 끝), 장부가 승인하면 확정·즉시 저장
@@ -590,13 +602,55 @@ export class UserDO extends DurableObject<Env> {
   private async relicCollect() {
     if (!this.state || !this.auth) return;
     const R = this.relic();
-    const p = await R.pending(this.auth.username);
-    if (!p.ok || !p.v.length) return;
+    const [p, sh] = await Promise.all([R.pending(this.auth.username), R.shown(this.auth.username)]);
+    // 진열장 유물 특성 → 게임별 추가 XP
+    const boost = sh.ok ? boostsOf(sh.v) : this.state.xpBoost ?? {};
+    const boostChanged = JSON.stringify(boost) !== JSON.stringify(this.state.xpBoost ?? {});
+    const credits = p.ok ? p.v : [];
+    if (!credits.length && !boostChanged) return;
     await this.commit(async (d, now, ev) => {
-      for (const c of p.v) if (G.relicCredit(d, now, c)) ev.push({ kind: 'success', text: `${c.note} · +${c.amount.toLocaleString()} USDT` });
+      d.xpBoost = boost;
+      for (const c of credits) if (G.relicCredit(d, now, c)) ev.push({ kind: 'success', text: `${c.note} · +${c.amount.toLocaleString()} USDT` });
     });
     await this.flush();
-    await R.ack(this.auth.username, p.v.map((c) => c.id));
+    if (credits.length) await R.ack(this.auth.username, credits.map((c) => c.id));
+  }
+
+  // ── 초대 보상 ─────────────────────────────────────────────
+  private invite() {
+    return this.env.INVITE.get(this.env.INVITE.idFromName('global'));
+  }
+
+  /** 출석 조건을 채웠으면 한 번만 초대 장부에 알리고, 초대자에게 받을 보상이 생겼다고 알린다 */
+  private async inviteQualify() {
+    if (!this.state || !this.auth || this.state.inviteQ || G.attendCount(this.state) < INVITE_REWARD_ATTEND) return;
+    const to = await this.invite().qualify(this.auth.username);
+    await this.commit(async (d) => {
+      d.inviteQ = true;
+    });
+    await this.flush();
+    if (to) {
+      const stub = this.env.USER.get(this.env.USER.idFromName('u:' + to));
+      this.ctx.waitUntil(stub.inviteNotify().catch((e: unknown) => console.error('invite notify', e)));
+    }
+  }
+
+  /** 쌓인 초대 보상을 받는다 (같은 사람 몫은 한 번만) */
+  private async inviteCollect() {
+    if (!this.state || !this.auth) return;
+    const inv = this.invite();
+    const list = await inv.rewards(this.auth.username);
+    if (!list.length) return;
+    await this.commit(async (d, now, ev) => {
+      for (const r of list) if (G.inviteCredit(d, now, r.from)) ev.push({ kind: 'success', text: `${r.from} 님이 출석 ${INVITE_REWARD_ATTEND}번을 채웠어요 · 초대 보상 ${INVITE_REWARD} USDT + 상자 1개` });
+    });
+    await this.flush();
+    await inv.ackRewards(this.auth.username, list.map((r) => r.from));
+  }
+
+  /** 초대받은 사람의 UserDO 가 부른다 */
+  inviteNotify(): Promise<void> {
+    return this.run(() => this.inviteCollect());
   }
 
   /** RelicDO 가 판매 직후 부른다 */

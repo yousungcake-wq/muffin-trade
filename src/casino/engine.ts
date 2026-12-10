@@ -5,10 +5,11 @@
 import { BINARY_DURATIONS, BINARY_MIN, BINARY_PAYOUT, BINARY_SYMBOLS, MAX_BET, MAX_BINARY, MIN_BET } from '../engine/config';
 import { GameError, debit, kstHour, settleBet } from '../engine/game';
 import { dayKey } from '../lib/time';
-import type { BetRecord, BinaryPosition, DlShot, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
+import type { BetRecord, BinaryPosition, BjHand, DlShot, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
 import { uid } from '../lib/rng';
 import * as R from './games';
 import * as S from './slot';
+import * as K from './cards';
 
 export interface Meta {
   nonce: number;
@@ -652,6 +653,128 @@ function finishDeadlock(s: GameState, mult: number, now: number, how: 'dead' | '
     detail: `${g.kills}킬 · ${g.shots}발 · ${what}`,
     ...(mult >= R.DL_CAP ? { max: true } : {}),
     result: mult || undefined,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
+}
+
+// ── Baccarat ─────────────────────────────────────────────────
+
+const BAC_NAME: Record<K.BacSide, string> = { player: '플레이어', banker: '뱅커', tie: '타이' };
+
+export function betBaccarat(s: GameState, inp: { amount: number; side: K.BacSide }, fs: number[], meta: Meta, now: number) {
+  if (!(inp.side in K.BAC_PAYOUT)) throw new GameError('플레이어 · 뱅커 · 타이 중에 골라 주세요.');
+  const r = K.baccaratDeal(fs);
+  const mult = K.baccaratMultiplier(inp.side, r.winner);
+  const detail = `${BAC_NAME[inp.side]} · P ${r.pt} : B ${r.bt}${r.winner === 'tie' && inp.side !== 'tie' ? ' · 타이 환불' : ''}`;
+  const rec = instant(s, 'baccarat', inp.amount, mult, detail, meta, now, undefined, inp.side === 'tie' && mult > 0);
+  return { rec, ...r };
+}
+
+// ── Blackjack ────────────────────────────────────────────────
+
+function bjDraw(g: NonNullable<GameState['active']['blackjack']>) {
+  const c = g.deck[g.cursor++];
+  if (!c) throw new GameError('카드가 모자라요.');
+  return c;
+}
+
+/** 카드 순서: 나 · 딜러(오픈) · 나 · 딜러(히든), 그 뒤로는 받는 순서대로 */
+export function startBlackjack(s: GameState, amount: number, fs: number[], meta: Meta, now: number) {
+  busy(s, 'blackjack');
+  checkAmount(amount);
+  debit(s, amount);
+  const deck = fs.map(K.cardOf);
+  const g: NonNullable<GameState['active']['blackjack']> = { amount, hands: [{ cards: [], amount }], idx: 0, dealer: [], deck, cursor: 0, ...meta, startedAt: now };
+  g.hands[0].cards.push(bjDraw(g));
+  g.dealer.push(bjDraw(g));
+  g.hands[0].cards.push(bjDraw(g));
+  g.dealer.push(bjDraw(g));
+  s.active.blackjack = g;
+  // 딜러 피크 · 내 블랙잭이면 바로 끝
+  if (K.isBlackjack(g.dealer) || K.isBlackjack(g.hands[0].cards)) return { rec: finishBlackjack(s, now), hands: g.hands, dealer: g.dealer };
+  return { rec: undefined };
+}
+
+export type BjAction = 'hit' | 'stand' | 'double' | 'split';
+
+export function canDouble(h: BjHand) {
+  return h.cards.length === 2 && !h.done;
+}
+
+/** 끝나면 rec 과 함께 최종 손 · 딜러 카드를 돌려준다 */
+export function actBlackjack(s: GameState, action: BjAction, now: number): { rec?: BetRecord; hands?: BjHand[]; dealer?: HiloCard[] } {
+  const g = s.active.blackjack;
+  if (!g) throw new GameError('진행 중인 블랙잭 게임이 없어요.');
+  const h = g.hands[g.idx];
+  if (!h || h.done) throw new GameError('이미 끝난 손이에요.');
+  switch (action) {
+    case 'hit':
+      h.cards.push(bjDraw(g));
+      if (K.bjTotal(h.cards).total >= 21) h.done = true;
+      break;
+    case 'stand':
+      h.done = true;
+      break;
+    case 'double':
+      if (!canDouble(h)) throw new GameError('처음 두 장일 때만 더블할 수 있어요.');
+      checkAmount(h.amount);
+      debit(s, h.amount);
+      h.amount *= 2;
+      h.doubled = true;
+      h.cards.push(bjDraw(g));
+      h.done = true;
+      break;
+    case 'split': {
+      if (g.split || g.hands.length > 1) throw new GameError('스플릿은 한 번만 할 수 있어요.');
+      if (!K.canSplitCards(h.cards)) throw new GameError('같은 점수 두 장일 때만 스플릿할 수 있어요.');
+      debit(s, h.amount);
+      g.split = true;
+      const aces = h.cards[0].rank === 1;
+      const second: BjHand = { cards: [h.cards[1]], amount: h.amount };
+      h.cards = [h.cards[0], bjDraw(g)];
+      second.cards.push(bjDraw(g));
+      g.hands.push(second);
+      // 에이스는 한 장씩만
+      if (aces) h.done = second.done = true;
+      else {
+        if (K.bjTotal(h.cards).total >= 21) h.done = true;
+        if (K.bjTotal(second.cards).total >= 21) second.done = true;
+      }
+      break;
+    }
+    default:
+      throw new GameError('알 수 없는 선택이에요.');
+  }
+  while (g.idx < g.hands.length && g.hands[g.idx].done) g.idx++;
+  if (g.idx >= g.hands.length) return { rec: finishBlackjack(s, now), hands: g.hands, dealer: g.dealer };
+  return {};
+}
+
+function finishBlackjack(s: GameState, now: number): BetRecord {
+  const g = s.active.blackjack!;
+  delete s.active.blackjack;
+  const split = g.hands.length > 1;
+  const peek = !split && g.hands[0].cards.length === 2 && (K.isBlackjack(g.dealer) || K.isBlackjack(g.hands[0].cards));
+  // 버스트 안 한 손이 있을 때만 딜러가 카드를 받는다
+  if (!peek && g.hands.some((h) => K.bjTotal(h.cards).total <= 21)) while (!K.dealerStands(g.dealer)) g.dealer.push(bjDraw(g));
+  let amount = 0;
+  let payout = 0;
+  for (const h of g.hands) {
+    amount += h.amount;
+    payout += h.amount * K.bjHandMultiplier(h.cards, g.dealer, split);
+  }
+  payout = Math.floor(payout * 1e8) / 1e8;
+  const pt = g.hands.map((h) => K.bjTotal(h.cards).total).join(' / ');
+  const dt = K.bjTotal(g.dealer).total;
+  return settleBet(s, {
+    time: now,
+    game: 'blackjack',
+    amount,
+    multiplier: Math.floor((payout / amount) * 1e4) / 1e4,
+    payout,
+    detail: `${K.isBlackjack(g.hands[0].cards) && !split ? '블랙잭 · ' : ''}나 ${pt} : 딜러 ${dt > 21 ? '버스트' : dt}`,
     nonce: g.nonce,
     clientSeed: g.clientSeed,
     serverSeedHash: g.serverSeedHash,

@@ -2061,3 +2061,24 @@ body.resizing * {
 .op-stack > button { width: 100%; height: 44px; }
 .op-stack .op-info { margin-bottom: 4px; }
 .iv-note-edit { margin-left: 8px; font-size: 12px; }
+
+/* 레벨 */
+.level-card .lv-badge {
+  font-weight: 900;
+  font-size: 18px;
+  color: #1a1300;
+  background: linear-gradient(135deg, #ffe27a, #f5a524);
+}
+.level-card .rc-body { min-width: 0; }
+.level-card .lv-help { font-size: 11px; margin-top: 4px; }
+.iv-reward {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #ffd84a;
+  background: rgba(255, 216, 74, 0.08);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin: 6px 0 10px;
+}

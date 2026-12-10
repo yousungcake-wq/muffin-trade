@@ -923,3 +923,10 @@
   box-shadow: 0 0 16px rgba(255, 90, 60, 0.7);
   animation: fx-combo-in 0.35s cubic-bezier(0.2, 1.8, 0.4, 1);
 }
+.fx-pop.lv-up {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffd84a;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.4), 0 0 24px rgba(255, 200, 40, 0.8);
+}

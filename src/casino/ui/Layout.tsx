@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { go, useGame, type CasinoGame } from '../../ui';
+import { FavStar } from '../../components/Thumbs';
 import { GAME_META } from '../meta';
 import { I } from '../../components/Icons';
 import type { BetRecord } from '../../engine/types';
@@ -17,6 +18,7 @@ export function GameLayout({ game, panel, stage, info, rtp = 99 }: { game: Casin
         <div className="gf-title">
           <m.icon size={16} />
           <b>{m.name}</b>
+          <FavStar game={game} cls="inline" />
           <span className="muted hide-sm">MuffinX Originals</span>
         </div>
         <div className="gf-right">

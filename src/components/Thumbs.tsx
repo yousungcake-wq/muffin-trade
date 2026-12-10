@@ -1,4 +1,5 @@
-import type { CasinoGame } from '../ui';
+import { go, hrefOf, toggleFav, useFavs, type CasinoGame } from '../ui';
+import { I } from './Icons';
 import { GAME_META } from '../casino/meta';
 
 /** 로비 게임 카드 썸네일 (자체 일러스트, 150×200) */
@@ -94,6 +95,41 @@ const ART: Record<CasinoGame, JSX.Element> = {
         <rect width="50" height="70" rx="7" fill={W} />
         <text x="9" y="22" className="thumb-card" fill="#d23a52">
           7
+        </text>
+        <path d="M25 58c-9-7-13-11-13-15.5a6.5 6.5 0 0 1 13-1 6.5 6.5 0 0 1 13 1C38 47 34 51 25 58z" fill="#d23a52" />
+      </g>
+    </g>
+  ),
+  baccarat: (
+    <g>
+      <ellipse cx="0" cy="22" rx="58" ry="22" fill="rgba(0,0,0,.25)" />
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={`translate(${-30 + i * 30} ${12 - i * 8})`}>
+          <ellipse cx="0" cy="4" rx="20" ry="8" fill={S} />
+          <ellipse cx="0" cy="0" rx="20" ry="8" fill={['#ffd36e', '#fff', '#ff6b7a'][i]} />
+          <ellipse cx="0" cy="0" rx="11" ry="4.4" fill="none" stroke="rgba(0,0,0,.25)" strokeWidth="2" strokeDasharray="4 3" />
+        </g>
+      ))}
+      <text y="-30" textAnchor="middle" className="thumb-big">
+        P · B · T
+      </text>
+    </g>
+  ),
+  blackjack: (
+    <g>
+      <g transform="rotate(-12) translate(-46 -36)">
+        <rect width="50" height="70" rx="7" fill={S} transform="translate(3 4)" />
+        <rect width="50" height="70" rx="7" fill={W} />
+        <text x="9" y="22" className="thumb-card" fill="#1b2a3a">
+          A
+        </text>
+        <path d="M25 38c-6 6-11 9-11 13.5a5 5 0 0 0 8.6 3.4L21 60h8l-1.6-5.1A5 5 0 0 0 36 51.5C36 47 31 44 25 38z" fill="#1b2a3a" />
+      </g>
+      <g transform="rotate(10) translate(-2 -30)">
+        <rect width="50" height="70" rx="7" fill={S} transform="translate(3 4)" />
+        <rect width="50" height="70" rx="7" fill={W} />
+        <text x="9" y="22" className="thumb-card" fill="#d23a52">
+          K
         </text>
         <path d="M25 58c-9-7-13-11-13-15.5a6.5 6.5 0 0 1 13-1 6.5 6.5 0 0 1 13 1C38 47 34 51 25 58z" fill="#d23a52" />
       </g>
@@ -334,3 +370,34 @@ const BINARY_ART = (
     </text>
   </g>
 );
+
+/** 즐겨찾기 별 (썸네일 모서리 · 게임 화면) */
+export function FavStar({ game, cls = '' }: { game: CasinoGame; cls?: string }) {
+  const on = useFavs().includes(game);
+  return (
+    <button
+      className={'fav-star ' + cls + (on ? ' on' : '')}
+      aria-label={on ? '즐겨찾기 해제' : '즐겨찾기'}
+      aria-pressed={on}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleFav(game);
+      }}
+    >
+      <I.Star size={16} />
+    </button>
+  );
+}
+
+/** 게임 썸네일 링크 + 즐겨찾기 별 */
+export function ThumbLink({ game, className = 'thumb' }: { game: CasinoGame; className?: string }) {
+  return (
+    <div className={'thumb-wrap ' + className}>
+      <a href={hrefOf('casino', game)} onClick={(e) => (e.preventDefault(), go('casino', game))} draggable={false}>
+        <GameThumb game={game} />
+      </a>
+      <FavStar game={game} />
+    </div>
+  );
+}

@@ -13,7 +13,7 @@ import { MATERIALS, RELIC_GRIND, SHOWCASE, TIERS, TYPES, collection, moodOf, rel
 
 type Sort = 'new' | 'mood' | 'type';
 
-/** 계정: 대표 유물 · 진열장 6칸 · 도감 · 보유 유물. USDT 는 보이지 않는다 */
+/** 계정: 대표 유물 · 진열장 6칸 · 보유 유물 · 도감. USDT 는 보이지 않는다 */
 export function ProfilePage() {
   const other = useUi((u) => u.user);
   const me = useStore(net, (n) => n.username);
@@ -129,32 +129,6 @@ export function ProfilePage() {
 
       <section className="pf-sec">
         <div className="pf-sec-head">
-          <h3>도감</h3>
-          <span className="muted">
-            {col.done} / {TYPES.length}종 완성 · 종류마다 {MATERIALS.length}가지 모델을 모두 가지면 완성
-          </span>
-        </div>
-        <div className="pf-dex">
-          {TYPES.map((t, i) => {
-            const have = col.sets[i];
-            const done = have.size === MATERIALS.length;
-            return (
-              <div key={t.key} className={'pf-dex-row' + (done ? ' done' : '')}>
-                <span className="pf-dex-name">{t.name}</span>
-                <span className="pf-dex-dots">
-                  {MATERIALS.map((m, mi) => (
-                    <i key={mi} title={m.name} className={have.has(mi) ? 'on' : ''} style={{ ['--mc' as string]: m.c[0] }} />
-                  ))}
-                </span>
-                <span className="pf-dex-n">{done ? '완성' : `${have.size}/${MATERIALS.length}`}</span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="pf-sec">
-        <div className="pf-sec-head">
           <h3>보유 유물</h3>
           {isMe && !grind && grindable.length >= RELIC_GRIND && (
             <button className="btn-ghost sm pf-grind-btn" onClick={() => setGrind([])}>
@@ -187,6 +161,32 @@ export function ProfilePage() {
             ))}
           </div>
         )}
+      </section>
+
+      <section className="pf-sec">
+        <div className="pf-sec-head">
+          <h3>도감</h3>
+          <span className="muted">
+            {col.done} / {TYPES.length}종 완성 · 종류마다 {MATERIALS.length}가지 모델을 모두 가지면 완성
+          </span>
+        </div>
+        <div className="pf-dex">
+          {TYPES.map((t, i) => {
+            const have = col.sets[i];
+            const done = have.size === MATERIALS.length;
+            return (
+              <div key={t.key} className={'pf-dex-row' + (done ? ' done' : '')}>
+                <span className="pf-dex-name">{t.name}</span>
+                <span className="pf-dex-dots">
+                  {MATERIALS.map((m, mi) => (
+                    <i key={mi} title={m.name} className={have.has(mi) ? 'on' : ''} style={{ ['--mc' as string]: m.c[0] }} />
+                  ))}
+                </span>
+                <span className="pf-dex-n">{done ? '완성' : `${have.size}/${MATERIALS.length}`}</span>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       {grind && (

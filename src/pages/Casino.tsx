@@ -13,6 +13,8 @@ import { ViperGame } from '../casino/ui/Viper';
 import { BalloonGame } from '../casino/ui/Balloon';
 import { SlotGame } from '../casino/ui/Slot';
 import { DeadlockGame } from '../casino/ui/Deadlock';
+import { BaccaratGame } from '../casino/ui/Baccarat';
+import { BlackjackGame } from '../casino/ui/Blackjack';
 import { MyBets } from '../components/Bets';
 
 const GAMES: Record<CasinoGame, () => JSX.Element> = {
@@ -30,6 +32,8 @@ const GAMES: Record<CasinoGame, () => JSX.Element> = {
   balloon: BalloonGame,
   slot: SlotGame,
   deadlock: DeadlockGame,
+  baccarat: BaccaratGame,
+  blackjack: BlackjackGame,
 };
 
 export function CasinoPage() {

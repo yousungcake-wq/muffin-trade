@@ -1,10 +1,11 @@
-import { useCasinoGames, go, hrefOf, useGame, useMarket, useNow, type Page } from '../ui';
-import { CryptoPoster, GameThumb } from '../components/Thumbs';
+import { useCasinoGames, go, hrefOf, useFavs, useGame, useMarket, useNow, type Page } from '../ui';
+import { CryptoPoster, ThumbLink } from '../components/Thumbs';
+import { GameCarousel } from '../components/Carousel';
 import { MyBets } from '../components/Bets';
 import { I } from '../components/Icons';
 import { send } from '../engine/store';
 import { canAttend, claimAttendance, canOpenBox, nextAttendAt } from '../engine/game';
-import { DAILY_REWARD } from '../engine/config';
+import { DAILY_REWARD, INVITE_REWARD, INVITE_REWARD_ATTEND } from '../engine/config';
 import { fmtDuration } from '../lib/time';
 import { fmtPrice } from '../lib/format';
 import { isNative, openExternal } from '../native';
@@ -57,38 +58,12 @@ function Promos() {
           <I.Gem size={92} />
         </div>
       </a>
-      {!isNative && (
-        <button className="promo promo-app" onClick={() => openExternal(RELEASES)}>
-          <span className="promo-tag">앱</span>
-          <b className="promo-title">
-            앱 설치하면 영상 보상
-            <br />
-            하루 {WATCH_REWARD * WATCH_STEPS} USDT + 랜덤박스
-          </b>
-          <span className="btn-accent sm">앱 받기</span>
-          <div className="promo-art">
-            <I.Globe size={92} />
-          </div>
-        </button>
-      )}
-      <a className="promo promo-crash" href={hrefOf('casino', 'crash')} onClick={(e) => (e.preventDefault(), go('casino', 'crash'))}>
-        <span className="promo-tag">Originals</span>
-        <b className="promo-title">
-          Crash
-          <br />
-          터지기 전에 내려요
-        </b>
-        <span className="btn-accent sm">플레이</span>
-        <div className="promo-art">
-          <I.Rocket size={92} />
-        </div>
-      </a>
       <a className="promo promo-futures" href={hrefOf('futures')} onClick={(e) => (e.preventDefault(), go('futures'))}>
         <span className="promo-tag">선물</span>
         <b className="promo-title">
           최대 125배
           <br />
-          수수료 0%
+          정확한 청산
         </b>
         <span className="promo-sub">
           BTC {btc ? fmtPrice(btc.last, 1) : '--'}{' '}
@@ -103,6 +78,44 @@ function Promos() {
           <I.Candles size={92} />
         </div>
       </a>
+      <a className="promo promo-invite" href={hrefOf('invite')} onClick={(e) => (e.preventDefault(), go('invite'))}>
+        <span className="promo-tag">친구 초대</span>
+        <b className="promo-title">
+          초대하면 {INVITE_REWARD} USDT
+          <br />+ 보상 상자
+        </b>
+        <span className="promo-sub">친구가 출석 {INVITE_REWARD_ATTEND}번을 채우면 지급</span>
+        <div className="promo-art">
+          <I.User size={92} />
+        </div>
+      </a>
+      {isNative ? (
+        <a className="promo promo-app" href={hrefOf('browser')} onClick={(e) => (e.preventDefault(), go('browser'))}>
+          <span className="promo-tag">브라우저</span>
+          <b className="promo-title">
+            영상 보면 보너스
+            <br />
+            하루 {WATCH_REWARD * WATCH_STEPS} USDT + 상자
+          </b>
+          <span className="btn-accent sm">보러 가기</span>
+          <div className="promo-art">
+            <I.Globe size={92} />
+          </div>
+        </a>
+      ) : (
+        <button className="promo promo-app" onClick={() => openExternal(RELEASES)}>
+          <span className="promo-tag">앱</span>
+          <b className="promo-title">
+            앱 설치하면 영상 보상
+            <br />
+            하루 {WATCH_REWARD * WATCH_STEPS} USDT + 랜덤박스
+          </b>
+          <span className="btn-accent sm">앱 받기</span>
+          <div className="promo-art">
+            <I.Globe size={92} />
+          </div>
+        </button>
+      )}
     </section>
   );
 }
@@ -150,23 +163,28 @@ export function SecHead({ icon, title, sub, more }: { icon: JSX.Element; title: 
 
 export function LobbyPage() {
   const games = useCasinoGames();
+  const favs = useFavs();
   return (
     <div className="page-wide lobby">
       <Promos />
+      {favs.length > 0 && (
+        <section>
+          <SecHead icon={<I.Star size={18} />} title="즐겨찾기" sub={`${favs.length}개`} />
+          <div className="thumb-row">
+            {favs.map((g) => (
+              <ThumbLink key={g} game={g} />
+            ))}
+          </div>
+        </section>
+      )}
       <section>
         <SecHead icon={<I.Dice size={18} />} title="카지노" sub="RTP 98–99% · 공정성 검증" more="games" />
-        <div className="thumb-row">
-          {games.slice(0, 7).map((g) => (
-            <a key={g} className="thumb" href={hrefOf('casino', g)} onClick={(e) => (e.preventDefault(), go('casino', g))}>
-              <GameThumb game={g} />
-            </a>
-          ))}
-        </div>
+        <GameCarousel games={games} />
       </section>
       <section>
         <SecHead icon={<I.Candles size={18} />} title="크립토" sub="Aster 실시간 시세" more="markets" />
         <div className="crypto-row">
-          <CryptoCard page="futures" symbol="BTCUSDT" title="무기한 선물" desc="최대 125배 · 수수료 없음 · 정확한 청산" />
+          <CryptoCard page="futures" symbol="BTCUSDT" title="무기한 선물" desc="최대 125배 · 정확한 청산 · 종료 시 마진 피만" />
           <CryptoCard page="binary" symbol="ETHUSDT" title="바이너리" desc="15초~2분 상승/하락 예측 · 배당 1.95" />
         </div>
       </section>

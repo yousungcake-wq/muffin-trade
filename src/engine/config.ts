@@ -77,3 +77,10 @@ export const BINARY_DURATIONS: { key: string; label: string; ms: number }[] = [
 
 /** 하루의 경계는 한국 시간(KST, UTC+9) 자정 */
 export const DAY_OFFSET = 9 * HOUR;
+
+/** 마진 피: 포지션 종료 시 증거금 × 레버리지(=명목가) 의 0.01% (레버리지 1배당 증거금의 0.01%). 청산에는 안 붙는다 */
+export const MARGIN_FEE_RATE = 0.0001;
+
+/** 초대 보상: 초대한 사람이 출석 INVITE_REWARD_ATTEND 번을 채우면 초대자에게 지급 (+ 상자 1개) */
+export const INVITE_REWARD = 750;
+export const INVITE_REWARD_ATTEND = 3;

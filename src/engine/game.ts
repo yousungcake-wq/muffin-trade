@@ -19,7 +19,10 @@ import {
   MAX_ORDERS,
   MAX_SYMBOLS,
   MIN_NOTIONAL,
+  MARGIN_FEE_RATE,
+  INVITE_REWARD,
 } from './config';
+import { levelOf, levelReward, xpRate, XP_PER_FEE } from './level';
 import type { BetRecord, GameEvent, GameState, LedgerKind, Order, Position, PriceMap, Side, TradeAction } from './types';
 import { dayKey, nextDayStart } from '../lib/time';
 import { pickWeighted, uid } from '../lib/rng';
@@ -109,7 +112,9 @@ export function inPlay(s: GameState): number {
   const a = s.active;
   // 진행 중인 모든 게임의 판돈 (지뢰·하이로·크래시·치킨·바이퍼·풍선·DEADLOCK …)
   const games = Object.values(a).reduce((x, g) => x + ((g as { amount?: number } | undefined)?.amount ?? 0), 0);
-  return games + s.binary.reduce((x, b) => x + b.amount, 0);
+  // 블랙잭은 스플릿 · 더블로 늘어난 몫까지
+  const bj = a.blackjack ? a.blackjack.hands.reduce((x, h) => x + h.amount, 0) - a.blackjack.amount : 0;
+  return games + bj + s.binary.reduce((x, b) => x + b.amount, 0);
 }
 
 export function isBankrupt(s: GameState): boolean {
@@ -118,7 +123,7 @@ export function isBankrupt(s: GameState): boolean {
 
 // ── 기록 ──────────────────────────────────────────────────────
 
-function ledger(s: GameState, now: number, kind: LedgerKind, amount: number, note: string) {
+export function ledger(s: GameState, now: number, kind: LedgerKind, amount: number, note: string) {
   s.ledger.unshift({ id: uid(), time: now, kind, amount, note });
   if (s.ledger.length > MAX_LEDGER) s.ledger.length = MAX_LEDGER;
 }
@@ -153,8 +158,9 @@ function record(
   qty: number,
   price: number,
   pnl = 0,
+  fee = 0,
 ) {
-  s.trades.unshift({ id: uid(), time: now, symbol: p.symbol, side: p.side, action, qty, price, pnl, leverage: p.leverage });
+  s.trades.unshift({ id: uid(), time: now, symbol: p.symbol, side: p.side, action, qty, price, pnl, leverage: p.leverage, ...(fee > 0 ? { fee } : {}) });
   if (s.trades.length > MAX_TRADES) s.trades.length = MAX_TRADES;
 }
 
@@ -198,10 +204,13 @@ function realize(s: GameState, now: number, symbol: string, qty: number, price: 
   let pnl = pnlOf(p, price) * frac;
   // 격리 증거금: 손실은 증거금을 넘을 수 없음
   if (pnl < -marginPart) pnl = -marginPart;
-  s.balance += marginPart + pnl;
-  s.stats.realized += pnl;
+  // 마진 피: 종료(close · tp · sl)에만, 청산에는 없음. 돌려받을 돈을 넘지 않게
+  const fee = action === 'liquidation' ? 0 : Math.min(Math.max(0, marginPart + pnl), Math.round(marginPart * p.leverage * MARGIN_FEE_RATE * 1e8) / 1e8);
+  s.balance += marginPart + pnl - fee;
+  s.stats.realized += pnl - fee;
   if (pnl > s.stats.bestTrade) s.stats.bestTrade = pnl;
-  record(s, now, p, action, qty, price, pnl);
+  record(s, now, p, action, qty, price, pnl, fee);
+  if (fee > 0) addXp(s, 'futures', fee * XP_PER_FEE, now);
   if (qty >= p.qty - EPS) {
     delete s.positions[symbol];
     // 남은 reduce-only 주문 정리
@@ -612,6 +621,29 @@ export function openWatchBox(s: GameState, now: number, r: number): { amount: nu
   return { amount: prize, event: { kind: 'success', text: `시청 보너스 상자 · ${prize.toLocaleString()} USDT!` } };
 }
 
+/** 초대 보상: 750 USDT + 상자 1개. 같은 사람 몫은 한 번만 */
+export function inviteCredit(s: GameState, now: number, from: string): boolean {
+  const paid = (s.invitePaid ??= []);
+  if (paid.includes(from)) return false;
+  paid.push(from);
+  if (paid.length > 500) paid.splice(0, paid.length - 500);
+  s.balance += INVITE_REWARD;
+  s.freeBoxes = (s.freeBoxes ?? 0) + 1;
+  ledger(s, now, 'invite', INVITE_REWARD, `초대 보상 · ${from}`);
+  return true;
+}
+
+/** 보상 상자 (초대 보상 등 · 파산 · 하루 한도와 상관없음) */
+export function openFreeBox(s: GameState, now: number, r: number): { amount: number; event: GameEvent } {
+  if (!(s.freeBoxes ?? 0)) throw new GameError('열 수 있는 보상 상자가 없어요.');
+  s.freeBoxes = (s.freeBoxes ?? 0) - 1;
+  const prize = pickWeighted(BOX_TABLE, r).amount;
+  s.balance += prize;
+  s.stats.boxesOpened++;
+  ledger(s, now, 'invite', prize, '초대 보상 상자');
+  return { amount: prize, event: { kind: 'success', text: `보상 상자 · ${prize.toLocaleString()} USDT!` } };
+}
+
 export function boxesOpenedToday(s: GameState, now: number) {
   // 하루 한도는 출석처럼 매일 22:00 KST 에 초기화
   return s.boxDay === attendKey(now) ? (s.boxDayCount ?? 0) : 0;
@@ -716,8 +748,30 @@ export function settleBet(s: GameState, rec: Omit<BetRecord, 'id' | 'payout'> & 
     s.stats.streak = (s.stats.streak ?? 0) + 1;
     s.stats.bestStreak = Math.max(s.stats.bestStreak ?? 0, s.stats.streak);
   } else if (payout < rec.amount) s.stats.streak = 0;
+  // 경험치: 정산된 베팅 1 USDT = 1 XP. 원금 그대로 돌려받은 판(푸시)은 없음
+  if (payout !== rec.amount) addXp(s, rec.game, rec.amount * xpRate(rec.game), rec.time);
   const full: BetRecord = { ...rec, payout, id: uid() };
   s.bets.unshift(full);
   if (s.bets.length > MAX_BETS) s.bets.length = MAX_BETS;
   return full;
+}
+
+// ── 경험치 · 레벨 ─────────────────────────────────────────────
+
+/**
+ * 경험치 적립. 진열 유물 특성(s.xpBoost)만큼 더 받는다. 레벨이 오르면 오른 레벨마다 작은 보상(levelReward)을 잔고에 넣는다.
+ * 돌려주는 값: 이번에 오른 레벨 수
+ */
+export function addXp(s: GameState, game: string, base: number, now: number): number {
+  if (!(base > 0) || !Number.isFinite(base)) return 0;
+  const boost = Math.min(50, Math.max(0, s.xpBoost?.[game] ?? 0));
+  const before = levelOf(s.xp ?? 0).level;
+  s.xp = Math.round(((s.xp ?? 0) + base * (1 + boost / 100)) * 100) / 100;
+  const after = levelOf(s.xp).level;
+  for (let lv = before + 1; lv <= after; lv++) {
+    const r = levelReward(lv - 1);
+    s.balance += r;
+    ledger(s, now, 'level', r, `레벨 ${lv} 달성`);
+  }
+  return after - before;
 }

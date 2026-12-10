@@ -10,7 +10,7 @@ import { APP_VERSION, isNative } from '../native';
 import { useHeld } from '../casino/reveal';
 import { I, Logo } from './Icons';
 import { DrawerSettings, FxSettingsMenu, useRollingNumber } from '../fx/FxLayer';
-import { fxSettings } from '../fx/settings';
+import { fxSettings, LIFT_MAX } from '../fx/settings';
 import { useStore } from '../lib/store';
 
 export function useBadges() {
@@ -206,7 +206,7 @@ export function Shell({ children }: { children: ReactNode }) {
   // 모바일 베팅 바 띄우기 (설정값 → CSS 변수)
   const lift = useStore(fxSettings, (s) => s.lift);
   useEffect(() => {
-    document.documentElement.style.setProperty('--mb-lift', (mobile ? lift : 0) + 'px');
+    document.documentElement.style.setProperty('--mb-lift', (mobile ? Math.min(lift, LIFT_MAX) : 0) + 'px');
   }, [lift, mobile]);
   const setDrawer = (v: boolean) => ui.set((u) => ({ ...u, drawer: v }));
   return (

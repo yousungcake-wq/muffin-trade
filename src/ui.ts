@@ -12,8 +12,8 @@ import type { GameState } from './engine/types';
 
 /** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
 export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records' | 'invite' | 'relic' | 'account';
-export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock';
-export const CASINO_GAMES: CasinoGame[] = ['slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno', 'deadlock'];
+export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'baccarat' | 'blackjack';
+export const CASINO_GAMES: CasinoGame[] = ['slot', 'blackjack', 'baccarat', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno', 'deadlock'];
 
 interface UiState {
   page: Page;
@@ -98,15 +98,19 @@ export function lastGame(): LastGame | null {
   }
 }
 /** 하단 '게임' 탭: 게임 화면에 있으면 목록으로, 아니면 마지막 게임(없으면 목록)으로 */
+/** 게임 탭으로 열었는데 연 게임이 없으면 목록 대신 추천을 보여 준다 */
+export let gamesRecs = false;
 export function goGameTab() {
   const cur = ui.get().page;
   const last = lastGame();
+  gamesRecs = !last;
   if (GAME_PAGES.includes(cur) || !last) return go('games');
   go(last.page, last.game);
 }
 
 /** 페이지 이동. 'casino' 단독은 카지노 전체보기 */
 export function go(page: Page, game?: CasinoGame) {
+  if (page !== 'games') gamesRecs = false;
   const href = hrefOf(page, game);
   rememberGame(page, game);
   if (location.hash !== href) location.hash = href.slice(1);
@@ -205,3 +209,25 @@ export function useAccount() {
 export function useSymbolLeverage(symbol: string) {
   return useGame((g) => g.positions[symbol]?.leverage ?? g.leverage[symbol] ?? DEFAULT_LEVERAGE);
 }
+
+// ── 즐겨찾기 게임 (계정 설정에 함께 저장 · 가장 최근에 누른 게 맨 앞) ──
+const FAV_KEY = 'muffin-trade:fav-games';
+function readFavs(): CasinoGame[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    return Array.isArray(v) ? v.filter((g): g is CasinoGame => (CASINO_GAMES as string[]).includes(g)) : [];
+  } catch {
+    return [];
+  }
+}
+export const favGames = createStore<CasinoGame[]>(readFavs());
+/** 다른 기기에서 바뀐 설정이 들어오면 다시 읽는다 */
+export const reloadFavs = () => favGames.set(readFavs());
+export function toggleFav(g: CasinoGame) {
+  const cur = favGames.get();
+  const next = cur.includes(g) ? cur.filter((x) => x !== g) : [g, ...cur];
+  localStorage.setItem(FAV_KEY, JSON.stringify(next));
+  favGames.set(next);
+}
+export const useFavs = () => useStore(favGames, (f) => f);
+if (typeof window !== 'undefined') window.addEventListener('muffin-prefs', reloadFavs);

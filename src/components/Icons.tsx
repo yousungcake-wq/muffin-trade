@@ -58,6 +58,18 @@ export const I = {
       <path d="m13.5 10.5 1.5 2-1.5 2-1.5-2z" />
     </svg>
   ),
+  Chip: (p: P) => (
+    <svg {...base(p)}>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M6 18l2.1-2.1M15.9 8.1 18 6" />
+    </svg>
+  ),
+  Spade: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M12 3.5c-3 3.6-7 6.4-7 10a3.6 3.6 0 0 0 6.2 2.5L10 20.5h4l-1.2-4.5a3.6 3.6 0 0 0 6.2-2.5c0-3.6-4-6.4-7-10z" />
+    </svg>
+  ),
   Plinko: (p: P) => (
     <svg {...base(p)}>
       <circle cx="12" cy="5" r="1" fill="currentColor" />

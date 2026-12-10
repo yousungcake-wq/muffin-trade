@@ -32,6 +32,7 @@ import { mine, relicAvatar, relicBuy, relicHide, relicList, relicShowcase, relic
 import { useStore } from '../lib/store';
 import { sfx } from '../fx/sound';
 import { celebrate, flash, shake, vibrate } from '../fx/fx';
+import { TRAIT_CAP, TRAIT_LABEL, traitOf } from './trait';
 
 export const sellerName = (u: string) => (u === SYSTEM_SELLER ? 'MuffinX' : u);
 const pctTxt = (p: number) => (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + '%';
@@ -53,8 +54,19 @@ export function RelicTile({ r, onClick, sub, badge, sel, dim }: { r: Relic; onCl
         <b>{TYPES[r.type].name}</b>
         <span>#{r.no}</span>
       </div>
+      <TraitChip r={r} />
       {sub && <div className="rl-tile-sub">{sub}</div>}
     </button>
+  );
+}
+
+/** 특성: 특정 게임 경험치 +% */
+export function TraitChip({ r, long }: { r: Relic; long?: boolean }) {
+  const t = traitOf(r);
+  return (
+    <span className="rl-trait" title={`진열장에 놓으면 ${TRAIT_LABEL[t.game]} 경험치 +${t.pct}% (같은 게임 합계 최대 ${TRAIT_CAP}%)`}>
+      <I.Star size={11} /> {TRAIT_LABEL[t.game]} XP +{t.pct}%{long && ' · 진열 시'}
+    </span>
   );
 }
 
@@ -126,6 +138,11 @@ export function RelicSheet({ r, onClose, onChanged }: { r: Relic; onClose: () =>
           <Attr k="모델" v={MATERIALS[r.model].name} sub={`${pctTxt(modelPct(r.model))} · ${TIERS[modelTier(r.model)].name}`} tier={modelTier(r.model)} />
           <Attr k="배경" v={BACKDROPS[r.bg].name} sub={`${pctTxt(bgPct(r.bg))} · ${TIERS[bgTier(r.bg)].name}`} tier={bgTier(r.bg)} />
           <Attr k="문양" v={SYMBOLS[r.sym].name} sub={`${pctTxt(symPct(r.sym))} · ${TIERS[symTier(r.sym)].name}`} tier={symTier(r.sym)} />
+        </div>
+        <div className="rl-trait-row">
+          <span className="muted">특성</span>
+          <TraitChip r={r} long />
+          <small className="muted">진열장 6칸에 놓은 유물만 효과 · 같은 게임 합계 최대 {TRAIT_CAP}%</small>
         </div>
         <div className="rl-owner">
           <span className="muted">소유</span>
@@ -241,6 +258,7 @@ export function RelicReveal({ r, onClose, onDetail, title }: { r: Relic; onClose
         <b className="rl-reveal-name">
           {MATERIALS[r.model].name} {TYPES[r.type].name} <span>#{r.no}</span>
         </b>
+        <TraitChip r={r} />
         <div className="rl-row2">
           <button className="btn-ghost" onClick={onDetail ?? onClose}>
             자세히

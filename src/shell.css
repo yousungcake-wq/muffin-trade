@@ -778,7 +778,7 @@ button.promo {
 .promo-bonus {
   background: linear-gradient(135deg, #2b4a17, #17283a 75%);
 }
-.promo-crash {
+.promo-invite {
   background: linear-gradient(135deg, #5a3a10, #17283a 75%);
 }
 .promo-futures {
@@ -1455,4 +1455,141 @@ a.promo:hover .promo-art {
   justify-self: center;
   font-size: 14px;
   cursor: pointer;
+}
+
+/* ── 즐겨찾기 · 카지노 캐러셀 ── */
+.thumb-wrap {
+  position: relative;
+}
+.thumb-wrap > a {
+  display: block;
+  border-radius: 10px;
+}
+.fav-star {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.85);
+  border: 0;
+  padding: 0;
+  backdrop-filter: blur(4px);
+  transition: transform 0.15s, color 0.15s;
+}
+.fav-star:active {
+  transform: scale(0.88);
+}
+.fav-star.on {
+  color: #ffd84a;
+}
+.fav-star.on svg {
+  fill: currentColor;
+}
+.fav-star.inline {
+  position: static;
+  background: transparent;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+.fav-star.inline.on {
+  color: #ffd84a;
+}
+.carousel {
+  position: relative;
+}
+.car-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 8px 2px 10px;
+  margin-top: -8px;
+}
+.car-track::-webkit-scrollbar {
+  display: none;
+}
+.car-track > .thumb {
+  flex: 0 0 calc((100% - 6 * 12px) / 7);
+}
+.car-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: 999px;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(11, 20, 28, 0.8);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.car-nav.prev {
+  left: -10px;
+}
+.car-nav.next {
+  right: -10px;
+}
+.carousel:hover .car-nav {
+  opacity: 1;
+}
+@media (max-width: 1280px) {
+  .car-track > .thumb {
+    flex-basis: calc((100% - 3 * 12px) / 4);
+  }
+}
+@media (max-width: 1023px) {
+  .car-track {
+    margin: -8px -12px 0;
+    padding: 8px 12px 10px;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 12px;
+  }
+  .car-track > .thumb {
+    flex-basis: 31%;
+    scroll-snap-align: start;
+  }
+  .car-nav {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .car-track > .thumb {
+    flex-basis: 36%;
+  }
+}
+.no-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 16px;
+  text-align: center;
+}
+.no-game b {
+  font-size: 17px;
+}
+.rec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 480px) {
+  .rec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.btn-ghost.wide {
+  width: 100%;
+  justify-content: center;
 }

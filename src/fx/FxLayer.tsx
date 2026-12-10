@@ -231,7 +231,7 @@ export function DrawerSettings() {
       <div className="fxm-row">
         <span className="fxm-sub">하단 메뉴를 잘못 누르지 않게 베팅 버튼을 위로 띄워요</span>
         <div className="fxm-vol">
-          <input type="range" min={0} max={LIFT_MAX} step={10} value={s.lift} onChange={(e) => setFx({ lift: Number(e.target.value) })} aria-label="베팅 바 높이" />
+          <input type="range" min={0} max={LIFT_MAX} step={10} value={Math.min(s.lift, LIFT_MAX)} onChange={(e) => setFx({ lift: Number(e.target.value) })} aria-label="베팅 바 높이" />
           <b>{s.lift ? `+${s.lift}` : '기본'}</b>
         </div>
       </div>
