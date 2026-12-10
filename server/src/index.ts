@@ -100,6 +100,8 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url);
+    // 토큰 서명 키가 빠진 채로 배포되면 아무것도 받지 않는다 (공개된 개발용 키로 조용히 서명하지 않게)
+    if (!env.TOKEN_KEY && url.pathname !== '/api/health') return err(503, '서버 설정이 끝나지 않았어요. 잠시 후 다시 시도해 주세요.');
     try {
       switch (url.pathname) {
         case '/api/health':
@@ -116,11 +118,15 @@ export default {
           if (!bootstrap && !/^MX-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(invite)) return err(400, '초대키를 입력해 주세요.');
           if (await limited(env, req, 'signup', 10, 3600_000)) return err(429, '가입 시도가 너무 많아요. 잠시 후 다시 시도해 주세요.');
           const user = userStub(env, c.username);
-          if (await user.exists()) return err(409, '이미 사용 중인 아이디예요.');
           const inv = inviteStub(env);
+          // 초대키부터 확인한다: 키가 없으면 아이디가 있는지 없는지도 알려 주지 않는다
           if (!bootstrap) {
             const cl = await inv.claim(invite, c.username);
             if (!cl.ok) return err(403, cl.error);
+          }
+          if (await user.exists()) {
+            if (!bootstrap) await inv.release(invite, c.username);
+            return err(409, '이미 사용 중인 아이디예요.');
           }
           const r = await user.signup(c.username, c.password, ua(req));
           if (!r.ok && !bootstrap) await inv.release(invite, c.username);
@@ -162,6 +168,8 @@ export default {
           const t = await bearer(req, env);
           if (!t) return err(401, '다시 로그인해 주세요.');
           const b = await body(req);
+          // 관리자 계정이 사라지면 그 아이디로 초대키 없이 다시 가입할 수 있게 되므로 지울 수 없다
+          if (isAdmin(env, t.username)) return err(403, '관리자 계정은 삭제할 수 없어요.');
           const r = await userStub(env, t.username).deleteAccount(t.secret, String(b.password ?? ''));
           return r.ok ? json(r) : err(r.status, r.error);
         }

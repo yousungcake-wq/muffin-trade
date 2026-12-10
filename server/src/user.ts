@@ -11,7 +11,7 @@ import type { GameEvent, GameState } from '../../src/engine/types';
 import { PREFS_MAX_BYTES, isPrefKey, makePatch, type ReqMsg, type ServerMsg, type Sync } from '../../src/net/protocol';
 import { hashPassword, newToken, sha256, verifyPassword, type PasswordHash } from './auth';
 import { market } from './market';
-import { FUTURES_OPS, getOp, refreshSeed } from './ops';
+import { FUTURES_OPS, getOp, NEW_ROUND_OPS, refreshSeed, staleSeed } from './ops';
 import * as G from '../../src/engine/game';
 import { advanceBinary, advanceFutures, advanceSync, crashWake, hasFutures } from './tick';
 import { viewState } from './view';
@@ -470,6 +470,8 @@ export class UserDO extends DurableObject<Env> {
         if (!op) throw new GameError('알 수 없는 요청이에요.');
         // 유출됐을 수 있는 시드는 새 판을 시작하기 전에 갈아 끼운다
         await refreshSeed(d);
+        // 진행 중인 판 때문에 아직 시드를 못 갈았으면, 그 판을 끝낼 때까지 옛 시드로 새 판(즉석 게임 포함)을 열지 않는다
+        if (staleSeed(d) && NEW_ROUND_OPS.has(msg.op)) throw new GameError('보안을 위해 시드를 새로 바꿔야 해요. 진행 중인 게임을 먼저 끝내 주세요.');
         // 예전에 무제한으로 쌓였을 수 있는 레버리지 설정 정리
         G.pruneLeverage(d);
         result = await op(d, msg.args, { now, mk: market });
@@ -544,8 +546,11 @@ export class UserDO extends DurableObject<Env> {
           return done(await R.market({ type: typeof a.type === 'number' ? a.type : undefined, sort: str(a.sort) as never, seller: user(a.seller) || undefined, offset: Number(a.offset) || 0 }));
         case 'relic.profile':
           return done(await R.profile(me, user(a.user) || me));
-        case 'relic.search':
-          return done(await R.search(user(a.q)));
+        case 'relic.search': {
+          // 빈 검색어나 한 글자로 명단을 통째로 훑지 못하게 두 글자부터
+          const q = user(a.q);
+          return done(q.length >= 2 ? await R.search(q) : { ok: true as const, v: [] as string[] });
+        }
         case 'relic.list':
           return done(await R.list(me, str(a.id), Number(a.price)));
         case 'relic.unlist':

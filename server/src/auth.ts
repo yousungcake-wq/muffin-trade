@@ -55,17 +55,12 @@ export function parseToken(token: string | null | undefined): { username: string
   return m ? { username: m[1], secret: m[2] } : null;
 }
 
-const DEV_KEY = 'dev-only-token-key';
-let warned = false;
 const keyCache = new Map<string, Promise<CryptoKey>>();
+/** 서명 키(TOKEN_KEY)는 반드시 있어야 한다. 로컬 개발은 server/.dev.vars 에 둔다 */
 function hmacKey(secret: string | undefined) {
-  if (!secret) {
-    if (!warned) console.warn('TOKEN_KEY 가 없어 개발용 키로 서명합니다');
-    warned = true;
-  }
-  const k = secret || DEV_KEY;
-  let p = keyCache.get(k);
-  if (!p) keyCache.set(k, (p = crypto.subtle.importKey('raw', enc.encode(k), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])));
+  if (!secret) throw new Error('TOKEN_KEY 가 설정되지 않았어요');
+  let p = keyCache.get(secret);
+  if (!p) keyCache.set(secret, (p = crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])));
   return p;
 }
 async function sig(key: string | undefined, username: string, rnd: string) {

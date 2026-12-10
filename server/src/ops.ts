@@ -351,6 +351,10 @@ export function getOp(name: unknown): Op | undefined {
 
 /** 강제 시드 교체 세대. 올리면 모든 계정이 다음 요청 때(진행 중 게임이 없으면) 새 서버 시드로 바뀐다 */
 export const SEED_EPOCH = 1;
+export const staleSeed = (s: GameState) => (s.fair.epoch ?? 0) < SEED_EPOCH;
+/** 서버 시드로 새 판을 여는 요청들 (진행 중인 판을 이어 가는 요청은 빠짐) */
+export const NEW_ROUND_OPS = new Set(['dice', 'limbo', 'keno', 'plinko', 'moles', 'slot', 'startMines', 'startHilo', 'startChicken', 'startCrash', 'startFlip', 'startBalloon', 'startViper', 'startDeadlock']);
+
 export async function refreshSeed(s: GameState) {
   if ((s.fair.epoch ?? 0) >= SEED_EPOCH) return false;
   if (Object.values(s.active).some(Boolean)) return false;

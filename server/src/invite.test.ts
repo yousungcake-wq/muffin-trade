@@ -34,6 +34,23 @@ describe('invite', () => {
     expect(eligibility(acct({ type: 'legacy', quota: 0 }), st, NEED_AGE).canCreate).toBe(false);
   });
 
+  it('초대는 관리자 아래 3단계까지만 (3단계 계정은 키를 못 만든다)', async () => {
+    const inv = fakeInvite();
+    const st = { attendCount: 9, createdAt: 0 };
+    const [root] = await inv.adminCreate('special', 1);
+    expect((await inv.claim(root.code, 'alice')).ok).toBe(true);
+    const k1 = await inv.create('alice', st);
+    expect(k1.ok).toBe(true);
+    expect((await inv.claim(k1.ok ? k1.key.code : '', 'bobby')).ok).toBe(true);
+    const k2 = await inv.create('bobby', st);
+    expect(k2.ok).toBe(true);
+    expect((await inv.claim(k2.ok ? k2.key.code : '', 'carol')).ok).toBe(true);
+    const k3 = await inv.create('carol', st);
+    expect(k3.ok).toBe(false);
+    expect(k3.ok ? '' : k3.error).toMatch('3단계');
+    expect((await inv.mine('carol', st)).acct.depth).toBe(3);
+  });
+
   it('정지는 계정 삭제 후 재가입으로 풀리지 않고, 하위 트리도 한 번에 정지된다', async () => {
     const inv = fakeInvite();
     const [root] = await inv.adminCreate('special', 1);

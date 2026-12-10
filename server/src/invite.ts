@@ -2,6 +2,7 @@
  * 초대키 장부 (전체에 하나뿐인 DO). 가입은 초대키로만.
  *  - 특수 초대키: 그 키로 가입한 계정은 조건(출석 3번 + 가입 6시간)을 채우면 키를 2개 더 만들 수 있다. 만든 키도 특수.
  *  - 일반 초대키: 그 키로 가입한 계정은 키를 만들 수 없다.
+ *  - 초대는 관리자 아래 INVITE_DEPTH 단계까지만: 그 깊이의 계정은 키를 만들 수 없다 (트리가 끝없이 늘지 않게).
  *  - 관리자: 트리를 한 단계씩 보기 · 아이디 찾기 · 키 생성 · 계정별 생성 막기/허용(한도 조정) · 안 쓴 키 폐기
  *    · 계정 정지 (하위 트리 전체도 한 번에). 정지 기록('ban:')은 계정 기록과 따로 두어서
  *    계정을 지우고 같은 아이디로 다시 가입해도 풀리지 않는다.
@@ -30,6 +31,8 @@ export interface InviteAcct {
   quota: number;
   made: string[];
   blocked: boolean;
+  /** 관리자가 만든 키로 가입 = 1, 그 사람이 초대 = 2 … (예전 기록은 처음 볼 때 계산해 채운다) */
+  depth?: number;
 }
 export interface Stats {
   attendCount: number;
@@ -39,6 +42,8 @@ export interface Stats {
 export const INVITE_QUOTA = 2;
 export const NEED_ATTEND = 3;
 export const NEED_AGE = 6 * 3600_000;
+/** 초대 트리 최대 깊이 (관리자 아래 3단계) */
+export const INVITE_DEPTH = 3;
 export const ADMIN = '@admin';
 /** 한 번에 정지할 수 있는 최대 계정 수 (하위 트리 포함) */
 export const BAN_MAX = 500;
@@ -82,6 +87,7 @@ export function eligibility(a: InviteAcct, st: Stats, now: number): Eligibility 
   let reason: string | null = null;
   if (a.blocked) reason = '초대키 생성이 막혀 있어요.';
   else if (a.quota <= 0) reason = a.type === 'normal' ? '일반 초대키로 가입한 계정은 초대키를 만들 수 없어요.' : '초대키를 만들 수 없는 계정이에요.';
+  else if ((a.depth ?? 0) >= INVITE_DEPTH) reason = `초대는 ${INVITE_DEPTH}단계까지만 이어질 수 있어서 초대키를 만들 수 없어요.`;
   else if (left <= 0) reason = '만들 수 있는 초대키를 모두 만들었어요.';
   else if (st.attendCount < NEED_ATTEND) reason = `출석 ${NEED_ATTEND}번이 필요해요 (지금 ${st.attendCount}번).`;
   else if (now < readyAt) reason = '가입하고 6시간이 지나야 만들 수 있어요.';
@@ -98,10 +104,27 @@ export class InviteDO extends DurableObject {
   private getKey = (code: string) => this.ctx.storage.get<InviteKey>('k:' + code);
   private getAcct = (u: string) => this.ctx.storage.get<InviteAcct>('a:' + u);
 
+  /** 계정의 초대 깊이: 가입에 쓴 키를 만든 사람을 따라 관리자까지 올라간다 */
+  private async depthOf(a: InviteAcct | undefined, seen = new Set<string>()): Promise<number> {
+    if (!a) return 0;
+    if (a.depth !== undefined) return a.depth;
+    if (!a.via || seen.has(a.u)) return 0;
+    seen.add(a.u);
+    const k = await this.getKey(a.via);
+    if (!k || k.by === ADMIN) return 1;
+    return (await this.depthOf(await this.getAcct(k.by), seen)) + 1;
+  }
+
   private async ensureAcct(u: string, now: number): Promise<InviteAcct> {
     const a = await this.getAcct(u);
-    if (a) return a;
-    const legacy: InviteAcct = { u, via: null, type: 'legacy', at: now, quota: 0, made: [], blocked: false };
+    if (a) {
+      if (a.depth === undefined) {
+        a.depth = await this.depthOf(a);
+        await this.ctx.storage.put('a:' + u, a);
+      }
+      return a;
+    }
+    const legacy: InviteAcct = { u, via: null, type: 'legacy', at: now, quota: 0, made: [], blocked: false, depth: 0 };
     await this.ctx.storage.put('a:' + u, legacy);
     return legacy;
   }
@@ -119,7 +142,8 @@ export class InviteDO extends DurableObject {
       k.usedAt = now;
       // 같은 아이디를 지우고 다시 가입해도 막힘 · 이미 만든 키 수는 이어진다 (재가입으로 한도를 새로 받지 못하게)
       const prev = await this.getAcct(u);
-      const a: InviteAcct = { u, via: code, type: k.type, at: now, quota: k.type === 'special' ? INVITE_QUOTA : 0, made: prev?.made ?? [], blocked: prev?.blocked ?? false };
+      const depth = k.by === ADMIN ? 1 : (await this.depthOf(await this.getAcct(k.by))) + 1;
+      const a: InviteAcct = { u, via: code, type: k.type, at: now, quota: k.type === 'special' ? INVITE_QUOTA : 0, made: prev?.made ?? [], blocked: prev?.blocked ?? false, depth };
       await this.ctx.storage.put({ ['k:' + code]: k, ['a:' + u]: a });
       return { ok: true as const, type: k.type };
     });
