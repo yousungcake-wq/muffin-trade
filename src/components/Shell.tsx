@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { coverWhile } from '../browser/panel';
+import { LevelBadge, LevelPassModal } from './LevelPass';
 import { canAttend, canOpenBox } from '../engine/game';
 import { fmtUsd } from '../lib/format';
 import { GAME_PAGES, goGameTab, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
@@ -237,6 +238,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <Balance alert={b.box} attend={b.attend} />
           <div className="hd-right">
+            <LevelBadge />
             {mobile ? (
               <button className="icon-btn hd-menu" onClick={() => setDrawer(true)} aria-label="메뉴">
                 <I.Menu size={22} />
@@ -247,6 +249,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className={'content page-' + page}>{children}</main>
+        <LevelPassModal />
         {mobile && <BottomNav />}
       </div>
       {mobile && drawer && (

@@ -15,7 +15,8 @@ import { BoxOpen } from '../fx/BoxOpen';
 import { hold, useHeld } from '../casino/reveal';
 import { useStore } from '../lib/store';
 import { loadMine, mine } from '../relic/api';
-import { levelOf, levelReward, XP_PER_FEE } from '../engine/level';
+import { levelOf, XP_PER_FEE } from '../engine/level';
+import { openPass } from '../components/LevelPass';
 import { TRAIT_LABEL, type XpGame } from '../relic/trait';
 
 function LevelCard({ xp, boost }: { xp: number; boost?: Partial<Record<string, number>> }) {
@@ -23,12 +24,12 @@ function LevelCard({ xp, boost }: { xp: number; boost?: Partial<Record<string, n
   const pct = lv.need ? Math.min(100, (lv.cur / lv.need) * 100) : 100;
   const boosts = Object.entries(boost ?? {}).filter(([, v]) => (v ?? 0) > 0).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
   return (
-    <section className="card reward-card level-card">
+    <section className="card reward-card level-card" onClick={openPass} role="button">
       <div className="rc-icon lv-badge">{lv.level}</div>
       <div className="rc-body">
         <b>레벨 {lv.level}</b>
         <span className="muted">
-          {lv.need ? `${Math.floor(lv.cur).toLocaleString()} / ${lv.need.toLocaleString()} XP · 다음 보상 ${levelReward(lv.level)} USDT` : '최대 레벨'}
+          {lv.need ? `${Math.floor(lv.cur).toLocaleString()} / ${lv.need.toLocaleString()} XP · 눌러서 레벨 패스` : '최대 레벨'}
         </span>
         <div className="mb-bar">
           <i style={{ width: `${pct}%` }} />

@@ -40,8 +40,13 @@ describe('trading', () => {
     const s = rich();
     expect(G.addXp(s, 'dice', 499, T0)).toBe(0);
     expect(G.addXp(s, 'dice', 1, T0)).toBe(1);
+    // 보상은 직접 받아야 한다
+    expect(s.balance).toBe(10_000);
+    expect(G.levelPending(s)).toEqual({ count: 1, total: 2.5 });
+    G.claimLevels(s, T0);
     expect(s.balance).toBeCloseTo(10_002.5);
     expect(s.ledger[0].kind).toBe('level');
+    expect(() => G.claimLevels(s, T0)).toThrow();
     s.xpBoost = { dice: 80 };
     G.addXp(s, 'dice', 100, T0); // 상한 50%
     expect(s.xp).toBeCloseTo(650);

@@ -304,6 +304,8 @@ export interface GameState {
   watchBoxes?: number;
   /** 누적 경험치 */
   xp?: number;
+  /** 레벨 패스에서 보상을 받은 마지막 레벨 (없으면 지금 레벨까지 받은 것으로 본다: 예전에는 자동 지급) */
+  levelClaimed?: number;
   /** 진열한 유물 특성으로 얻는 게임별 추가 경험치 % (서버가 계산해 넣음) */
   xpBoost?: Partial<Record<string, number>>;
   /** 초대 보상 등으로 받은 상자 (파산 · 하루 한도와 상관없음) */

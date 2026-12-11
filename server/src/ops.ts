@@ -147,6 +147,7 @@ const OPS_TABLE: Record<string, Op> = {
   watchTick: (s, _a, { now }) => G.watchTick(s, now),
   openWatchBox: (s, _a, { now }) => G.openWatchBox(s, now, secureRandom()),
   openFreeBox: (s, _a, { now }) => G.openFreeBox(s, now, secureRandom()),
+  claimLevels: (s, a, { now }) => G.claimLevels(s, now, a && typeof a === 'object' && Number.isInteger((a as { upTo?: unknown }).upTo) ? (a as { upTo: number }).upTo : undefined),
   /** 따라잡기만 (바이너리 만기 · 선물 체결 · 상자 충전). 실제 처리는 handle 의 공통 단계에서 */
   tick: () => true,
 

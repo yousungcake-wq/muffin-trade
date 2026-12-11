@@ -668,7 +668,8 @@ export function betBaccarat(s: GameState, inp: { amount: number; side: K.BacSide
   const r = K.baccaratDeal(fs);
   const mult = K.baccaratMultiplier(inp.side, r.winner);
   const detail = `${BAC_NAME[inp.side]} · P ${r.pt} : B ${r.bt}${r.winner === 'tie' && inp.side !== 'tie' ? ' · 타이 환불' : ''}`;
-  const rec = instant(s, 'baccarat', inp.amount, mult, detail, meta, now, undefined, inp.side === 'tie' && mult > 0);
+  // result: 이긴 쪽 (0 플레이어 · 1 뱅커 · 2 타이) → 기록판
+  const rec = instant(s, 'baccarat', inp.amount, mult, detail, meta, now, r.winner === 'player' ? 0 : r.winner === 'banker' ? 1 : 2, inp.side === 'tie' && mult > 0);
   return { rec, ...r };
 }
 

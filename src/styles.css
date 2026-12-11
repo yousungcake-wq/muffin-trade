@@ -2082,3 +2082,161 @@ body.resizing * {
   padding: 8px 10px;
   margin: 6px 0 10px;
 }
+
+/* 상단 레벨 배지 · 레벨 패스 */
+.lv-chip {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.lv-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lv-ring-bg {
+  fill: rgba(255, 216, 74, 0.08);
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 3;
+}
+.lv-ring-fg {
+  fill: none;
+  stroke: #ffd84a;
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s ease;
+}
+.lv-num {
+  position: relative;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffd84a;
+}
+.lv-dot {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--down, #ff4d5e);
+  color: #fff;
+  font: 800 10px/17px var(--font);
+  font-style: normal;
+  border: 2px solid var(--bg, #0f1923);
+}
+.lv-chip.hot .lv-ring {
+  animation: lv-pulse 1.6s ease-in-out infinite;
+}
+@keyframes lv-pulse {
+  50% {
+    filter: drop-shadow(0 0 6px rgba(255, 216, 74, 0.8));
+  }
+}
+.level-card {
+  cursor: pointer;
+}
+.lp {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lp-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.lp-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 900;
+  color: #1a1300;
+  background: linear-gradient(135deg, #ffe27a, #f5a524);
+  box-shadow: 0 6px 18px rgba(245, 165, 36, 0.35);
+}
+.lp-prog {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.lp-all {
+  width: 100%;
+  justify-content: center;
+}
+.lp-list {
+  max-height: 52vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+.lp-row {
+  display: grid;
+  grid-template-columns: 52px 8px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--raise, rgba(255, 255, 255, 0.04));
+  border: 1px solid transparent;
+}
+.lp-lv {
+  font-weight: 900;
+  font-size: 13px;
+}
+.lp-track {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.lp-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.lp-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.lp-row.done {
+  opacity: 0.55;
+}
+.lp-row.done .lp-track {
+  background: var(--up, #2fd18b);
+}
+.lp-row.ready {
+  border-color: rgba(255, 216, 74, 0.6);
+  background: linear-gradient(90deg, rgba(255, 216, 74, 0.16), rgba(255, 216, 74, 0.04));
+}
+.lp-row.ready .lp-track {
+  background: #ffd84a;
+  box-shadow: 0 0 8px #ffd84a;
+}
+.lp-row.next {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+.lp-row.lock .lp-reward {
+  opacity: 0.6;
+}
+.lp-help {
+  margin: 0;
+}

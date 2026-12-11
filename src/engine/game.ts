@@ -758,20 +758,43 @@ export function settleBet(s: GameState, rec: Omit<BetRecord, 'id' | 'payout'> & 
 
 // ── 경험치 · 레벨 ─────────────────────────────────────────────
 
+/** 레벨 패스: 보상을 받은 마지막 레벨 */
+export const levelClaimedOf = (s: GameState) => s.levelClaimed ?? levelOf(s.xp ?? 0).level;
+
+/** 받을 수 있는 레벨 보상 합계와 개수 */
+export function levelPending(s: GameState): { count: number; total: number } {
+  const lv = levelOf(s.xp ?? 0).level;
+  let total = 0;
+  for (let l = levelClaimedOf(s) + 1; l <= lv; l++) total += levelReward(l - 1);
+  return { count: Math.max(0, lv - levelClaimedOf(s)), total: Math.round(total * 100) / 100 };
+}
+
 /**
- * 경험치 적립. 진열 유물 특성(s.xpBoost)만큼 더 받는다. 레벨이 오르면 오른 레벨마다 작은 보상(levelReward)을 잔고에 넣는다.
+ * 경험치 적립. 진열 유물 특성(s.xpBoost)만큼 더 받는다. 레벨 보상은 레벨 패스에서 직접 받는다 (claimLevels).
  * 돌려주는 값: 이번에 오른 레벨 수
  */
 export function addXp(s: GameState, game: string, base: number, now: number): number {
+  void now;
   if (!(base > 0) || !Number.isFinite(base)) return 0;
   const boost = Math.min(50, Math.max(0, s.xpBoost?.[game] ?? 0));
   const before = levelOf(s.xp ?? 0).level;
+  // 예전(자동 지급) 계정은 지금 레벨까지 받은 것으로 고정
+  if (s.levelClaimed === undefined) s.levelClaimed = before;
   s.xp = Math.round(((s.xp ?? 0) + base * (1 + boost / 100)) * 100) / 100;
-  const after = levelOf(s.xp).level;
-  for (let lv = before + 1; lv <= after; lv++) {
-    const r = levelReward(lv - 1);
-    s.balance += r;
-    ledger(s, now, 'level', r, `레벨 ${lv} 달성`);
-  }
-  return after - before;
+  return levelOf(s.xp).level - before;
+}
+
+/** 레벨 패스: upTo 레벨까지(없으면 지금 레벨까지) 아직 안 받은 보상을 받는다 */
+export function claimLevels(s: GameState, now: number, upTo?: number): GameEvent {
+  const lv = levelOf(s.xp ?? 0).level;
+  const from = levelClaimedOf(s) + 1;
+  const to = Math.min(lv, upTo && Number.isInteger(upTo) ? upTo : lv);
+  if (to < from) throw new GameError('받을 레벨 보상이 없어요.');
+  let total = 0;
+  for (let l = from; l <= to; l++) total += levelReward(l - 1);
+  total = Math.round(total * 100) / 100;
+  s.levelClaimed = to;
+  s.balance += total;
+  ledger(s, now, 'level', total, from === to ? `레벨 ${to} 보상` : `레벨 ${from}–${to} 보상`);
+  return { kind: 'success', text: `레벨 보상 +${total.toLocaleString()} USDT` };
 }
