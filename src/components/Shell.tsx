@@ -236,9 +236,11 @@ export function Shell({ children }: { children: ReactNode }) {
               </a>
             )}
           </div>
-          <Balance alert={b.box} attend={b.attend} />
-          <div className="hd-right">
+          <div className="hd-mid">
             <LevelBadge />
+            <Balance alert={b.box} attend={b.attend} />
+          </div>
+          <div className="hd-right">
             {mobile ? (
               <button className="icon-btn hd-menu" onClick={() => setDrawer(true)} aria-label="메뉴">
                 <I.Menu size={22} />

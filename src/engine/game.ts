@@ -22,7 +22,7 @@ import {
   MARGIN_FEE_RATE,
   INVITE_REWARD,
 } from './config';
-import { levelOf, levelReward, xpRate, XP_PER_FEE } from './level';
+import { levelBoxPrize, levelBoxValue, levelOf, XP_PER_FEE } from './level';
 import type { BetRecord, GameEvent, GameState, LedgerKind, Order, Position, PriceMap, Side, TradeAction } from './types';
 import { dayKey, nextDayStart } from '../lib/time';
 import { pickWeighted, uid } from '../lib/rng';
@@ -749,7 +749,7 @@ export function settleBet(s: GameState, rec: Omit<BetRecord, 'id' | 'payout'> & 
     s.stats.bestStreak = Math.max(s.stats.bestStreak ?? 0, s.stats.streak);
   } else if (payout < rec.amount) s.stats.streak = 0;
   // 경험치: 정산된 베팅 1 USDT = 1 XP. 원금 그대로 돌려받은 판(푸시)은 없음
-  if (payout !== rec.amount) addXp(s, rec.game, rec.amount * xpRate(rec.game), rec.time);
+  if (payout !== rec.amount) addXp(s, rec.game, rec.amount, rec.time);
   const full: BetRecord = { ...rec, payout, id: uid() };
   s.bets.unshift(full);
   if (s.bets.length > MAX_BETS) s.bets.length = MAX_BETS;
@@ -761,11 +761,11 @@ export function settleBet(s: GameState, rec: Omit<BetRecord, 'id' | 'payout'> & 
 /** 레벨 패스: 보상을 받은 마지막 레벨 */
 export const levelClaimedOf = (s: GameState) => s.levelClaimed ?? levelOf(s.xp ?? 0).level;
 
-/** 받을 수 있는 레벨 보상 합계와 개수 */
+/** 아직 안 연 레벨 박스 개수와 기댓값 합계 */
 export function levelPending(s: GameState): { count: number; total: number } {
   const lv = levelOf(s.xp ?? 0).level;
   let total = 0;
-  for (let l = levelClaimedOf(s) + 1; l <= lv; l++) total += levelReward(l - 1);
+  for (let l = levelClaimedOf(s) + 1; l <= lv; l++) total += levelBoxValue(l - 1);
   return { count: Math.max(0, lv - levelClaimedOf(s)), total: Math.round(total * 100) / 100 };
 }
 
@@ -784,17 +784,25 @@ export function addXp(s: GameState, game: string, base: number, now: number): nu
   return levelOf(s.xp).level - before;
 }
 
-/** 레벨 패스: upTo 레벨까지(없으면 지금 레벨까지) 아직 안 받은 보상을 받는다 */
-export function claimLevels(s: GameState, now: number, upTo?: number): GameEvent {
+export interface LevelBox {
+  level: number;
+  amount: number;
+  /** LEVEL_BOX 안의 등급 0~4 */
+  tier: number;
+}
+
+/** 레벨 패스: upTo 레벨까지(없으면 지금 레벨까지) 아직 안 연 레벨 박스를 연다. 내용물은 rnd 로 정한다 (서버) */
+export function claimLevels(s: GameState, now: number, upTo: number | undefined, rnd: () => number): { boxes: LevelBox[]; amount: number; tier: number; event: GameEvent } {
   const lv = levelOf(s.xp ?? 0).level;
   const from = levelClaimedOf(s) + 1;
   const to = Math.min(lv, upTo && Number.isInteger(upTo) ? upTo : lv);
-  if (to < from) throw new GameError('받을 레벨 보상이 없어요.');
-  let total = 0;
-  for (let l = from; l <= to; l++) total += levelReward(l - 1);
-  total = Math.round(total * 100) / 100;
+  if (to < from) throw new GameError('열 수 있는 레벨 박스가 없어요.');
+  const boxes: LevelBox[] = [];
+  for (let l = from; l <= to; l++) boxes.push({ level: l, ...levelBoxPrize(l - 1, rnd()) });
+  const amount = Math.round(boxes.reduce((a, b) => a + b.amount, 0) * 100) / 100;
+  const tier = Math.max(...boxes.map((b) => b.tier));
   s.levelClaimed = to;
-  s.balance += total;
-  ledger(s, now, 'level', total, from === to ? `레벨 ${to} 보상` : `레벨 ${from}–${to} 보상`);
-  return { kind: 'success', text: `레벨 보상 +${total.toLocaleString()} USDT` };
+  s.balance += amount;
+  ledger(s, now, 'level', amount, from === to ? `레벨 ${to} 박스` : `레벨 ${from}–${to} 박스 ${boxes.length}개`);
+  return { boxes, amount, tier, event: { kind: 'success', text: `레벨 박스 +${amount.toLocaleString()} USDT` } };
 }

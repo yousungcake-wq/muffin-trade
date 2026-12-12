@@ -119,6 +119,9 @@ function Die({ face, rot, held, lift, hint, rolling, idx, onClick, disabled, hop
           <div className="yd-core cx" />
           <div className="yd-core cy" />
           {SIDES.map(([n, t]) => (
+            <div key={'in' + n} className="yd-in" style={{ transform: t.replace('var(--h)', 'var(--hi)') }} />
+          ))}
+          {SIDES.map(([n, t]) => (
             <div key={n} className={'yd-face f' + n} style={{ transform: t }}>
               {PIPS[n].map(([x, y], i) => (
                 <i key={i} style={{ left: x + '%', top: y + '%' }} />
@@ -589,16 +592,6 @@ export function YachtGame() {
             </div>
             <div className="yt-tip">
               <span className="yt-tip-text">{hintText}</span>
-              <span className="yt-toggles">
-                <label className={'yt-tg' + (hintOn ? ' on' : '')}>
-                  <input type="checkbox" checked={hintOn} onChange={(e) => setHintOn(e.target.checked)} />
-                  추천
-                </label>
-                <label className={'yt-tg' + (fast ? ' on' : '')}>
-                  <input type="checkbox" checked={fast} onChange={(e) => setFast(e.target.checked)} />
-                  빠르게
-                </label>
-              </span>
             </div>
           </div>
           <div className="yt-card">
@@ -629,6 +622,16 @@ export function YachtGame() {
                 {t.bonus ? ` + ${t.bonus}` : ''} · 아래 {t.lower}
               </span>
               <b>{t.total}</b>
+            </div>
+            <div className="yt-toggles">
+              <label className={'yt-tg' + (hintOn ? ' on' : '')}>
+                <input type="checkbox" checked={hintOn} onChange={(e) => setHintOn(e.target.checked)} />
+                추천
+              </label>
+              <label className={'yt-tg' + (fast ? ' on' : '')}>
+                <input type="checkbox" checked={fast} onChange={(e) => setFast(e.target.checked)} />
+                빠르게
+              </label>
             </div>
           </div>
           {ended && showEnd && (

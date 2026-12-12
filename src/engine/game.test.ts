@@ -36,17 +36,18 @@ describe('trading', () => {
     expect(s.xp ?? 0).toBe(0);
   });
 
-  it('levels up with a small reward', () => {
+  it('levels up and opens a level box', () => {
     const s = rich();
     expect(G.addXp(s, 'dice', 499, T0)).toBe(0);
     expect(G.addXp(s, 'dice', 1, T0)).toBe(1);
     // 보상은 직접 받아야 한다
     expect(s.balance).toBe(10_000);
-    expect(G.levelPending(s)).toEqual({ count: 1, total: 2.5 });
-    G.claimLevels(s, T0);
-    expect(s.balance).toBeCloseTo(10_002.5);
+    expect(G.levelPending(s)).toEqual({ count: 1, total: 12.5 });
+    const r = G.claimLevels(s, T0, undefined, () => 0);
+    expect(r.boxes).toEqual([{ level: 2, amount: 5, tier: 0 }]);
+    expect(s.balance).toBeCloseTo(10_005);
     expect(s.ledger[0].kind).toBe('level');
-    expect(() => G.claimLevels(s, T0)).toThrow();
+    expect(() => G.claimLevels(s, T0, undefined, () => 0)).toThrow();
     s.xpBoost = { dice: 80 };
     G.addXp(s, 'dice', 100, T0); // 상한 50%
     expect(s.xp).toBeCloseTo(650);
@@ -201,5 +202,22 @@ describe('migration v1 -> v2', () => {
     expect(s.ledger.some((l) => (l.kind as string) === 'debt_add')).toBe(false);
     expect(s.stats.wagered).toBe(0);
     expect(s.stats.realized).toBe(5);
+  });
+});
+
+describe('level box', () => {
+  it('averages 2.5% of the level XP and has no level cap', async () => {
+    const { LEVEL_BOX, levelBoxPrize, levelBoxValue, levelOf, xpForLevel } = await import('./level');
+    const w = LEVEL_BOX.reduce((a, b) => a + b.weight, 0);
+    expect(w).toBeCloseTo(100);
+    const ev = LEVEL_BOX.reduce((a, b) => a + (b.weight / w) * b.mult, 0);
+    expect(ev).toBeGreaterThan(0.98);
+    expect(ev).toBeLessThan(1.01);
+    expect(levelBoxValue(1)).toBeCloseTo(12.5);
+    expect(levelBoxPrize(1, 0.999).tier).toBe(4);
+    expect(levelBoxPrize(1, 0.999).amount).toBeCloseTo(187.5);
+    let xp = 0;
+    for (let l = 1; l < 120; l++) xp += xpForLevel(l);
+    expect(levelOf(xp).level).toBe(120);
   });
 });

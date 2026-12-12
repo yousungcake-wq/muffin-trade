@@ -2208,7 +2208,35 @@ body.resizing * {
 .lp-reward {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  font-weight: 700;
+  min-width: 0;
+}
+.lp-reward > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.lp-reward small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.lp-box {
+  flex-shrink: 0;
+}
+.lp-row.ready .lp-box {
+  filter: drop-shadow(0 0 6px rgba(176, 108, 255, 0.7));
+  animation: lp-box 1.4s ease-in-out infinite;
+}
+@keyframes lp-box {
+  50% {
+    transform: translateY(-2px) rotate(-4deg);
+  }
+}
+.lp-state.ready {
+  color: #ffd84a;
+  font-size: 12px;
   font-weight: 700;
 }
 .lp-state {

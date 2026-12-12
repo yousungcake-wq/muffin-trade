@@ -173,6 +173,12 @@ body {
   align-items: center;
   gap: 8px;
 }
+.hd-mid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .hd-balance {
   display: flex;
   align-items: stretch;

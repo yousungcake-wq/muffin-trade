@@ -99,7 +99,7 @@ export function BoxOpen({ prize, tier, release, onClose, onNext }: Props) {
         </div>
         {opened && (
           <div className="bo-result">
-            <div className="bo-amt">+{v.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+            <div className="bo-amt">+{v.toLocaleString(undefined, { maximumFractionDigits: prize < 100 ? 2 : 0 })}</div>
             <div className="bo-unit">USDT</div>
           </div>
         )}

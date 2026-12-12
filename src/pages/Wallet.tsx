@@ -21,7 +21,7 @@ import { TRAIT_LABEL, type XpGame } from '../relic/trait';
 
 function LevelCard({ xp, boost }: { xp: number; boost?: Partial<Record<string, number>> }) {
   const lv = levelOf(xp);
-  const pct = lv.need ? Math.min(100, (lv.cur / lv.need) * 100) : 100;
+  const pct = Math.min(100, (lv.cur / lv.need) * 100);
   const boosts = Object.entries(boost ?? {}).filter(([, v]) => (v ?? 0) > 0).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
   return (
     <section className="card reward-card level-card" onClick={openPass} role="button">
@@ -29,13 +29,13 @@ function LevelCard({ xp, boost }: { xp: number; boost?: Partial<Record<string, n
       <div className="rc-body">
         <b>레벨 {lv.level}</b>
         <span className="muted">
-          {lv.need ? `${Math.floor(lv.cur).toLocaleString()} / ${lv.need.toLocaleString()} XP · 눌러서 레벨 패스` : '최대 레벨'}
+          {Math.floor(lv.cur).toLocaleString()} / {lv.need.toLocaleString()} XP · 눌러서 레벨 패스
         </span>
         <div className="mb-bar">
           <i style={{ width: `${pct}%` }} />
         </div>
         <span className="muted lv-help">
-          카지노 · 바이너리 베팅 1 USDT = 1 XP (블랙잭 0.5) · 선물 마진 피 1 USDT = {XP_PER_FEE} XP
+          카지노 · 바이너리 베팅 1 USDT = 1 XP · 선물 마진 피 1 USDT = {XP_PER_FEE} XP
           {boosts.length > 0 && ' · 유물 특성 ' + boosts.map(([g, v]) => `${TRAIT_LABEL[g as XpGame] ?? g} +${v}%`).join(', ')}
         </span>
       </div>
@@ -53,7 +53,7 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
   night: '야간 보너스',
   relic: '유물',
   admin: '관리자 조정',
-  level: '레벨업 보상',
+  level: '레벨 박스',
   invite: '초대 보상',
 };
 

@@ -3856,6 +3856,7 @@ select {
 /* 주사위 */
 .yd-slot {
   --h: calc(var(--ds) / 2);
+  --hi: calc(var(--ds) * 0.44);
   position: relative;
   width: var(--ds);
   height: var(--ds);
@@ -3878,6 +3879,14 @@ select {
   border-radius: 12%;
   background: #d5dce6;
   backface-visibility: visible;
+}
+/* 꼭짓점 메우기: 면보다 6% 안쪽에 각진 속 큐브. 둥근 면 모서리가 만나는 꼭짓점 틈이 비지 않는다 */
+.yd-in {
+  position: absolute;
+  inset: 6%;
+  border-radius: 4%;
+  background: #dde3ec;
+  backface-visibility: hidden;
 }
 .yd-core.cx {
   transform: rotateX(90deg);
@@ -3920,7 +3929,7 @@ select {
 .yd-face {
   position: absolute;
   inset: 0;
-  border-radius: 22%;
+  border-radius: 15%;
   background: radial-gradient(120% 120% at 30% 20%, #ffffff 0%, #f1f4f8 55%, #d9e0e9 100%);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06), inset 0 -3px 6px rgba(20, 30, 60, 0.12);
   backface-visibility: hidden;
@@ -3960,7 +3969,7 @@ select {
   content: '';
   position: absolute;
   inset: -5px;
-  border-radius: 26%;
+  border-radius: 20%;
   border: 2.5px solid var(--accent);
   box-shadow: 0 0 18px var(--accent-glow);
   pointer-events: none;
@@ -4126,9 +4135,14 @@ select {
   line-height: 1.45;
 }
 .yt-toggles {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
-  flex-shrink: 0;
+  grid-column: 1 / -1;
+}
+.yt-toggles .yt-tg {
+  justify-content: center;
+  background: var(--field);
 }
 .yt-tg {
   display: inline-flex;
