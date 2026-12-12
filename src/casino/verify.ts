@@ -1,9 +1,9 @@
 import { floats, floatsAt, sha256 } from './fair';
 import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from './slot';
 import * as R from './games';
-import { baccaratDeal } from './cards';
+import { YACHT_POOL, yachtFace } from './yacht';
 
-export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'baccarat' | 'blackjack';
+export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'blackjack' | 'yacht';
 
 export interface VerifyOpts {
   mines: number;
@@ -39,12 +39,6 @@ export async function verify(game: VerifyGame, serverSeed: string, clientSeed: s
     case 'keno':
       result = `추첨 ${R.kenoDraw(fs).join(', ')}`;
       break;
-    case 'baccarat': {
-      const r = baccaratDeal(fs.slice(0, 6));
-      const cs = (l: typeof r.player) => l.map((c) => R.RANK_LABEL[c.rank] + '♠♥♦♣'[c.suit]).join(' ');
-      result = `플레이어 ${cs(r.player)} (${r.pt}) · 뱅커 ${cs(r.banker)} (${r.bt}) → ${r.winner === 'tie' ? '타이' : r.winner === 'player' ? '플레이어' : '뱅커'}`;
-      break;
-    }
     case 'blackjack':
       result = `카드 순서 (나 · 딜러 · 나 · 딜러 히든 · 그다음 받는 순서) ${fs
         .slice(0, 16)
@@ -113,6 +107,12 @@ export async function verify(game: VerifyGame, serverSeed: string, clientSeed: s
       const [a, b] = await Promise.all([run(false), run(true)]);
       const fmt = (r: Awaited<ReturnType<typeof run>>) => `${r.win.toFixed(2)}×${r.free.length ? ` (프리스핀 ${r.free.length}회)` : ''}`;
       result = `일반 스핀 ${fmt(a)} · 보너스 구매였다면 ${fmt(b)} (구매 비용 100× 기준)`;
+      break;
+    }
+    case 'yacht': {
+      const all = await floats(serverSeed, clientSeed, nonce, YACHT_POOL);
+      const d = all.map(yachtFace);
+      result = `주사위 순서 (굴릴 때마다 잡지 않은 칸을 왼쪽부터 차례로 채움) ${d.slice(0, 40).join(' ')} … (총 ${YACHT_POOL}개)`;
       break;
     }
     case 'flip':

@@ -99,7 +99,7 @@ function InPlayStat({ s, value }: { s: GameState; value: number }) {
           {list.length ? (
             <div className="inplay-list">
               {list.map((x) => {
-                const Icon = x.game ? GAME_META[x.game].icon : I.Binary;
+                const Icon = x.game ? (GAME_META[x.game]?.icon ?? I.Chip) : I.Binary;
                 return (
                   <button
                     key={x.key}

@@ -57,7 +57,7 @@ export interface LedgerEntry {
 
 // ── 카지노 ──────────────────────────────────────────────────
 
-export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'binary' | 'baccarat' | 'blackjack';
+export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'binary' | 'baccarat' | 'blackjack' | 'yacht';
 
 export interface BetRecord {
   id: string;
@@ -240,6 +240,27 @@ export interface BlackjackRound {
   startedAt: number;
 }
 
+export interface YachtRound {
+  amount: number;
+  /** 지금 주사위 눈 (1–6) */
+  faces: number[];
+  /** 잡아 둔 주사위 (다음에 굴릴 때 그대로) */
+  held: boolean[];
+  /** 이번 턴에 굴린 횟수 (1–3) */
+  roll: number;
+  /** 몇 번째 턴 (0–11) */
+  turn: number;
+  /** 점수판 (요트 족보 순서, 안 적은 칸은 null) */
+  card: (number | null)[];
+  /** 미리 정해진 주사위 눈 순서 (화면에 보내지 않는다) */
+  pool: number[];
+  cursor: number;
+  nonce: number;
+  clientSeed: string;
+  serverSeedHash: string;
+  startedAt: number;
+}
+
 export interface ActiveGames {
   mines?: MinesRound;
   hilo?: HiloRound;
@@ -250,6 +271,7 @@ export interface ActiveGames {
   balloon?: BalloonRound;
   deadlock?: DeadlockRound;
   blackjack?: BlackjackRound;
+  yacht?: YachtRound;
 }
 
 // ── 바이너리 ─────────────────────────────────────────────────

@@ -3,8 +3,9 @@
  * 서버는 요청을 한 줄로 처리하므로 연타해도 nonce 가 겹치지 않는다.
  */
 import { send } from '../engine/store';
-import type { BalloonRound, BetRecord, BjHand, BlackjackRound, ChickenRound, CrashRound, DeadlockRound, FlipRound, HiloCard, HiloGuess, HiloRound, MinesRound, ViperRound } from '../engine/types';
+import type { BalloonRound, BetRecord, BjHand, BlackjackRound, ChickenRound, CrashRound, DeadlockRound, FlipRound, HiloCard, HiloGuess, HiloRound, MinesRound, ViperRound, YachtRound } from '../engine/types';
 import type { SlotResult } from './slot';
+import type { YachtCat } from './yacht';
 import type * as E from './engine';
 import type { BalloonLevel, ChickenLevel, KenoRisk, PlinkoRisk, ViperLevel } from './games';
 
@@ -55,6 +56,10 @@ export const shootDeadlock = (target: 'self' | 'dealer') => send<E.DlResult & { 
 export const nextDeadlock = () => send<{ blanks: number; rec?: BetRecord; vanished?: boolean; all?: number[] }>('nextDeadlock');
 export const cashoutDeadlock = () => send<{ rec: BetRecord; all: number[] }>('cashoutDeadlock');
 
-export const playBaccarat = (inp: { amount: number; side: 'player' | 'banker' | 'tie' }) => send<R<typeof E.betBaccarat>>('baccarat', inp);
 export const startBlackjack = (amount: number) => send<{ rec?: BetRecord; hands?: BjHand[]; dealer?: HiloCard[]; round?: BlackjackRound }>('startBlackjack', { amount });
 export const actBlackjack = (action: E.BjAction) => send<{ rec?: BetRecord; hands?: BjHand[]; dealer?: HiloCard[]; round?: BlackjackRound }>('actBlackjack', { action });
+
+// 요트: 주사위 순서(pool)는 끝날 때 공개
+export const startYacht = (amount: number) => send<{ round: YachtRound }>('startYacht', { amount });
+export const rollYacht = (held: boolean[]) => send<{ round: YachtRound }>('rollYacht', { held });
+export const scoreYacht = (cat: YachtCat) => send<{ points: number; rec?: BetRecord; round?: YachtRound; card?: (number | null)[]; pool?: number[] }>('scoreYacht', { cat });

@@ -100,19 +100,40 @@ const ART: Record<CasinoGame, JSX.Element> = {
       </g>
     </g>
   ),
-  baccarat: (
+  yacht: (
     <g>
-      <ellipse cx="0" cy="22" rx="58" ry="22" fill="rgba(0,0,0,.25)" />
-      {[0, 1, 2].map((i) => (
-        <g key={i} transform={`translate(${-30 + i * 30} ${12 - i * 8})`}>
-          <ellipse cx="0" cy="4" rx="20" ry="8" fill={S} />
-          <ellipse cx="0" cy="0" rx="20" ry="8" fill={['#ffd36e', '#fff', '#ff6b7a'][i]} />
-          <ellipse cx="0" cy="0" rx="11" ry="4.4" fill="none" stroke="rgba(0,0,0,.25)" strokeWidth="2" strokeDasharray="4 3" />
-        </g>
-      ))}
-      <text y="-30" textAnchor="middle" className="thumb-big">
-        P · B · T
-      </text>
+      <ellipse cx="0" cy="40" rx="60" ry="12" fill="rgba(0,0,0,.25)" />
+      <g transform="rotate(-16) translate(-66 -2)">
+        <rect width="40" height="40" rx="9" fill={S} transform="translate(3 4)" />
+        <rect width="40" height="40" rx="9" fill={W} />
+        {pip(11, 11)}
+        {pip(29, 29)}
+        {pip(20, 20)}
+      </g>
+      <g transform="rotate(8) translate(-16 -4)">
+        <rect width="40" height="40" rx="9" fill={S} transform="translate(3 4)" />
+        <rect width="40" height="40" rx="9" fill={W} />
+        {pip(11, 11)}
+        {pip(29, 11)}
+        {pip(11, 29)}
+        {pip(29, 29)}
+        {pip(20, 20)}
+      </g>
+      <g transform="rotate(-6) translate(26 -10)">
+        <rect width="40" height="40" rx="9" fill={S} transform="translate(3 4)" />
+        <rect width="40" height="40" rx="9" fill="#ffd84a" />
+        {pip(11, 10, '#5a3a00')}
+        {pip(29, 10, '#5a3a00')}
+        {pip(11, 20, '#5a3a00')}
+        {pip(29, 20, '#5a3a00')}
+        {pip(11, 30, '#5a3a00')}
+        {pip(29, 30, '#5a3a00')}
+      </g>
+      <g transform="rotate(14) translate(-16 -64)">
+        <rect width="34" height="34" rx="8" fill={S} transform="translate(3 4)" />
+        <rect width="34" height="34" rx="8" fill="#c9c2ff" />
+        {pip(17, 17, '#d23a52')}
+      </g>
     </g>
   ),
   blackjack: (

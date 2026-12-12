@@ -12,8 +12,8 @@ import type { GameState } from './engine/types';
 
 /** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
 export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records' | 'invite' | 'relic' | 'account';
-export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'baccarat' | 'blackjack';
-export const CASINO_GAMES: CasinoGame[] = ['slot', 'blackjack', 'baccarat', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno', 'deadlock'];
+export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'yacht' | 'blackjack';
+export const CASINO_GAMES: CasinoGame[] = ['yacht', 'slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno', 'blackjack', 'deadlock'];
 
 interface UiState {
   page: Page;

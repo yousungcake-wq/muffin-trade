@@ -22,7 +22,7 @@ export function PageHead({ title, sub, back = true }: { title: string; sub?: str
 }
 
 /** 게임 탭에서 아직 연 게임이 없을 때 추천 */
-const RECS: CasinoGame[] = ['slot', 'blackjack', 'crash', 'mines'];
+const RECS: CasinoGame[] = ['yacht', 'slot', 'crash', 'mines'];
 
 function NoGameYet({ onAll }: { onAll: () => void }) {
   return (

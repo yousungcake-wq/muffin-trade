@@ -32,6 +32,17 @@ export const I = {
       <circle cx="12" cy="12" r="1.1" fill="currentColor" />
     </svg>
   ),
+  Yacht: (p: P) => (
+    <svg {...base(p)}>
+      <rect x="2.5" y="8.5" width="11" height="11" rx="2.6" />
+      <path d="M10.5 8.5V6.6a2.6 2.6 0 0 1 2.6-2.6h5.8a2.6 2.6 0 0 1 2.6 2.6v5.8a2.6 2.6 0 0 1-2.6 2.6h-5.4" />
+      <circle cx="6" cy="12" r="0.9" fill="currentColor" />
+      <circle cx="10" cy="16" r="0.9" fill="currentColor" />
+      <circle cx="8" cy="14" r="0.9" fill="currentColor" />
+      <circle cx="16" cy="7.4" r="0.9" fill="currentColor" />
+      <circle cx="18.4" cy="11.4" r="0.9" fill="currentColor" />
+    </svg>
+  ),
   Gem: (p: P) => (
     <svg {...base(p)}>
       <path d="M7 4h10l4 5-9 11L3 9z" />

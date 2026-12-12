@@ -3,8 +3,8 @@
 **가상 머니 소셜 카지노 + 실시세 암호화폐 거래 + 농장 게임.** 실제 돈은 오가지 않습니다.
 
 - 🌐 https://muffin.tarte.eat · 📱 안드로이드 앱(APK, [Releases](https://github.com/yousungcake-wq/muffin-trade/releases))
-- **카지노** — MuffinX Originals 16종: DEADLOCK (새벽 1–4시 한정) · Slot · Blackjack · Baccarat · Viper · Balloon · Dice · Mines · Chicken · Limbo · Crash · Flip · HiLo · Plinko · Moles · Keno.
-  RTP 98–99% (테스트로 검증 · 예외: 블랙잭 기본 전략 약 99.4%, 바카라 타이 약 95.2%), Provably Fair · 홈 즐겨찾기
+- **카지노** — MuffinX Originals 16종: DEADLOCK (새벽 1–4시 한정) · Yacht · Slot · Viper · Balloon · Dice · Mines · Chicken · Limbo · Crash · Flip · HiLo · Plinko · Moles · Keno · Blackjack.
+  RTP 98–99% (테스트로 검증 · 예외: 블랙잭 기본 전략 약 99.4%, 요트는 완전 최적 전략 98.87%), Provably Fair · 홈 즐겨찾기
 - **크립토** — USDT 무기한 선물 (최대 125배 · 종료 시 마진 피 0.01%/1배 · 정확한 청산가 · 수익 카드 이미지 저장), 바이너리 (BTC·ETH·SOL·XRP·HYPE·DOGE·ZEC·BNB·ASTER · 15초~2분 · 배당 1.95배)
 - **농장** — 시간으로만 자라는 작물, 이론상 최대 하루 약 70 USDT
 - **보상** — 출석 100 USDT (매일 22:00 KST 갱신), 새벽 접속 10 USDT, 영상 시청 하루 최대 30 USDT + 1시간 랜덤박스, 파산 시 랜덤박스

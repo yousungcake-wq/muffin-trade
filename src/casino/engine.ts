@@ -5,11 +5,12 @@
 import { BINARY_DURATIONS, BINARY_MIN, BINARY_PAYOUT, BINARY_SYMBOLS, MAX_BET, MAX_BINARY, MIN_BET } from '../engine/config';
 import { GameError, debit, kstHour, settleBet } from '../engine/game';
 import { dayKey } from '../lib/time';
-import type { BetRecord, BinaryPosition, BjHand, DlShot, GameId, GameState, HiloCard, HiloGuess } from '../engine/types';
+import type { BetRecord, BinaryPosition, BjHand, DlShot, GameId, GameState, HiloCard, HiloGuess, YachtRound } from '../engine/types';
 import { uid } from '../lib/rng';
 import * as R from './games';
 import * as S from './slot';
 import * as K from './cards';
+import * as Y from './yacht';
 
 export interface Meta {
   nonce: number;
@@ -659,20 +660,6 @@ function finishDeadlock(s: GameState, mult: number, now: number, how: 'dead' | '
   });
 }
 
-// ── Baccarat ─────────────────────────────────────────────────
-
-const BAC_NAME: Record<K.BacSide, string> = { player: '플레이어', banker: '뱅커', tie: '타이' };
-
-export function betBaccarat(s: GameState, inp: { amount: number; side: K.BacSide }, fs: number[], meta: Meta, now: number) {
-  if (!(inp.side in K.BAC_PAYOUT)) throw new GameError('플레이어 · 뱅커 · 타이 중에 골라 주세요.');
-  const r = K.baccaratDeal(fs);
-  const mult = K.baccaratMultiplier(inp.side, r.winner);
-  const detail = `${BAC_NAME[inp.side]} · P ${r.pt} : B ${r.bt}${r.winner === 'tie' && inp.side !== 'tie' ? ' · 타이 환불' : ''}`;
-  // result: 이긴 쪽 (0 플레이어 · 1 뱅커 · 2 타이) → 기록판
-  const rec = instant(s, 'baccarat', inp.amount, mult, detail, meta, now, r.winner === 'player' ? 0 : r.winner === 'banker' ? 1 : 2, inp.side === 'tie' && mult > 0);
-  return { rec, ...r };
-}
-
 // ── Blackjack ────────────────────────────────────────────────
 
 function bjDraw(g: NonNullable<GameState['active']['blackjack']>) {
@@ -776,6 +763,90 @@ function finishBlackjack(s: GameState, now: number): BetRecord {
     multiplier: Math.floor((payout / amount) * 1e4) / 1e4,
     payout,
     detail: `${K.isBlackjack(g.hands[0].cards) && !split ? '블랙잭 · ' : ''}나 ${pt} : 딜러 ${dt > 21 ? '버스트' : dt}`,
+    nonce: g.nonce,
+    clientSeed: g.clientSeed,
+    serverSeedHash: g.serverSeedHash,
+  });
+}
+
+// ── Yacht ────────────────────────────────────────────────────
+
+/** 잡지 않은 주사위를 왼쪽부터 pool 순서대로 굴린다 */
+function yachtRoll(g: YachtRound) {
+  for (let i = 0; i < Y.YACHT_DICE; i++) {
+    if (g.held[i]) continue;
+    const f = g.pool[g.cursor++];
+    if (f === undefined) throw new GameError('주사위가 모자라요.');
+    g.faces[i] = f;
+  }
+  g.roll++;
+}
+
+/** 베팅하고 첫 턴의 첫 굴림까지 */
+export function startYacht(s: GameState, amount: number, fs: number[], meta: Meta, now: number): YachtRound {
+  busy(s, 'yacht');
+  checkAmount(amount);
+  if (fs.length < Y.YACHT_POOL) throw new GameError('주사위가 모자라요.');
+  debit(s, amount);
+  const g: YachtRound = {
+    amount,
+    faces: [0, 0, 0, 0, 0],
+    held: [false, false, false, false, false],
+    roll: 0,
+    turn: 0,
+    card: Y.YACHT_CATS.map(() => null),
+    pool: fs.slice(0, Y.YACHT_POOL).map(Y.yachtFace),
+    cursor: 0,
+    ...meta,
+    startedAt: now,
+  };
+  yachtRoll(g);
+  s.active.yacht = g;
+  return g;
+}
+
+/** 잡은 주사위(held)를 빼고 다시 굴린다 (턴마다 3번까지) */
+export function rollYacht(s: GameState, held: boolean[]): YachtRound {
+  const g = s.active.yacht;
+  if (!g) throw new GameError('진행 중인 요트 게임이 없어요.');
+  if (g.roll >= Y.YACHT_ROLLS) throw new GameError('이번 턴은 다 굴렸어요. 족보를 골라 점수를 적어 주세요.');
+  if (held.length !== Y.YACHT_DICE) throw new GameError('주사위를 확인해 주세요.');
+  if (held.every(Boolean)) throw new GameError('굴릴 주사위가 없어요. 하나 이상 풀어 주세요.');
+  g.held = held.map(Boolean);
+  yachtRoll(g);
+  return g;
+}
+
+/** 족보 하나에 점수를 적는다. 마지막 칸이면 정산, 아니면 다음 턴 첫 굴림까지 */
+export function scoreYacht(s: GameState, cat: Y.YachtCat, now: number): { points: number; rec?: BetRecord } {
+  const g = s.active.yacht;
+  if (!g) throw new GameError('진행 중인 요트 게임이 없어요.');
+  const i = Y.YACHT_CATS.indexOf(cat);
+  if (i < 0) throw new GameError('족보를 확인해 주세요.');
+  if (g.card[i] !== null) throw new GameError('이미 점수를 적은 칸이에요.');
+  const points = Y.yachtScore(cat, g.faces);
+  g.card[i] = points;
+  g.turn++;
+  if (g.turn >= Y.YACHT_TURNS) return { points, rec: finishYacht(s, now) };
+  g.held = [false, false, false, false, false];
+  g.roll = 0;
+  yachtRoll(g);
+  return { points };
+}
+
+function finishYacht(s: GameState, now: number): BetRecord {
+  const g = s.active.yacht!;
+  delete s.active.yacht;
+  const t = Y.yachtTotals(g.card);
+  const mult = Y.yachtMultiplier(t.total);
+  const top = Y.YACHT_PAY[Y.YACHT_PAY.length - 1][1];
+  return settleBet(s, {
+    time: now,
+    game: 'yacht',
+    amount: g.amount,
+    multiplier: mult,
+    detail: `${t.total}점${t.bonus ? ' · 보너스' : ''}${g.card[11] ? ' · 요트' : ''} · ${mult ? fmtM(mult) : '배당 없음'}`,
+    ...(mult >= top ? { max: true } : {}),
     nonce: g.nonce,
     clientSeed: g.clientSeed,
     serverSeedHash: g.serverSeedHash,

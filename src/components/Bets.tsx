@@ -26,10 +26,12 @@ export const GAME_NAME: Record<GameId, string> = {
   binary: '바이너리',
   baccarat: 'Baccarat',
   blackjack: 'Blackjack',
+  yacht: 'Yacht',
 };
 
 function GameIcon({ game }: { game: GameId }) {
-  const Icon = game === 'binary' ? I.Binary : GAME_META[game as CasinoGame].icon;
+  // 내린 게임(바카라)의 예전 기록도 있으니 없으면 기본 아이콘
+  const Icon = game === 'binary' ? I.Binary : (GAME_META[game as CasinoGame]?.icon ?? I.Chip);
   return <Icon size={14} />;
 }
 

@@ -6,6 +6,7 @@ import * as G from '../../src/engine/game';
 import { GameError } from '../../src/engine/game';
 import * as C from '../../src/casino/engine';
 import * as K from '../../src/casino/cards';
+import { YACHT_CATS, YACHT_POOL } from '../../src/casino/yacht';
 import * as F from '../../src/farm/farm';
 import { floats, floatsAt, rotate } from '../../src/casino/fair';
 import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from '../../src/casino/slot';
@@ -275,12 +276,6 @@ const OPS_TABLE: Record<string, Op> = {
     return { rec, pop: g!.pop };
   },
 
-  async baccarat(s, a, { now }) {
-    const o = obj(a);
-    const inp = { amount: num(o.amount, '금액'), side: oneOf(o.side, ['player', 'banker', 'tie'] as const, '베팅') };
-    return withFloats(s, K.BAC_FLOATS, (fs, m) => C.betBaccarat(s, inp, fs, m, now));
-  },
-
   async startBlackjack(s, a, { now }) {
     const r = await withFloats(s, K.BJ_DECK, (fs, m) => C.startBlackjack(s, num(obj(a).amount, '금액'), fs, m, now));
     return r.rec ? r : { round: hideRound(s.active.blackjack!) };
@@ -288,6 +283,22 @@ const OPS_TABLE: Record<string, Op> = {
   actBlackjack(s, a, { now }) {
     const r = C.actBlackjack(s, oneOf(obj(a).action, ['hit', 'stand', 'double', 'split'] as const, '선택'), now);
     return r.rec ? r : { round: hideRound(s.active.blackjack!) };
+  },
+
+  // 요트: 미리 정한 주사위 순서(pool)는 끝날 때 공개
+  async startYacht(s, a, { now }) {
+    const g = await withFloats(s, YACHT_POOL, (fs, m) => C.startYacht(s, num(obj(a).amount, '금액'), fs, m, now));
+    return { round: hideRound(g) };
+  },
+  rollYacht(s, a) {
+    const held = obj(a).held;
+    if (!Array.isArray(held) || held.length !== 5 || held.some((x) => typeof x !== 'boolean')) bad('주사위');
+    return { round: hideRound(C.rollYacht(s, held as boolean[])) };
+  },
+  scoreYacht(s, a, { now }) {
+    const g = s.active.yacht;
+    const r = C.scoreYacht(s, oneOf(obj(a).cat, YACHT_CATS, '족보'), now);
+    return r.rec ? { ...r, card: g!.card, pool: g!.pool } : { ...r, round: hideRound(s.active.yacht!) };
   },
 
   async startDeadlock(s, a, { now }) {
@@ -371,7 +382,7 @@ export function getOp(name: unknown): Op | undefined {
 export const SEED_EPOCH = 1;
 export const staleSeed = (s: GameState) => (s.fair.epoch ?? 0) < SEED_EPOCH;
 /** 서버 시드로 새 판을 여는 요청들 (진행 중인 판을 이어 가는 요청은 빠짐) */
-export const NEW_ROUND_OPS = new Set(['dice', 'limbo', 'keno', 'plinko', 'moles', 'slot', 'startMines', 'startHilo', 'startChicken', 'startCrash', 'startFlip', 'startBalloon', 'startViper', 'startDeadlock', 'baccarat', 'startBlackjack']);
+export const NEW_ROUND_OPS = new Set(['dice', 'limbo', 'keno', 'plinko', 'moles', 'slot', 'startMines', 'startHilo', 'startChicken', 'startCrash', 'startFlip', 'startBalloon', 'startViper', 'startDeadlock', 'startBlackjack', 'startYacht']);
 
 export async function refreshSeed(s: GameState) {
   if ((s.fair.epoch ?? 0) >= SEED_EPOCH) return false;

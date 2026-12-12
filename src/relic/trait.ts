@@ -19,13 +19,13 @@ export type XpGame =
   | 'viper'
   | 'balloon'
   | 'slot'
-  | 'baccarat'
+  | 'yacht'
   | 'blackjack'
   | 'binary'
   | 'futures';
 
-/** 특성이 붙을 수 있는 게임 (DEADLOCK 은 새벽 한정이라 제외) */
-export const TRAIT_GAMES: XpGame[] = ['dice', 'limbo', 'mines', 'hilo', 'plinko', 'keno', 'crash', 'chicken', 'moles', 'flip', 'viper', 'balloon', 'slot', 'baccarat', 'blackjack', 'binary', 'futures'];
+/** 특성이 붙을 수 있는 게임 (DEADLOCK 은 새벽 한정이라 제외). 'yacht' 는 내린 바카라 자리 — 순서를 지켜야 다른 유물의 특성이 안 바뀐다 */
+export const TRAIT_GAMES: XpGame[] = ['dice', 'limbo', 'mines', 'hilo', 'plinko', 'keno', 'crash', 'chicken', 'moles', 'flip', 'viper', 'balloon', 'slot', 'yacht', 'blackjack', 'binary', 'futures'];
 
 export const TRAIT_LABEL: Record<XpGame, string> = {
   dice: 'Dice',
@@ -41,7 +41,7 @@ export const TRAIT_LABEL: Record<XpGame, string> = {
   viper: 'Viper',
   balloon: 'Balloon',
   slot: 'Slot',
-  baccarat: 'Baccarat',
+  yacht: 'Yacht',
   blackjack: 'Blackjack',
   binary: '바이너리',
   futures: '선물',

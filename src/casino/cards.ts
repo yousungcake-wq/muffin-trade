@@ -1,76 +1,13 @@
 /**
- * 바카라 · 블랙잭 규칙 (순수 함수, 서버와 앱이 같이 쓴다).
+ * 블랙잭 규칙 (순수 함수, 서버와 앱이 같이 쓴다).
  * 카드는 무한 덱: float 하나 → 52장 중 한 장 (HiLo 와 같은 hiloCard). 카드 순서는 시드로 정해지고,
- * 블랙잭은 내 선택에 따라 그 순서에서 몇 장째를 누가 받는지만 달라진다.
+ * 내 선택에 따라 그 순서에서 몇 장째를 누가 받는지만 달라진다.
  */
 import type { HiloCard } from '../engine/types';
 import { hiloCard } from './games';
 
 export type Card = HiloCard;
 export const cardOf = hiloCard;
-
-// ── 바카라 ───────────────────────────────────────────────────
-
-export type BacSide = 'player' | 'banker' | 'tie';
-/** 지급 배당 (원금 포함). 타이가 나오면 플레이어 · 뱅커 베팅은 원금 그대로 돌려준다 */
-export const BAC_PAYOUT: Record<BacSide, number> = { player: 2, banker: 1.95, tie: 10 };
-/** 한 판에 쓰는 float 수 (최대 6장) */
-export const BAC_FLOATS = 6;
-
-/** 바카라 점수: A=1, 2–9 그대로, 10 · J · Q · K = 0 */
-export const bacValue = (c: Card) => (c.rank >= 10 ? 0 : c.rank);
-export const bacTotal = (cs: Card[]) => cs.reduce((a, c) => a + bacValue(c), 0) % 10;
-
-export interface BacResult {
-  player: Card[];
-  banker: Card[];
-  pt: number;
-  bt: number;
-  winner: BacSide;
-}
-
-/** 표준 세 번째 카드 규칙. 카드 순서: P1 B1 P2 B2 (P3) (B3) */
-export function baccaratDeal(fs: number[]): BacResult {
-  const deck = fs.map(cardOf);
-  let i = 0;
-  const player = [deck[i++]];
-  const banker = [deck[i++]];
-  player.push(deck[i++]);
-  banker.push(deck[i++]);
-  let pt = bacTotal(player);
-  let bt = bacTotal(banker);
-  if (pt < 8 && bt < 8) {
-    let p3: number | null = null;
-    if (pt <= 5) {
-      const c = deck[i++];
-      player.push(c);
-      p3 = bacValue(c);
-      pt = bacTotal(player);
-    }
-    if (bankerDraws(bt, p3)) {
-      banker.push(deck[i++]);
-      bt = bacTotal(banker);
-    }
-  }
-  return { player, banker, pt, bt, winner: pt > bt ? 'player' : bt > pt ? 'banker' : 'tie' };
-}
-
-/** 뱅커가 세 번째 카드를 받는지 (p3: 플레이어 세 번째 카드 점수, 안 받았으면 null) */
-export function bankerDraws(bt: number, p3: number | null): boolean {
-  if (p3 === null) return bt <= 5;
-  if (bt <= 2) return true;
-  if (bt === 3) return p3 !== 8;
-  if (bt === 4) return p3 >= 2 && p3 <= 7;
-  if (bt === 5) return p3 >= 4 && p3 <= 7;
-  if (bt === 6) return p3 === 6 || p3 === 7;
-  return false;
-}
-
-/** 내 베팅의 지급 배당 */
-export function baccaratMultiplier(side: BacSide, winner: BacSide): number {
-  if (winner === 'tie') return side === 'tie' ? BAC_PAYOUT.tie : 1;
-  return side === winner ? BAC_PAYOUT[side] : 0;
-}
 
 // ── 블랙잭 ───────────────────────────────────────────────────
 // 규칙: 무한 덱 · 딜러 소프트 17 스탠드 · 블랙잭 3:2 · 처음 두 장에 더블 · 스플릿 한 번(같은 점수)

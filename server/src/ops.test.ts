@@ -91,6 +91,33 @@ describe('server ops', () => {
     expect(s.active.balloon!.pop).toBeGreaterThanOrEqual(0);
   });
 
+  it('요트: 남은 주사위는 끝날 때까지 가려지고, 끝나면 전부 공개된다', async () => {
+    const s = await fresh(1000);
+    const n0 = s.fair.nonce;
+    const r = (await run(s, 'startYacht', { amount: 10 })) as { round: { pool: number[]; faces: number[] } };
+    expect(r.round.pool).toEqual([]);
+    expect(r.round.faces.every((x) => x >= 1 && x <= 6)).toBe(true);
+    expect(s.active.yacht!.pool).toHaveLength(180);
+    expect(viewState(s).active.yacht!.pool).toEqual([]);
+    expect(s.fair.nonce).toBe(n0 + 1);
+    await expect(run(s, 'rollYacht', { held: [true, true] })).rejects.toThrow(GameError);
+    await expect(run(s, 'rollYacht', { held: [1, 0, 0, 0, 0] })).rejects.toThrow(GameError);
+    await expect(run(s, 'scoreYacht', { cat: 'toString' })).rejects.toThrow(GameError);
+    const rr = (await run(s, 'rollYacht', { held: [true, false, false, false, false] })) as { round: { pool: number[]; roll: number } };
+    expect(rr.round.pool).toEqual([]);
+    expect(rr.round.roll).toBe(2);
+    expect(s.fair.nonce).toBe(n0 + 1); // 이어 가는 요청은 nonce 를 쓰지 않는다
+    const cats = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes', 'choice', 'four', 'full', 'small', 'large', 'yacht'];
+    let last: { rec?: { amount: number }; pool?: number[]; round?: { pool: number[] } } = {};
+    for (const cat of cats) {
+      last = (await run(s, 'scoreYacht', { cat })) as typeof last;
+      if (!last.rec) expect(last.round!.pool).toEqual([]);
+    }
+    expect(last.rec!.amount).toBe(10);
+    expect(last.pool).toHaveLength(180);
+    expect(s.active.yacht).toBeUndefined();
+  });
+
   it('슬롯: 스핀은 nonce 를 하나 쓰고, 보너스 구매는 거절한다', async () => {
     const s = await fresh(1000);
     const n = s.fair.nonce;
