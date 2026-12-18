@@ -1,10 +1,10 @@
 import { useCasinoGames, go, hrefOf, useFavs, useGame, useMarket, useNow, type Page } from '../ui';
+import { claimAttend } from '../records/upload';
 import { CryptoPoster, ThumbLink } from '../components/Thumbs';
 import { GameCarousel } from '../components/Carousel';
 import { MyBets } from '../components/Bets';
 import { I } from '../components/Icons';
-import { send } from '../engine/store';
-import { canAttend, claimAttendance, canOpenBox, nextAttendAt } from '../engine/game';
+import { canAttend, canOpenBox, nextAttendAt } from '../engine/game';
 import { DAILY_REWARD, INVITE_REWARD, INVITE_REWARD_ATTEND } from '../engine/config';
 import { fmtDuration } from '../lib/time';
 import { fmtPrice } from '../lib/format';
@@ -30,7 +30,7 @@ function Promos() {
           {box ? `${s.boxes}개 대기 중` : `${DAILY_REWARD.toLocaleString()} USDT · 물뿌리개 1 · 2G`}
         </b>
         {attend ? (
-          <button className="btn-accent sm" onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
+          <button className="btn-accent sm" onClick={() => claimAttend()}>
             <I.Gift size={16} /> 받기
           </button>
         ) : box ? (

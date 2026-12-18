@@ -5,12 +5,15 @@ import { toast } from '../engine/store';
 import { useNow } from '../ui';
 import { fmtDuration } from '../lib/time';
 import { Modal } from '../components/Common';
+import { shareText } from '../records/share';
 import { fmtSigned, fmtUsd } from '../lib/format';
 import {
   adminAcct,
   adminAdjust,
   adminCreate,
   adminFind,
+  adminLogFile,
+  adminLogs,
   adminNote,
   adminNode,
   adminRelicSeed,
@@ -20,6 +23,7 @@ import {
   inviteCreate,
   invitesMine,
   type AdminAcct,
+  type AdminLog,
   type AdminNode,
   type AdminUser,
   type InviteKey,
@@ -515,6 +519,8 @@ function UserSheet({ u, onClose, onChanged, onOpen }: { u: string; onClose: () =
             </>
           )}
 
+          <LogFiles u={u} />
+
           <h4>정지</h4>
           {d.admin ? (
             <p className="muted small">관리자 계정은 정지할 수 없어요.</p>
@@ -583,3 +589,52 @@ export function InvitePage() {
     </div>
   );
 }
+
+/** 출석 때 올라온 암호화 기록 파일: 목록 · 내려받기 (해독은 decoder.html 에서 개인키로) */
+function LogFiles({ u }: { u: string }) {
+  const [logs, setLogs] = useState<AdminLog[] | null>(null);
+  const [busy, setBusy] = useState('');
+  useEffect(() => {
+    adminLogs(u).then((r) => setLogs(r.logs), fail);
+  }, [u]);
+  const save = async (l: AdminLog) => {
+    setBusy(l.id);
+    try {
+      const text = await adminLogFile(u, l.id);
+      const d = new Date(l.at);
+      const p = (n: number) => String(n).padStart(2, '0');
+      const how = await shareText(`muffinx-log-${u}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`, text);
+      if (how === 'downloaded') toast({ kind: 'success', text: '기록 파일을 저장했어요.' });
+    } catch (e) {
+      fail(e);
+    }
+    setBusy('');
+  };
+  return (
+    <>
+      <h4>사용 기록 파일</h4>
+      {!logs ? (
+        <p className="muted small">불러오는 중…</p>
+      ) : !logs.length ? (
+        <p className="muted small">아직 올라온 기록이 없어요. 출석 체크를 하면 그날의 암호화 기록이 올라와요.</p>
+      ) : (
+        <div className="adm-logs">
+          {logs.map((l) => (
+            <div key={l.id}>
+              <span>{fmtDate(l.at)}</span>
+              <span className="muted small">{fmtSize(l.size)}</span>
+              <button className="btn-ghost iv-sm" disabled={!!busy} onClick={() => save(l)}>
+                {busy === l.id ? '받는 중…' : '내려받기'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="muted small">
+        최근 14개까지 보관돼요. 파일은 암호화되어 있어 <a href={SITE + 'decoder.html'} target="_blank" rel="noreferrer">기록 해독기</a>에서 개인키로 열어야 해요.
+      </p>
+    </>
+  );
+}
+
+const fmtSize = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');

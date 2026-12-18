@@ -43,6 +43,26 @@ export const I = {
       <circle cx="18.4" cy="11.4" r="0.9" fill="currentColor" />
     </svg>
   ),
+  Pack: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M5 4.5h14l-1 3H6z" />
+      <rect x="5" y="7.5" width="14" height="13" rx="2" />
+      <path d="M9 12.5h6M9 16h4" />
+    </svg>
+  ),
+  Gems: (p: P) => (
+    <svg {...base(p)}>
+      <path d="M3 9.5 6 6h5l3 3.5-5.5 6z" />
+      <path d="M12.5 15 16 11h3.5l2 2.6-5 6.4-3.5-4.5" />
+    </svg>
+  ),
+  Drill: (p: P) => (
+    <svg {...base(p)}>
+      <rect x="8" y="2.5" width="8" height="6" rx="1.5" />
+      <path d="M9 8.5h6l-1 4H10zM10 12.5h4L12 21.5z" />
+      <path d="M10.5 15l3-1M11 17.6l2-0.7" />
+    </svg>
+  ),
   Gem: (p: P) => (
     <svg {...base(p)}>
       <path d="M7 4h10l4 5-9 11L3 9z" />

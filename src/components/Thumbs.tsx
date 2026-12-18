@@ -1,6 +1,7 @@
 import { go, hrefOf, toggleFav, useFavs, type CasinoGame } from '../ui';
 import { I } from './Icons';
 import { GAME_META } from '../casino/meta';
+import { BakeryArt, DrillArt, DRILL_HUE, GemArt, PackArt, TIER_COLOR } from '../casino/ui/trioArt';
 
 /** 로비 게임 카드 썸네일 (자체 일러스트, 150×200) */
 export function GameThumb({ game }: { game: CasinoGame }) {
@@ -133,6 +134,60 @@ const ART: Record<CasinoGame, JSX.Element> = {
         <rect width="34" height="34" rx="8" fill={S} transform="translate(3 4)" />
         <rect width="34" height="34" rx="8" fill="#c9c2ff" />
         {pip(17, 17, '#d23a52')}
+      </g>
+    </g>
+  ),
+  booster: (
+    <g>
+      <g transform="rotate(14) translate(30 4)">
+        <rect x="-26" y="-36" width="52" height="72" rx="7" fill={S} transform="translate(3 4)" />
+        <rect x="-26" y="-36" width="52" height="72" rx="7" fill="#1d1640" stroke={TIER_COLOR[3]} strokeWidth="3" />
+        <g transform="translate(0 -2) scale(0.5)">
+          <BakeryArt tier={3} idx={2} />
+        </g>
+      </g>
+      <g transform="rotate(-10) translate(-22 -6) scale(0.55)">
+        <PackArt />
+      </g>
+    </g>
+  ),
+  gems: (
+    <g>
+      <ellipse cx="0" cy="44" rx="58" ry="10" fill="rgba(0,0,0,.25)" />
+      <g transform="translate(-36 14) scale(0.46)">
+        <GemArt color={4} />
+      </g>
+      <g transform="translate(34 16) scale(0.46)">
+        <GemArt color={0} />
+      </g>
+      <g transform="translate(0 -10) scale(0.62)">
+        <GemArt color={6} />
+      </g>
+      <g transform="translate(-30 -40) scale(0.3)">
+        <GemArt color={3} />
+      </g>
+      <g transform="translate(34 -36) scale(0.3)">
+        <GemArt color={5} />
+      </g>
+    </g>
+  ),
+  dig: (
+    <g>
+      <path d="M-75 -6 H75 V60 H-75z" fill="#5a3a22" />
+      <path d="M-75 -6 C-50 -12 -30 0 0 -6 C30 -12 50 0 75 -6 V8 H-75z" fill="#7a5233" />
+      <path d="M-75 22 C-40 16 -20 30 10 22 C40 14 60 26 75 22 V34 H-75z" fill="#3f2818" />
+      <path d="M-4 -6 V40" stroke="#1a0f08" strokeWidth="14" strokeLinecap="round" />
+      {[
+        [-40, 30, 4],
+        [36, 44, 5],
+        [52, 10, 3],
+      ].map(([x, y, i]) => (
+        <g key={i} transform={`translate(${x} ${y}) scale(0.16)`}>
+          <GemArt color={i} />
+        </g>
+      ))}
+      <g transform="translate(-4 44) scale(0.62)">
+        <DrillArt hue={DRILL_HUE[0]} />
       </g>
     </g>
   ),

@@ -23,6 +23,9 @@ const GAMES: { value: VerifyGame; label: string }[] = [
   { value: 'deadlock', label: 'DEADLOCK' },
   { value: 'blackjack', label: 'Blackjack' },
   { value: 'yacht', label: 'Yacht' },
+  { value: 'booster', label: 'Booster' },
+  { value: 'gems', label: 'Gems' },
+  { value: 'dig', label: 'Dig' },
 ];
 
 function Copy({ text }: { text: string }) {

@@ -1,6 +1,9 @@
 import { useUi, type CasinoGame } from '../ui';
 import { DiceGame } from '../casino/ui/Dice';
 import { LimboGame } from '../casino/ui/Limbo';
+import { BoosterGame } from '../casino/ui/Booster';
+import { GemsGame } from '../casino/ui/Gems';
+import { DigGame } from '../casino/ui/Dig';
 import { MinesGame } from '../casino/ui/Mines';
 import { HiloGame } from '../casino/ui/Hilo';
 import { PlinkoGame } from '../casino/ui/Plinko';
@@ -34,6 +37,9 @@ const GAMES: Record<CasinoGame, () => JSX.Element> = {
   deadlock: DeadlockGame,
   blackjack: BlackjackGame,
   yacht: YachtGame,
+  booster: BoosterGame,
+  gems: GemsGame,
+  dig: DigGame,
 };
 
 export function CasinoPage() {

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import * as R from './games';
+import * as T from './trio';
 it('every game option has RTP within [98%, 99%]', () => {
 const out: string[] = [];
 const rec = (n: string, v: number) => { if (v > 0.99 + 1e-9 || v < 0.98) out.push(`${n} ${v.toFixed(5)}`); };
@@ -16,6 +17,11 @@ for (const lv of R.VIPER_LEVELS) { const b = R.viperBoard(lv); let dist = new Ma
     let e = 0; for (const [key, pr] of dist) e += pr * R.viperMultiplier(Number(key.split('|')[1])); rec(`viper ${lv} ${n}`, e); } }
 // dice
 for (const t of [2, 10, 50, 90, 98]) rec(`dice under ${t}`, (t * 100 / 10001) * R.diceMultiplier(t));
+
+// booster · gems · dig
+rec('booster', T.boosterRtp());
+rec('gems', T.gemsRtp());
+for (const t of [1.01, 1.5, 2, 3.33, 10, 100, 12345.67, 1e6]) rec(`dig ${t}`, T.digRtp(t));
 
 expect(out).toEqual([]);
 });

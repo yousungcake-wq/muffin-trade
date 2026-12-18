@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { claimAttend } from '../records/upload';
 import { useStore } from '../lib/store';
 import { XP_PER_FEE } from '../engine/level';
 import { lastTrade } from '../market/feed';
 import { send } from '../engine/store';
-import { canAttend, claimAttendance, liqPrice, maxMarginFor, maxNotionalFor, setLeverage } from '../engine/game';
+import { canAttend, liqPrice, maxMarginFor, maxNotionalFor, setLeverage } from '../engine/game';
 import { DAILY_REWARD, LEVERAGE_BRACKETS, MARGIN_FEE_RATE, MAX_LEVERAGE, MIN_NOTIONAL } from '../engine/config';
 import type { Side } from '../engine/types';
 import { fmtPrice, fmtSigned, fmtUsd, pnlClass } from '../lib/format';
@@ -224,7 +225,7 @@ export function AccountPanel() {
   return (
     <div className="account-panel panel">
       <div className="ap-actions">
-        <button className={'pill sm' + (attend ? ' cream' : '')} disabled={!attend} onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
+        <button className={'pill sm' + (attend ? ' cream' : '')} disabled={!attend} onClick={() => claimAttend()}>
           출석 +{DAILY_REWARD.toLocaleString()}
         </button>
         <button className="pill sm" onClick={() => go('wallet')}>

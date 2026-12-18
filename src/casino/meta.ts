@@ -18,6 +18,9 @@ export const GAME_META: Record<CasinoGame, { name: string; desc: string; icon: I
   slot: { name: 'Slot', desc: '8개 이상 모이면 터지는 스캐터 슬롯. 배율 폭탄과 프리스핀.', icon: I.Slot, hue: ['#ff7a3d', '#7a1fa8'] },
   deadlock: { name: 'DEADLOCK', desc: '새벽 1–4시, 하루 한 번. 리볼버 한 자루, 실탄 한 발. 10,000× 앞에서 딜러가 사라져요.', icon: I.Cylinder, hue: ['#ff1f3d', '#12020a'] },
   yacht: { name: 'Yacht', desc: '주사위 5개, 3번의 굴림, 12개의 족보. 점수가 높을수록 배당이 커져요.', icon: I.Yacht, hue: ['#6a5cff', '#17124f'] },
+  booster: { name: 'Booster', desc: '베이커리 카드 팩을 뜯어요. 카드 5장 배율의 합만큼 받아요.', icon: I.Pack, hue: ['#ffb547', '#9a3d12'] },
+  gems: { name: 'Gems', desc: '보석 5개가 떨어져요. 같은 색을 맞춰 족보를 만들어요.', icon: I.Gems, hue: ['#3ad6ff', '#3b1d8f'] },
+  dig: { name: 'Dig', desc: '드릴 세 대 중 하나를 골라요. 목표 깊이까지 파 내려가면 승리.', icon: I.Drill, hue: ['#d98a3a', '#3a1f10'] },
   blackjack: { name: 'Blackjack', desc: '21을 넘지 않게. 히트 · 스탠드 · 더블 · 스플릿.', icon: I.Spade, hue: ['#1f9d5c', '#0b3d2a'] },
   crash: { name: 'Crash', desc: '올라가는 배당, 터지기 전에 내려요.', icon: I.Rocket, hue: ['#f2b544', '#9a5b0d'] },
 };

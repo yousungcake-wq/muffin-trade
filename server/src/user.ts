@@ -64,6 +64,23 @@ const BURST = 60;
 const STATE_KEYS = ['core', 'bets', 'trades', 'ledger', 'farm'] as const;
 const fail = (status: number, error: string) => ({ ok: false as const, status, error });
 
+/** 올라온 기록 파일 하나 */
+export interface LogEntry {
+  id: string;
+  at: number;
+  /** 출석일 (22:00 KST 기준) */
+  day: string;
+  /** 글자 수 (봉인된 base64) */
+  size: number;
+  /** 조각 수 */
+  n: number;
+}
+/** 기록 파일 하나 최대 크기 · 저장 조각 크기 · 보관 개수 · 출석일당 업로드 수 */
+export const LOG_MAX = 24 * 1024 * 1024;
+const LOG_CHUNK = 1_000_000;
+const LOG_KEEP = 14;
+const LOG_PER_DAY = 3;
+
 export class UserDO extends DurableObject<Env> {
   private auth: Auth | null = null;
   private sessions: Record<string, Session> = {};
@@ -282,6 +299,46 @@ export class UserDO extends DurableObject<Env> {
       });
       return { ok: true as const };
     });
+  }
+
+  /**
+   * 기록 업로드 (출석할 때 앱이 보냄). 내용은 앱에서 관리자 공개키로 봉인된 상태라 서버도 읽지 못한다.
+   * 1MB 조각으로 나눠 저장하고 최근 LOG_KEEP 개만 남긴다. 같은 출석일에는 LOG_PER_DAY 번까지.
+   */
+  uploadLog(secret: string, text: string): Promise<Simple> {
+    return this.run(async () => {
+      if (!(await this.check(secret))) return fail(401, '다시 로그인해 주세요.');
+      if (!text || text.length > LOG_MAX || !/^[A-Za-z0-9+/=\n]+$/.test(text)) return fail(400, '기록 파일 형식이 올바르지 않아요.');
+      const now = Date.now();
+      const day = G.attendKey(now);
+      const index = (await this.ctx.storage.get<LogEntry[]>('logs')) ?? [];
+      if (index.filter((e) => e.day === day).length >= LOG_PER_DAY) return fail(429, '오늘은 기록을 충분히 올렸어요.');
+      const id = now.toString(36);
+      const n = Math.ceil(text.length / LOG_CHUNK);
+      const put: Record<string, string> = {};
+      for (let i = 0; i < n; i++) put[`log:${id}:${i}`] = text.slice(i * LOG_CHUNK, (i + 1) * LOG_CHUNK);
+      await this.ctx.storage.put(put);
+      index.push({ id, at: now, day, size: text.length, n });
+      const drop = index.splice(0, Math.max(0, index.length - LOG_KEEP));
+      const dead = drop.flatMap((e) => Array.from({ length: e.n }, (_, i) => `log:${e.id}:${i}`));
+      for (let i = 0; i < dead.length; i += 100) await this.ctx.storage.delete(dead.slice(i, i + 100));
+      await this.ctx.storage.put('logs', index);
+      return { ok: true as const };
+    });
+  }
+
+  /** 관리자: 올라온 기록 목록 (최근 것부터) */
+  async adminLogs(): Promise<LogEntry[]> {
+    return ((await this.ctx.storage.get<LogEntry[]>('logs')) ?? []).slice().reverse();
+  }
+
+  /** 관리자: 기록 파일 하나 (봉인된 그대로) */
+  async adminLog(id: string): Promise<string | null> {
+    const e = ((await this.ctx.storage.get<LogEntry[]>('logs')) ?? []).find((x) => x.id === id);
+    if (!e) return null;
+    const keys = Array.from({ length: e.n }, (_, i) => `log:${e.id}:${i}`);
+    const m = await this.ctx.storage.get<string>(keys);
+    return keys.map((k) => m.get(k) ?? '').join('');
   }
 
   deleteAccount(secret: string, password: string): Promise<Simple> {

@@ -13,6 +13,7 @@ import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from '../../src/casino/slot';
 import { BALLOON_LEVELS, CHICKEN, DL_ROUNDS, VIPER_LEVELS, VIPER_ROLLS, hiloCard, type ChickenLevel, type KenoRisk, type PlinkoRisk } from '../../src/casino/games';
 import { BINARY_DURATIONS, MAX_LEVERAGE } from '../../src/engine/config';
 import { secureRandom } from '../../src/lib/rng';
+import { BOOSTER_CARDS_PER_PACK, DIG_DRILLS, GEM_COUNT } from '../../src/casino/trio';
 import type { FairState, GameState, HiloGuess, Side } from '../../src/engine/types';
 import { checkSymbol, type Market } from './market';
 import { hideRound } from './view';
@@ -157,6 +158,21 @@ const OPS_TABLE: Record<string, Op> = {
     const o = obj(a);
     const inp = { amount: num(o.amount, '금액'), target: num(o.target, '목표'), over: !!o.over };
     return withFloats(s, 1, (fs, m) => C.betDice(s, inp, fs, m, now));
+  },
+  booster(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액') };
+    return withFloats(s, BOOSTER_CARDS_PER_PACK, (fs, m) => C.betBooster(s, inp, fs, m, now));
+  },
+  gems(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액') };
+    return withFloats(s, GEM_COUNT, (fs, m) => C.betGems(s, inp, fs, m, now));
+  },
+  dig(s, a, { now }) {
+    const o = obj(a);
+    const inp = { amount: num(o.amount, '금액'), target: num(o.target, '목표 배당'), drill: num(o.drill, '드릴') };
+    return withFloats(s, DIG_DRILLS, (fs, m) => C.betDig(s, inp, fs, m, now));
   },
   limbo(s, a, { now }) {
     const o = obj(a);
@@ -382,7 +398,7 @@ export function getOp(name: unknown): Op | undefined {
 export const SEED_EPOCH = 1;
 export const staleSeed = (s: GameState) => (s.fair.epoch ?? 0) < SEED_EPOCH;
 /** 서버 시드로 새 판을 여는 요청들 (진행 중인 판을 이어 가는 요청은 빠짐) */
-export const NEW_ROUND_OPS = new Set(['dice', 'limbo', 'keno', 'plinko', 'moles', 'slot', 'startMines', 'startHilo', 'startChicken', 'startCrash', 'startFlip', 'startBalloon', 'startViper', 'startDeadlock', 'startBlackjack', 'startYacht']);
+export const NEW_ROUND_OPS = new Set(['dice', 'limbo', 'booster', 'gems', 'dig', 'keno', 'plinko', 'moles', 'slot', 'startMines', 'startHilo', 'startChicken', 'startCrash', 'startFlip', 'startBalloon', 'startViper', 'startDeadlock', 'startBlackjack', 'startYacht']);
 
 export async function refreshSeed(s: GameState) {
   if ((s.fair.epoch ?? 0) >= SEED_EPOCH) return false;

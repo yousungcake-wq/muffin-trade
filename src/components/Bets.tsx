@@ -27,6 +27,9 @@ export const GAME_NAME: Record<GameId, string> = {
   baccarat: 'Baccarat',
   blackjack: 'Blackjack',
   yacht: 'Yacht',
+  booster: 'Booster',
+  gems: 'Gems',
+  dig: 'Dig',
 };
 
 function GameIcon({ game }: { game: GameId }) {

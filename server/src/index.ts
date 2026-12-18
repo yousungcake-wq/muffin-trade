@@ -8,9 +8,10 @@
  *  POST /api/wipe     {password} (Bearer)             → 사용 기록만 삭제
  *  GET  /api/ws?token=…                                → 실시간 연결 (게임 요청·상태 동기화)
  *  GET  /api/session (Bearer)                         → 토큰 확인
+ *  POST /api/logs (Bearer, text/plain 봉인된 기록)      → 출석 때 앱이 올리는 암호화 기록 (관리자만 받음)
  *  POST /api/invites (Bearer)                         → 내 초대키 · 생성 조건
  *  POST /api/invites/create (Bearer)                  → 초대키 하나 생성
- *  POST /api/admin/{node,find,user,suspend,adjust,create,acct,note,revoke,relic-seed} (Bearer, 관리자)
+ *  POST /api/admin/{node,find,user,suspend,adjust,create,acct,note,revoke,relic-seed,logs,log} (Bearer, 관리자)
  *
  * 토큰은 서명을 먼저 확인한다 (verifyToken). 위조 토큰으로는 UserDO 를 깨우지 않는다.
  * 본문은 Content-Length 를 먼저 보고, 읽는 중에도 4KB 를 넘으면 413 으로 끊는다.
@@ -18,7 +19,7 @@
  */
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_RE } from '../../src/net/protocol';
 import { verifyToken } from './auth';
-import type { Env } from './user';
+import { LOG_MAX, type Env } from './user';
 
 export { UserDO, LimiterDO } from './user';
 export { InviteDO } from './invite';
@@ -67,6 +68,30 @@ async function body(req: Request): Promise<Record<string, unknown>> {
     throw new BadBody();
   }
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+/** 기록 파일 본문 (text/plain, 상한 LOG_MAX) */
+async function bodyText(req: Request, max: number): Promise<string> {
+  const len = Number(req.headers.get('content-length') ?? 0);
+  if (len > max) throw new TooLarge();
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      throw new TooLarge();
+    }
+    parts.push(value);
+  }
+  const buf = new Uint8Array(size);
+  let o = 0;
+  for (const p of parts) buf.set(p, (o += p.byteLength) - p.byteLength);
+  return new TextDecoder().decode(buf);
 }
 
 const userStub = (env: Env, username: string) => env.USER.get(env.USER.idFromName('u:' + username));
@@ -182,6 +207,14 @@ export default {
           return r.ok ? json(r) : err(r.status, r.error);
         }
 
+        case '/api/logs': {
+          if (req.method !== 'POST') break;
+          const t = await bearer(req, env);
+          if (!t) return err(401, '다시 로그인해 주세요.');
+          const r = await userStub(env, t.username).uploadLog(t.secret, await bodyText(req, LOG_MAX));
+          return r.ok ? json(r) : err(r.status, r.error);
+        }
+
         case '/api/invites':
         case '/api/invites/create':
         case '/api/admin/node':
@@ -193,6 +226,8 @@ export default {
         case '/api/admin/acct':
         case '/api/admin/relic-seed':
         case '/api/admin/note':
+        case '/api/admin/logs':
+        case '/api/admin/log':
         case '/api/admin/revoke': {
           if (req.method !== 'POST') break;
           const t = await bearer(req, env);
@@ -245,6 +280,14 @@ export default {
           }
           const u = who();
           if (!u) return err(400, '아이디를 확인해 주세요.');
+          if (p === '/api/admin/logs') return json({ ok: true, logs: await userStub(env, u).adminLogs() });
+          if (p === '/api/admin/log') {
+            const id = String(b.id ?? '');
+            if (!/^[a-z0-9]{1,16}$/.test(id)) return err(400, '파일을 확인해 주세요.');
+            const text = await userStub(env, u).adminLog(id);
+            if (text === null) return err(404, '파일이 없어요.');
+            return new Response(text, { headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } });
+          }
           if (p === '/api/admin/user') {
             const [d, user] = await Promise.all([inv.detail(u), userStub(env, u).adminView()]);
             return json({ ok: true, ...d, user, admin: isAdmin(env, u) });

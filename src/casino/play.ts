@@ -12,6 +12,9 @@ import type { BalloonLevel, ChickenLevel, KenoRisk, PlinkoRisk, ViperLevel } fro
 type R<F extends (...a: never[]) => unknown> = ReturnType<F>;
 
 export const playDice = (inp: E.DiceInput) => send<R<typeof E.betDice>>('dice', inp);
+export const playBooster = (amount: number) => send<R<typeof E.betBooster>>('booster', { amount });
+export const playGems = (amount: number) => send<R<typeof E.betGems>>('gems', { amount });
+export const playDig = (inp: { amount: number; target: number; drill: number }) => send<R<typeof E.betDig>>('dig', inp);
 export const playLimbo = (inp: { amount: number; target: number }) => send<R<typeof E.betLimbo>>('limbo', inp);
 export const playPlinko = (inp: { amount: number; rows: number; risk: PlinkoRisk }) => send<R<typeof E.betPlinko>>('plinko', inp);
 export const playKeno = (inp: { amount: number; picks: number[]; risk: KenoRisk }) => send<R<typeof E.betKeno>>('keno', inp);

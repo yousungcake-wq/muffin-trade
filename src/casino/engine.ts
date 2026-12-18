@@ -11,6 +11,7 @@ import * as R from './games';
 import * as S from './slot';
 import * as K from './cards';
 import * as Y from './yacht';
+import * as T from './trio';
 
 export interface Meta {
   nonce: number;
@@ -58,6 +59,42 @@ export function betLimbo(s: GameState, inp: { amount: number; target: number }, 
   const win = result >= inp.target;
   const rec = instant(s, 'limbo', inp.amount, win ? inp.target : 0, `${fmtM(result)} / 목표 ${fmtM(inp.target)}`, meta, now, result, inp.target >= R.LIMBO_MAX);
   return { rec, result, win };
+}
+
+// ── Booster (카드 팩) ─────────────────────────────────────────
+
+export function betBooster(s: GameState, inp: { amount: number }, fs: number[], meta: Meta, now: number) {
+  if (fs.length < T.BOOSTER_CARDS_PER_PACK) throw new GameError('결과를 만들지 못했어요.');
+  const cards = fs.slice(0, T.BOOSTER_CARDS_PER_PACK).map(T.boosterCard);
+  const mult = T.boosterSum(cards);
+  const best = Math.max(...cards.map((c) => c.tier));
+  const names = cards.filter((c) => c.tier >= 2).map((c) => T.BOOSTER_TIERS[c.tier].cards[c.idx].name);
+  const rec = instant(s, 'booster', inp.amount, mult, `${fmtM(mult)}${names.length ? ' · ' + names.join(', ') : ''}`, meta, now, mult, best === T.BOOSTER_TIERS.length - 1);
+  return { rec, cards };
+}
+
+// ── Gems ─────────────────────────────────────────────────────
+
+export function betGems(s: GameState, inp: { amount: number }, fs: number[], meta: Meta, now: number) {
+  if (fs.length < T.GEM_COUNT) throw new GameError('결과를 만들지 못했어요.');
+  const gems = fs.slice(0, T.GEM_COUNT).map(T.gemOf);
+  const hand = T.gemHand(gems);
+  const mult = T.GEM_PAY[hand];
+  const rec = instant(s, 'gems', inp.amount, mult, `${T.GEM_HAND_LABEL[hand]} · ${fmtM(mult)}`, meta, now, mult, hand === 'five');
+  return { rec, gems, hand };
+}
+
+// ── Dig ──────────────────────────────────────────────────────
+
+export function betDig(s: GameState, inp: { amount: number; target: number; drill: number }, fs: number[], meta: Meta, now: number) {
+  if (!(inp.target >= T.DIG_MIN && inp.target <= T.DIG_MAX)) throw new GameError('목표 배당은 1.01x 이상이어야 해요.');
+  if (!(Number.isInteger(inp.drill) && inp.drill >= 0 && inp.drill < T.DIG_DRILLS)) throw new GameError('드릴을 골라 주세요.');
+  if (fs.length < T.DIG_DRILLS) throw new GameError('결과를 만들지 못했어요.');
+  const depths = fs.slice(0, T.DIG_DRILLS).map(T.digDepth);
+  const result = depths[inp.drill];
+  const win = result >= inp.target;
+  const rec = instant(s, 'dig', inp.amount, win ? inp.target : 0, `${inp.drill + 1}번 드릴 ${fmtM(result)} / 목표 ${fmtM(inp.target)}`, meta, now, result, inp.target >= T.DIG_MAX);
+  return { rec, depths, result, win };
 }
 
 // ── Plinko ───────────────────────────────────────────────────

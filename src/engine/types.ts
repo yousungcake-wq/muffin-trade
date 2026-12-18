@@ -57,7 +57,7 @@ export interface LedgerEntry {
 
 // ── 카지노 ──────────────────────────────────────────────────
 
-export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'binary' | 'baccarat' | 'blackjack' | 'yacht';
+export type GameId = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'binary' | 'baccarat' | 'blackjack' | 'yacht' | 'booster' | 'gems' | 'dig';
 
 export interface BetRecord {
   id: string;

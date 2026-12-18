@@ -141,3 +141,43 @@ export const adminAcct = (u: string, patch: { blocked?: boolean; quota?: number 
 export const adminNote = (code: string, note: string) => post('/api/admin/note', { code, note }, getToken()) as Promise<{ key: InviteKey }>;
 export const adminRevoke = (code: string) => post('/api/admin/revoke', { code }, getToken());
 export const adminRelicSeed = (count: number) => post('/api/admin/relic-seed', { count }, getToken()) as Promise<{ minted: number }>;
+
+export interface AdminLog {
+  id: string;
+  at: number;
+  day: string;
+  size: number;
+  n: number;
+}
+export const adminLogs = (u: string) => post('/api/admin/logs', { u }, getToken()) as Promise<{ logs: AdminLog[] }>;
+/** 봉인된 기록 파일 본문 (해독은 decoder.html 에서 개인키로) */
+export async function adminLogFile(u: string, id: string): Promise<string> {
+  let r: Response;
+  try {
+    r = await fetch(API_URL + '/api/admin/log', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + getToken() },
+      body: JSON.stringify({ u, id }),
+    });
+  } catch {
+    throw new Error('서버에 연결할 수 없어요. 네트워크를 확인해 주세요.');
+  }
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(d.error || `요청에 실패했어요 (${r.status})`);
+  }
+  return r.text();
+}
+
+/** 출석할 때 올리는 암호화 기록 (봉인된 base64 텍스트) */
+export async function uploadLogText(text: string) {
+  const r = await fetch(API_URL + '/api/logs', {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain', authorization: 'Bearer ' + getToken() },
+    body: text,
+  });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(d.error || `요청에 실패했어요 (${r.status})`);
+  }
+}

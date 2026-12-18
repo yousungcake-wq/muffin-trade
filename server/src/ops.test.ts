@@ -128,6 +128,23 @@ describe('server ops', () => {
     await expect(run(s, 'slot', { amount: 1, buy: true })).rejects.toThrow();
   });
 
+  it('Booster · Gems · Dig: 한 판에 nonce 하나, 잘못된 인자는 거절', async () => {
+    const s = await fresh(1000);
+    const n = s.fair.nonce;
+    const b = (await run(s, 'booster', { amount: 1 })) as { rec: { amount: number }; cards: unknown[] };
+    expect(b.cards).toHaveLength(5);
+    const g = (await run(s, 'gems', { amount: 1 })) as { gems: number[]; hand: string };
+    expect(g.gems).toHaveLength(5);
+    const d = (await run(s, 'dig', { amount: 1, target: 2, drill: 2 })) as { depths: number[]; result: number };
+    expect(d.depths).toHaveLength(3);
+    expect(d.result).toBe(d.depths[2]);
+    expect(s.fair.nonce).toBe(n + 3);
+    await expect(run(s, 'dig', { amount: 1, target: 2, drill: 1.5 })).rejects.toThrow();
+    await expect(run(s, 'dig', { amount: 1, target: 0.5, drill: 0 })).rejects.toThrow();
+    await expect(run(s, 'gems', { amount: -1 })).rejects.toThrow();
+    expect(s.fair.nonce).toBe(n + 3);
+  });
+
   it('잘못된 인자는 거절한다', async () => {
     const s = await fresh();
     await expect(run(s, 'dice', { amount: '1', target: 50, over: true })).rejects.toThrow();

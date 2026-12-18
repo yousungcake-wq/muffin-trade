@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { claimAttend } from '../records/upload';
 import { send } from '../engine/store';
 import { AccountPanel } from '../components/Account';
-import { withdrawMoneyBox, boxesOpenedToday, canOpenBox, canAttend, claimAttendance, isBankrupt, nextAttendAt, NIGHT_FROM, NIGHT_REWARD, NIGHT_TO } from '../engine/game';
+import { withdrawMoneyBox, boxesOpenedToday, canOpenBox, canAttend, isBankrupt, nextAttendAt, NIGHT_FROM, NIGHT_REWARD, NIGHT_TO } from '../engine/game';
 import { BANKRUPT_THRESHOLD, BOX_DAILY, BOX_SLOTS, BOX_TABLE, MONEY_BOX_GOAL, MONEY_BOX_BONUS, DAILY_REWARD } from '../engine/config';
 import type { GameState, LedgerKind, TradeRecord } from '../engine/types';
 import { dayKey, fmtDuration } from '../lib/time';
@@ -217,7 +218,7 @@ export function WalletPage() {
             <b>출석 보상</b>
             <span className="muted">매일 22:00 KST · {DAILY_REWARD.toLocaleString()} USDT + 농장 물뿌리개 1개 · 2G</span>
           </div>
-          <button className="btn-accent" disabled={!attend} onClick={() => send('claimAttendance', undefined, { local: claimAttendance })}>
+          <button className="btn-accent" disabled={!attend} onClick={() => claimAttend()}>
             {attend ? '받기' : fmtDuration(nextAttendAt(now) - now)}
           </button>
         </section>

@@ -2,8 +2,9 @@ import { floats, floatsAt, sha256 } from './fair';
 import { playSlot, SPIN_FLOATS, SPIN_ROUNDS } from './slot';
 import * as R from './games';
 import { YACHT_POOL, yachtFace } from './yacht';
+import * as T from './trio';
 
-export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'blackjack' | 'yacht';
+export type VerifyGame = 'dice' | 'limbo' | 'crash' | 'mines' | 'plinko' | 'keno' | 'hilo' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'blackjack' | 'yacht' | 'booster' | 'gems' | 'dig';
 
 export interface VerifyOpts {
   mines: number;
@@ -19,6 +20,22 @@ export async function verify(game: VerifyGame, serverSeed: string, clientSeed: s
   switch (game) {
     case 'dice':
       result = `롤 ${R.diceRoll(fs[0]).toFixed(2)}`;
+      break;
+    case 'booster': {
+      const cards = fs.slice(0, T.BOOSTER_CARDS_PER_PACK).map(T.boosterCard);
+      result = `카드 ${cards.map((c) => `${T.BOOSTER_TIERS[c.tier].cards[c.idx].name}(${c.mult}×)`).join(', ')} · 합계 ${T.boosterSum(cards)}×`;
+      break;
+    }
+    case 'gems': {
+      const g = fs.slice(0, T.GEM_COUNT).map(T.gemOf);
+      result = `보석 ${g.map((x) => T.GEM_NAME[x]).join(' · ')} → ${T.GEM_HAND_LABEL[T.gemHand(g)]}`;
+      break;
+    }
+    case 'dig':
+      result = `드릴 1·2·3 깊이 ${fs
+        .slice(0, T.DIG_DRILLS)
+        .map((f) => T.digDepth(f).toFixed(2) + '×')
+        .join(' · ')}`;
       break;
     case 'limbo':
       result = `결과 ${R.limboResult(fs[0]).toFixed(2)}×`;
