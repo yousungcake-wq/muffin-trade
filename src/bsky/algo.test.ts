@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { excluded, isAdult, isSpam, langOf, mixTake, newMix, rankBucket, rawScore, replyAllowed, tasteMult, toCand, wordsOf, type Cand, type FeedItem } from './algo';
+import { adultCap, excluded, isAdult, isSpam, langOf, mixTake, newMix, rankBucket, rawScore, replyAllowed, tasteMult, toCand, wordsOf, type Cand, type FeedItem } from './algo';
 import { withOpenLabels } from './prefs';
 import { DEFAULT_SETTINGS, sharesOf } from './settings';
 
@@ -89,7 +89,37 @@ describe('bsky algo', () => {
   });
 
   it('shares in percent', () => {
-    expect(sharesOf(DEFAULT_SETTINGS.sources)).toEqual({ follow: 40, discover: 30, liked: 30 });
+    const sh = sharesOf(DEFAULT_SETTINGS.sources);
+    expect(sh.follow).toBe(33);
+    expect(sh.discover).toBe(8);
+    expect(Object.values(sh).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(99);
+  });
+});
+
+describe('adult share (auto)', () => {
+  it('starts rare, grows with interest, shrinks without', () => {
+    expect(adultCap(1, 0)).toBeCloseTo(0.08);
+    expect(adultCap(1, 0, 1)).toBeCloseTo(0.03);
+    expect(adultCap(1, 0.05)).toBeCloseTo(0.116, 2);
+    expect(adultCap(1, 0.5)).toBeCloseTo(0.44);
+    expect(adultCap(1, 1)).toBeCloseTo(0.8);
+    expect(adultCap(0, 1)).toBe(0);
+    expect(adultCap(3, 0)).toBe(0.9);
+  });
+
+  it('keeps adult posts under the cap even when a source is all adult', () => {
+    const adult = Array.from({ length: 40 }, (_, i) => toCand(item({ labels: ['porn'], author: 'did:x' + i }), 'a', i));
+    const normal = Array.from({ length: 60 }, (_, i) => toCand(item({ author: 'did:n' + i }), 'n', i));
+    const st = newMix();
+    const out = [...mixTake(st, { a: adult, n: normal }, { a: 5, n: 1 }, 25, 3, 0.1), ...mixTake(st, { a: adult, n: normal }, { a: 5, n: 1 }, 25, 3, 0.1)];
+    expect(out).toHaveLength(50);
+    expect(out.filter((c) => c.adult).length).toBeLessThanOrEqual(5);
+    expect(out.filter((c) => c.adult).length).toBeGreaterThanOrEqual(3);
+    // 첫 글은 성인 글이 아니다
+    expect(out[0].adult).toBe(false);
+    // 상한이 없으면 비중대로
+    const free = mixTake(newMix(), { a: adult.slice(), n: normal.slice() }, { a: 5, n: 1 }, 24, 3, 1);
+    expect(free.filter((c) => c.adult).length).toBe(20);
   });
 });
 

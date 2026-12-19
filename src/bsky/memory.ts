@@ -22,13 +22,15 @@ try {
 let seenTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const isSeen = (uri: string) => seen.has(uri);
-export function markSeen(uri: string) {
-  if (seen.has(uri)) return;
+/** 처음 본 글이면 true */
+export function markSeen(uri: string): boolean {
+  if (seen.has(uri)) return false;
   seen.add(uri);
   seenList.push(uri);
   if (seenList.length > SEEN_MAX) seen.delete(seenList.shift()!);
   clearTimeout(seenTimer);
   seenTimer = setTimeout(() => localStorage.setItem(SEEN_KEY, JSON.stringify(seenList)), 1500);
+  return true;
 }
 export function clearSeen() {
   seen.clear();
@@ -118,6 +120,7 @@ export function topAuthors(n: number): string[] {
 export function resetLearning() {
   aff = { at: Date.now(), a: {}, t: {}, w: {} };
   save();
+  resetAdult();
 }
 
 // ---------------------------------------------------------------- 관심 없음 · 계정 덜 보기
@@ -146,3 +149,50 @@ lessAuthors.subscribe(() => localStorage.setItem(LESS_KEY, JSON.stringify(lessAu
 
 /** 이번에 뮤트 · 차단한 계정 (did → '뮤트함' 등) — 이미 받은 글을 바로 접는다 */
 export const silenced = createStore<Record<string, string>>({});
+
+// ---------------------------------------------------------------- 성인 글 관심도 ('자동' 모드)
+
+/**
+ * 성인 라벨 글에 대한 반응을 센다 (하루 5%씩 옅어짐).
+ *   pos: 좋아요 1 · 리포스트 1.5 · 저장 2 · 글 열기 0.4 · 사진/영상 크게 보기 0.5
+ *   neg: 관심 없음 2 · 좋아요 취소 1 · 그냥 지나침(본 글) 0.1
+ * 관심도 = pos / (pos + neg + 4)  → 0 에서 시작, 반응할수록 1 에 가까워진다 (좋아요 1번 ≈ 0.2 · 3번 ≈ 0.43 · 8번 ≈ 0.67).
+ */
+const ADULT_KEY = 'mx-bsky:adult';
+interface AdultStat {
+  pos: number;
+  neg: number;
+  at: number;
+}
+let adult: AdultStat = loadJson(ADULT_KEY, { pos: 0, neg: 0, at: Date.now() });
+export const adultTick = createStore(0);
+function adultDecay() {
+  const days = Math.floor((Date.now() - adult.at) / DAY);
+  if (days < 1) return;
+  const f = Math.pow(0.95, days);
+  adult = { pos: adult.pos * f, neg: adult.neg * f, at: adult.at + days * DAY };
+}
+const ADULT_W = { like: 1, repost: 1.5, save: 2, open: 0.4, view: 0.5, dismiss: -2, unlike: -1, seen: -0.1 } as const;
+export type AdultEvent = keyof typeof ADULT_W;
+export function adultSignal(e: AdultEvent) {
+  adultDecay();
+  const w = ADULT_W[e];
+  if (w > 0) adult.pos += w;
+  else adult.neg += -w;
+  localStorage.setItem(ADULT_KEY, JSON.stringify(adult));
+  adultTick.set((n) => n + 1);
+}
+export function adultInterest(): number {
+  adultDecay();
+  return adult.pos / (adult.pos + adult.neg + 4);
+}
+/** 반응 없이 지나치거나 싫어한 정도 (0–1): 쌓이면 시작 비율 8% 를 3% 까지 낮춘다 */
+export function adultColdness(): number {
+  adultDecay();
+  return Math.min(1, adult.neg / 5);
+}
+export function resetAdult() {
+  adult = { pos: 0, neg: 0, at: Date.now() };
+  localStorage.setItem(ADULT_KEY, JSON.stringify(adult));
+  adultTick.set((n) => n + 1);
+}

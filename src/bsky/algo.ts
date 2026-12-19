@@ -178,14 +178,15 @@ export function tasteMult(c: Cand, s: AlgoSettings): number {
 }
 
 /** 한 소스 안의 후보에 점수를 매기고 높은 순으로 */
-export function rankBucket(cands: Cand[], s: AlgoSettings, aff: Affinity, now: number): Cand[] {
+export function rankBucket(cands: Cand[], s: AlgoSettings, aff: Affinity, now: number, adultInterest = 0): Cand[] {
   const keep = cands.filter((c) => !excluded(c, s));
   const raws = keep.map((c) => rawScore(c, s.freshness, now));
   const max = Math.max(1e-9, ...raws);
   const k = Math.min(100, Math.max(0, s.keepOrder)) / 100;
   const power = (s.learnPower ?? 100) / 100;
   const out = keep.map((c, i) => {
-    const adultMult = c.adult ? ADULT_MULT[s.adult] : 1;
+    // 자동: 관심도만큼 성인 글 점수를 올린다 (0 → ×1, 1 → ×2.5)
+    const adultMult = c.adult ? (s.adult === 1 ? 1 + 1.5 * adultInterest : ADULT_MULT[s.adult]) : 1;
     const orig = 1 / (1 + c.rank / 15);
     const blended = k * orig + (1 - k) * (raws[i] / max);
     const follow = c.followed ? 1 + s.followBoost / 100 : 1;
@@ -199,15 +200,32 @@ export interface MixState {
   pass: Record<string, number>;
   used: Set<string>;
   recent: string[];
+  /** 지금까지 내보낸 글 · 그중 성인 글 (비율 상한용) */
+  total: number;
+  adult: number;
 }
-export const newMix = (): MixState => ({ pass: {}, used: new Set(), recent: [] });
+export const newMix = (): MixState => ({ pass: {}, used: new Set(), recent: [], total: 0, adult: 0 });
+
+/**
+ * 성인 글 비율 상한
+ *   빼기 0 · 자동: 관심도 0 → 8%, 관심도 1 → 80% (반응 없이 지나치거나 관심 없음이 쌓이면 3%까지) · 많이 50% · 아주 많이 90%
+ */
+export function adultCap(level: number, interest: number, coldness = 0): number {
+  if (level <= 0) return 0;
+  if (level === 2) return 0.5;
+  if (level >= 3) return 0.9;
+  return Math.max(0.03, Math.min(0.8, 0.08 + 0.72 * interest - 0.05 * Math.min(1, coldness)));
+}
 
 /**
  * 비중대로 번갈아 n개 뽑기. buckets 는 높은 점수 순이고, 뽑힌 것은 앞에서 빠진다(제자리 수정).
  * 같은 작성자는 최근 authorGap 개 안에 다시 나오지 않게 (앞쪽 6개 안에서 대신할 글을 찾는다).
+ * 성인 글은 지금까지 비율이 adultCap 을 넘지 않을 때만 (넘으면 그 소스에서 다른 글, 없으면 다른 소스).
  */
-export function mixTake(st: MixState, buckets: Record<string, Cand[]>, weights: Record<string, number>, n: number, authorGap = 3): Cand[] {
+export function mixTake(st: MixState, buckets: Record<string, Cand[]>, weights: Record<string, number>, n: number, authorGap = 3, adultCapRatio = 1): Cand[] {
   const out: Cand[] = [];
+  st.total ??= 0;
+  st.adult ??= 0;
   const live = () => Object.keys(buckets).filter((id) => (weights[id] ?? 0) > 0 && buckets[id].some((c) => !st.used.has(c.key)));
   // 새로 들어온 소스는 지금 가장 앞선 소스와 같은 출발선에서
   const passes = Object.values(st.pass);
@@ -217,17 +235,29 @@ export function mixTake(st: MixState, buckets: Record<string, Cand[]>, weights: 
     const ids = live();
     if (!ids.length) break;
     ids.sort((a, b) => st.pass[a] - st.pass[b] || weights[b] - weights[a] || (a < b ? -1 : 1));
-    const id = ids[0];
-    const b = buckets[id];
-    while (b.length && st.used.has(b[0].key)) b.shift();
+    const adultOk = adultCapRatio >= 1 || (st.adult + 1) / (st.total + 1) <= adultCapRatio;
     const recent = st.recent.slice(-authorGap);
-    let pick = b.slice(0, 6).findIndex((c) => !st.used.has(c.key) && !recent.includes(c.author));
-    if (pick < 0) pick = b.findIndex((c) => !st.used.has(c.key));
-    const [c] = b.splice(pick, 1);
+    let chosen: { id: string; i: number } | null = null;
+    for (const id of ids) {
+      const b = buckets[id];
+      while (b.length && st.used.has(b[0].key)) b.shift();
+      const ok = (c: Cand) => !st.used.has(c.key) && (adultOk || !c.adult);
+      let i = b.slice(0, 6).findIndex((c) => ok(c) && !recent.includes(c.author));
+      if (i < 0) i = b.findIndex(ok);
+      if (i >= 0) {
+        chosen = { id, i };
+        break;
+      }
+      // 이 소스엔 성인 글만 남음 → 다음 소스 차례로 (출발선은 그대로)
+    }
+    if (!chosen) break;
+    const [c] = buckets[chosen.id].splice(chosen.i, 1);
     st.used.add(c.key);
     st.recent.push(c.author);
     if (st.recent.length > 20) st.recent.shift();
-    st.pass[id] += 1 / weights[id];
+    st.pass[chosen.id] += 1 / weights[chosen.id];
+    st.total++;
+    if (c.adult) st.adult++;
     out.push(c);
   }
   return out;

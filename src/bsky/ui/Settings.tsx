@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { AppBskyFeedDefs } from '@atproto/api';
 import { useStore } from '../../lib/store';
 import { bsky } from '../auth';
-import { clearSeen, forgetWord, learnedWords, lessAuthors, resetLearning } from '../memory';
+import { adultColdness, adultInterest, adultTick, clearSeen, forgetWord, learnedWords, lessAuthors, resetAdult, resetLearning } from '../memory';
+import { adultCap } from '../algo';
 import { unlessOf } from '../feed';
 import { START_FEED_KEY } from '../../ui';
 import { markDirty } from '../nav';
@@ -279,6 +280,41 @@ function LessList() {
   );
 }
 
+/** 성인 글: 지금 관심도와 맞춤에 섞이는 최대 비율 */
+function AdultInfo({ level }: { level: number }) {
+  useStore(adultTick, (n) => n);
+  const i = adultInterest();
+  const cap = adultCap(level, i, adultColdness());
+  return (
+    <>
+      <small>
+        {level === 0 && '성인 라벨이 붙은 글을 맞춤에서 빼요.'}
+        {level === 1 && '처음엔 일반 글 사이에 가끔(약 8%)만 섞고, 좋아요 · 저장 · 크게 보기를 하면 늘리고, 그냥 지나치거나 관심 없음을 누르면 줄여요.'}
+        {level >= 2 && '성인 글을 더 자주, 같은 조건이면 더 위로 보여줘요.'}
+      </small>
+      {level === 1 && (
+        <div className="fd-adult">
+          <span>
+            관심도 <b>{Math.round(i * 100)}%</b>
+          </span>
+          <span>
+            지금 최대 비율 <b>{Math.round(cap * 100)}%</b>
+          </span>
+          <button
+            className="fd-link"
+            onClick={() => {
+              resetAdult();
+              markDirty(true);
+            }}
+          >
+            처음부터
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 function StartFeed() {
   const [on, setOn] = useState(localStorage.getItem(START_FEED_KEY) === '1');
   return (
@@ -382,7 +418,7 @@ export function SettingsScreen({ active }: { active: boolean }) {
             <div className="fd-field">
               <span>성인 콘텐츠</span>
               <Seg<AdultLevel> value={s.adult} options={([0, 1, 2, 3] as AdultLevel[]).map((v) => ({ v, label: ADULT_LABEL[v] }))} onChange={(v) => set({ adult: v })} />
-              <small>성인 라벨이 붙은 글을 빼거나, 같은 조건이면 더 위로 올려요.</small>
+              <AdultInfo level={s.adult} />
             </div>
           </section>
 

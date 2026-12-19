@@ -6,7 +6,8 @@ import { nav, openLightbox, openPlayer, push, markDirty } from '../nav';
 import { addSource } from '../settings';
 import { downloadPost, downloadVideo, videoSource } from '../download';
 import { useStore } from '../../lib/store';
-import type { PostView } from '../algo';
+import { isAdult, type PostView } from '../algo';
+import { adultSignal } from '../memory';
 import { prefetch, useHls } from './media';
 
 type EmbedView = AppBskyFeedDefs.PostView['embed'];
@@ -38,6 +39,7 @@ function ratioOf(a?: { width: number; height: number }) {
 function Images({ images, compact, post }: { images: AppBskyEmbedImages.ViewImage[]; compact: boolean; post?: PostView }) {
   const open = (i: number) => (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (post && isAdult(post)) adultSignal('view');
     openLightbox({ images, index: i, post });
   };
   // 누르는 순간 큰 사진을 받기 시작
@@ -105,7 +107,7 @@ function Video({ view, active, compact, post }: { view: AppBskyEmbedVideo.View; 
   }, [visible, active, near, playerOpen]);
 
   const ratio = ratioOf(view.aspectRatio);
-  const openFull = () => openPlayer({ playlist: view.playlist, thumb: view.thumbnail, ratio: view.aspectRatio ? view.aspectRatio.width / view.aspectRatio.height : 16 / 9, post, start: ref.current?.currentTime ?? 0 });
+  const openFull = () => (post && isAdult(post) && adultSignal('view'), openPlayer({ playlist: view.playlist, thumb: view.thumbnail, ratio: view.aspectRatio ? view.aspectRatio.width / view.aspectRatio.height : 16 / 9, post, start: ref.current?.currentTime ?? 0 }));
   return (
     <div
       className={'fd-video' + (compact ? ' compact' : '')}

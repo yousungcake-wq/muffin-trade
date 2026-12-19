@@ -2,9 +2,9 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { AppBskyFeedDefs, moderatePost } from '@atproto/api';
 import { useStore } from '../../lib/store';
 import type { FeedItem, PostView } from '../algo';
-import { tagsOf } from '../algo';
+import { isAdult, tagsOf } from '../algo';
 import { postStates, stateOf, toggleLike, toggleRepost, undoDismiss } from '../feed';
-import { dismissed, learn, markSeen, silenced } from '../memory';
+import { adultSignal, dismissed, learn, markSeen, silenced } from '../memory';
 import { openCompose, openSheet, push } from '../nav';
 import { moderation } from '../prefs';
 import { Avatar, RichText, compact, timeAgo } from './common';
@@ -15,6 +15,7 @@ type Rec = { text?: string; facets?: never; createdAt?: string; reply?: unknown 
 
 export function openThread(p: PostView) {
   learn(p.author.did, tagsOf(p), 0.3);
+  if (isAdult(p)) adultSignal('open');
   push({ k: 'thread', uri: p.uri });
 }
 export function openProfile(actor: string) {
@@ -167,7 +168,7 @@ export const PostCard = memo(function PostCard({
     const io = new IntersectionObserver(
       ([e]) => {
         clearTimeout(t);
-        if (e.isIntersecting) t = setTimeout(() => markSeen(p.uri), 600);
+        if (e.isIntersecting) t = setTimeout(() => markSeen(p.uri) && isAdult(p) && adultSignal('seen'), 600);
       },
       { threshold: 0.5 },
     );

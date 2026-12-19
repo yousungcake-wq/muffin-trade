@@ -50,6 +50,8 @@ export interface AlgoSettings {
   spam: boolean;
   /** 같은 작성자를 다시 보여주기 전 최소 간격 (글 수) */
   authorGap: number;
+  /** 설정 형식 (예전 설정을 한 번 고쳐 준다) */
+  ver?: number;
 }
 export type LangMode = 'ko' | 'koFirst' | 'any';
 export interface Word {
@@ -58,14 +60,25 @@ export interface Word {
 }
 
 export const DISCOVER = 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot';
+/** 한국어 일반 글 피드 (성인 글 8~10%): 인기 · 최신 */
+export const KO_HOT = 'at://did:plc:plqo3qfexrv2vwlbnxobff7c/app.bsky.feed.generator/aaaju46ivv6sg';
+export const KO_NEW = 'at://did:plc:lyvh35oonxn4rkcdx7wsph4q/app.bsky.feed.generator/aaamsaqurkzls';
 export const ADULT_MULT = [0, 1, 1.8, 3] as const;
-export const ADULT_LABEL = ['빼기', '보통', '많이', '아주 많이'] as const;
+/** 성인 관심 자동 소스: 한국어 글 중 성인 글이 많은 피드 ('하루치 밀린 블스 따라잡기', 약 85%) */
+export const KO_ADULT = 'at://did:plc:lyvh35oonxn4rkcdx7wsph4q/app.bsky.feed.generator/aaagqpi4lcxsq';
+/** 1 = 자동: 처음엔 가끔(약 8%), 반응을 보이면 늘리고 지나치면 줄인다 */
+export const ADULT_LABEL = ['빼기', '자동', '많이', '아주 많이'] as const;
+const KO_SOURCES: Source[] = [
+  { id: 'feed:' + KO_HOT, kind: 'feed', label: '한국어 인기', weight: 3, uri: KO_HOT },
+  { id: 'feed:' + KO_NEW, kind: 'feed', label: '한국어 최신', weight: 2, uri: KO_NEW },
+];
 
 export const DEFAULT_SETTINGS: AlgoSettings = {
   sources: [
     { id: 'follow', kind: 'follow', label: '팔로우', weight: 4 },
-    { id: 'discover', kind: 'discover', label: 'Discover', weight: 3 },
-    { id: 'liked', kind: 'liked', label: '좋아한 작성자', weight: 3 },
+    ...KO_SOURCES,
+    { id: 'discover', kind: 'discover', label: 'Discover', weight: 1 },
+    { id: 'liked', kind: 'liked', label: '좋아한 작성자', weight: 2 },
   ],
   freshness: 50,
   adult: 1,
@@ -84,6 +97,7 @@ export const DEFAULT_SETTINGS: AlgoSettings = {
   lessWords: [],
   spam: true,
   authorGap: 3,
+  ver: 2,
 };
 
 const KEY = 'mx-bsky:algo';
@@ -92,7 +106,14 @@ function load(): AlgoSettings {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null') as Partial<AlgoSettings> | null;
     if (!v) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...v, sources: Array.isArray(v.sources) && v.sources.length ? v.sources : DEFAULT_SETTINGS.sources };
+    const out: AlgoSettings = { ...DEFAULT_SETTINGS, ...v, sources: Array.isArray(v.sources) && v.sources.length ? v.sources : DEFAULT_SETTINGS.sources };
+    // v2: 새 계정에 한국어 일반 글이 모자라 성인 글이 몰리던 문제 → 한국어 피드 소스 추가, Discover 비중 낮춤, 성인 '자동'
+    if ((v.ver ?? 1) < 2) {
+      out.sources = [...out.sources.map((x) => (x.kind === 'discover' ? { ...x, weight: Math.min(x.weight, 1) } : x)), ...KO_SOURCES.filter((k) => !out.sources.some((x) => x.id === k.id))];
+      if (out.adult > 1) out.adult = 1;
+      out.ver = 2;
+    }
+    return out;
   } catch {
     return DEFAULT_SETTINGS;
   }

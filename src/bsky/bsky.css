@@ -474,3 +474,6 @@
 .fd-lchip em { font-style: normal; font-size: 11.5px; font-weight: 700; }
 .fd-lchip.pos em { color: var(--b-rp); }
 .fd-lchip.neg em { color: #ff6b6b; }
+.fd-adult { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; padding: 8px 12px; border-radius: 10px; background: var(--b-bg2); font-size: 13.5px; color: var(--b-sub); }
+.fd-adult b { color: var(--b-text); }
+.fd-adult .fd-link { margin-left: auto; font-size: 13px; }

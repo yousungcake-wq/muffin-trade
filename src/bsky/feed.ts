@@ -8,9 +8,9 @@ import { moderatePost, type AppBskyFeedDefs } from '@atproto/api';
 import { createStore, type Store } from '../lib/store';
 import { bsky } from './auth';
 import { moderation } from './prefs';
-import { excluded, isSpam, mixTake, newMix, rankBucket, replyAllowed, toCand, tagsOf, wordsOf, type Cand, type FeedItem, type MixState, type PostView } from './algo';
-import { algo, DISCOVER, type AlgoSettings, type Source } from './settings';
-import { affinity, dismissed, isSeen, learn, lessAuthors, topAuthors } from './memory';
+import { adultCap, excluded, isAdult, isSpam, mixTake, newMix, rankBucket, replyAllowed, toCand, tagsOf, wordsOf, type Cand, type FeedItem, type MixState, type PostView } from './algo';
+import { algo, DISCOVER, KO_ADULT, type AlgoSettings, type Source } from './settings';
+import { adultColdness, adultInterest, adultSignal, affinity, dismissed, isSeen, learn, lessAuthors, topAuthors } from './memory';
 import { logAct } from '../records/activity';
 
 const PAGE = 25;
@@ -121,7 +121,7 @@ async function topUp(sources: Source[], s: AlgoSettings, low: number) {
       try {
         const items = await fetchSource(src, st);
         const cands = items.filter((it) => keep(it, s, false)).map((it) => toCand(it, src.id, st.rank++));
-        st.buf = rankBucket([...st.buf, ...cands], s, affinity, now);
+        st.buf = rankBucket([...st.buf, ...cands], s, affinity, now, adultInterest());
       } catch (e) {
         console.warn('[bsky] source', src.id, e);
         st.done = true;
@@ -130,11 +130,22 @@ async function topUp(sources: Source[], s: AlgoSettings, low: number) {
   );
 }
 
+/**
+ * 성인 글 자동 소스: '자동'이면 관심도가 30% 를 넘었을 때부터 관심도만큼 비중을 준다 (비율 상한은 그대로).
+ * '많이' · '아주 많이'는 처음부터.
+ */
+function adultSources(s: AlgoSettings): Source[] {
+  const i = adultInterest();
+  const w = s.adult === 1 ? (i > 0.3 ? Math.round(1 + i * 6) : 0) : s.adult === 2 ? 3 : s.adult === 3 ? 6 : 0;
+  if (!w || s.sources.some((x) => x.uri === KO_ADULT)) return [];
+  return [{ id: 'auto:adult', kind: 'feed', label: '성인 관심 (자동)', weight: w, uri: KO_ADULT }];
+}
+
 async function takeMore(reset: boolean) {
   if (mixBusy) return;
   mixBusy = true;
   const s = algo.get();
-  const sources = s.sources.filter((x) => x.weight > 0);
+  const sources = [...s.sources.filter((x) => x.weight > 0), ...adultSources(s)];
   if (reset) {
     mixState = newMix();
     srcStates = {};
@@ -148,7 +159,7 @@ async function takeMore(reset: boolean) {
       buckets[src.id] = srcStates[src.id]?.buf ?? [];
       weights[src.id] = src.weight;
     }
-    const got = mixTake(mixState, buckets, weights, PAGE, s.authorGap ?? 3);
+    const got = mixTake(mixState, buckets, weights, PAGE, s.authorGap ?? 3, adultCap(s.adult, adultInterest(), adultColdness()));
     const end = !got.length && sources.every((x) => srcStates[x.id]?.done);
     mix.set((v) => ({ items: reset ? got : [...v.items, ...got], loading: false, end, error: '', gen: v.gen + (reset ? 1 : 0) }));
     if (!got.length && !end) {
@@ -274,6 +285,7 @@ export async function toggleLike(p: PostView) {
   if (cur.like) {
     patch(p.uri, { ...cur, like: undefined, likes: Math.max(0, cur.likes - 1) });
     learn(p.author.did, tagsOf(p), -1, wordsOfPost(p));
+    if (isAdult(p)) adultSignal('unlike');
     try {
       await a.deleteLike(cur.like);
     } catch {
@@ -282,6 +294,7 @@ export async function toggleLike(p: PostView) {
   } else {
     patch(p.uri, { ...cur, like: 'pending', likes: cur.likes + 1 });
     learn(p.author.did, tagsOf(p), 1, wordsOfPost(p));
+    if (isAdult(p)) adultSignal('like');
     logAct('bsky-like', postInfo(p));
     try {
       const r = await a.like(p.uri, p.cid);
@@ -307,6 +320,7 @@ export async function toggleRepost(p: PostView) {
   } else {
     patch(p.uri, { ...cur, repost: 'pending', reposts: cur.reposts + 1 });
     learn(p.author.did, tagsOf(p), 1.5, wordsOfPost(p));
+    if (isAdult(p)) adultSignal('repost');
     logAct('bsky-repost', postInfo(p));
     try {
       const r = await a.repost(p.uri, p.cid);
@@ -375,6 +389,7 @@ async function feedSignal(uri: string, event: 'requestLess' | 'requestMore') {
 export function dismiss(p: PostView) {
   dismissed.set((m) => ({ ...m, [p.uri]: Date.now() }));
   learn(p.author.did, tagsOf(p), -3, wordsOfPost(p));
+  if (isAdult(p)) adultSignal('dismiss');
   logAct('bsky-dismiss', postInfo(p));
   void feedSignal(p.uri, 'requestLess');
 }

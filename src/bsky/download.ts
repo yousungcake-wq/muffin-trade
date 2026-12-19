@@ -11,8 +11,8 @@ import { AppBskyEmbedImages, AppBskyEmbedRecordWithMedia, AppBskyEmbedVideo } fr
 import { createStore } from '../lib/store';
 import { toast } from '../engine/store';
 import { logAct } from '../records/activity';
-import { tagsOf, type PostView } from './algo';
-import { learn } from './memory';
+import { isAdult, tagsOf, type PostView } from './algo';
+import { adultSignal, learn } from './memory';
 import { bsky } from './auth';
 import { postInfo, wordsOfPost } from './feed';
 
@@ -153,6 +153,7 @@ export function downloadPost(p: PostView, only?: number) {
     if (only !== undefined) list = list.slice(only, only + 1);
     if (!list.length) return toast({ kind: 'warn', text: '저장할 미디어가 없어요' });
     learn(p.author.did, tagsOf(p), 2, wordsOfPost(p));
+    if (isAdult(p)) adultSignal('save');
     try {
       for (const m of list) await saveOne(m);
       toast({ kind: 'success', text: (native ? '다운로드를 시작했어요' : '저장했어요') + where() });
