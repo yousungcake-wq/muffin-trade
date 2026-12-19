@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isAdult, mixTake, newMix, rankBucket, rawScore, replyAllowed, toCand, type Cand, type FeedItem } from './algo';
+import { excluded, isAdult, isSpam, langOf, mixTake, newMix, rankBucket, rawScore, replyAllowed, tasteMult, toCand, wordsOf, type Cand, type FeedItem } from './algo';
 import { withOpenLabels } from './prefs';
 import { DEFAULT_SETTINGS, sharesOf } from './settings';
 
 const NOW = Date.parse('2026-12-19T12:00:00Z');
 let n = 0;
-function item(o: { author?: string; likes?: number; hoursAgo?: number; labels?: string[]; following?: boolean; reply?: { parent: string; following?: boolean } } = {}): FeedItem {
+function item(o: { author?: string; likes?: number; hoursAgo?: number; labels?: string[]; following?: boolean; reply?: { parent: string; following?: boolean }; text?: string; langs?: string[]; facets?: unknown[]; external?: boolean } = {}): FeedItem {
   const at = new Date(NOW - (o.hoursAgo ?? 1) * 3_600_000).toISOString();
   const author = o.author ?? 'did:a' + n;
   return {
@@ -13,7 +13,8 @@ function item(o: { author?: string; likes?: number; hoursAgo?: number; labels?: 
       uri: 'at://p/' + n++,
       cid: 'c',
       author: { did: author, handle: 'h', viewer: o.following ? { following: 'f' } : {} },
-      record: { text: '', createdAt: at, ...(o.reply ? { reply: {} } : {}) },
+      record: { text: o.text ?? '', createdAt: at, ...(o.langs ? { langs: o.langs } : {}), ...(o.facets ? { facets: o.facets } : {}), ...(o.reply ? { reply: {} } : {}) },
+      ...(o.external ? { embed: { $type: 'app.bsky.embed.external#view', external: { uri: 'https://x.y', title: '' } } } : {}),
       indexedAt: at,
       likeCount: o.likes ?? 0,
       labels: (o.labels ?? []).map((val) => ({ val, src: 'did:x', uri: '', cts: at })),
@@ -88,7 +89,52 @@ describe('bsky algo', () => {
   });
 
   it('shares in percent', () => {
-    expect(sharesOf(DEFAULT_SETTINGS.sources)).toEqual({ follow: 40, discover: 40, liked: 20 });
+    expect(sharesOf(DEFAULT_SETTINGS.sources)).toEqual({ follow: 40, discover: 30, liked: 30 });
+  });
+});
+
+describe('language · words · spam · keywords', () => {
+  it('detects Korean by langs or Hangul', () => {
+    expect(langOf(item({ text: 'hello', langs: ['ko'] }).post)).toBe('ko');
+    expect(langOf(item({ text: '안녕하세요', langs: ['en'] }).post)).toBe('ko');
+    expect(langOf(item({ text: 'hello world', langs: ['en'] }).post)).toBe('other');
+    expect(langOf(item({ text: '오늘 날씨' }).post)).toBe('ko');
+    expect(langOf(item({ text: '' }).post)).toBe('none');
+  });
+
+  it('splits words and strips Korean particles', () => {
+    expect(wordsOf('고양이가 집에서 사진을 찍었다 https://a.b/c 2024')).toEqual(['고양이', '집에서', '사진', '찍었다']);
+    expect(wordsOf('The cats and dogs')).toEqual(['cats', 'dogs']);
+  });
+
+  it('flags link + keyword stuffing as spam, not normal link posts', () => {
+    const tags = '#a #b #c #d #e #f';
+    expect(isSpam(item({ text: '여기 보세요 ' + tags, external: true }).post)).toBe(true);
+    expect(isSpam(item({ text: '무료 무료 무료 무료 이벤트 참여 링크 클릭 지금 바로', external: true }).post)).toBe(true);
+    expect(isSpam(item({ text: '오늘 다녀온 카페 후기 남겨요. 분위기가 좋았어요', external: true }).post)).toBe(false);
+    expect(isSpam(item({ text: tags }).post)).toBe(false); // 링크 없음
+  });
+
+  it('applies language mode and keywords', () => {
+    const ko = toCand(item({ text: '고양이 사진' }), 's', 0);
+    const en = toCand(item({ text: 'cat photo', langs: ['en'] }), 's', 1);
+    expect(excluded(en, { ...DEFAULT_SETTINGS, lang: 'ko' })).toBe(true);
+    expect(excluded(ko, { ...DEFAULT_SETTINGS, lang: 'ko' })).toBe(false);
+    const s = { ...DEFAULT_SETTINGS, lang: 'koFirst' as const };
+    expect(tasteMult(ko, s)).toBeGreaterThan(tasteMult(en, s));
+    const liked = { ...DEFAULT_SETTINGS, lang: 'any' as const, likeWords: [{ w: '고양이', n: 2 }] };
+    expect(tasteMult(ko, liked)).toBe(2);
+    const less = { ...DEFAULT_SETTINGS, lang: 'any' as const, lessWords: [{ w: '고양이', n: 5 }] };
+    expect(excluded(ko, less)).toBe(true);
+    const ranked = rankBucket([en, ko], { ...s, keepOrder: 100 }, none, NOW);
+    expect(ranked[0].lang).toBe('ko');
+  });
+
+  it('negative learning pushes a post down', () => {
+    const a = toCand(item({ author: 'did:bad' }), 's', 0);
+    const b = toCand(item({ author: 'did:ok' }), 's', 1);
+    const aff = (author: string) => (author === 'did:bad' ? -0.8 : 0);
+    expect(rankBucket([a, b], { ...DEFAULT_SETTINGS, keepOrder: 100, lang: 'any' }, aff, NOW)[0].author).toBe('did:ok');
   });
 });
 

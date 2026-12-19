@@ -23,7 +23,7 @@ export function useTabs(): Tab[] {
       .then((r) => setExtra(r.data.feeds.map((g) => ({ id: g.uri, label: g.displayName }))))
       .catch(() => {});
   }, []);
-  return [{ id: 'mix', label: '맞춤' }, { id: 'following', label: '팔로잉' }, { id: 'discover', label: 'Discover' }, ...extra];
+  return [{ id: 'mix', label: '맞춤' }, { id: 'following', label: '팔로잉' }, ...extra];
 }
 
 function TabFeed({ id, active }: { id: string; active: boolean }) {

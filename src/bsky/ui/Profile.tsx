@@ -6,6 +6,7 @@ import { follows, makePager, toggleFollow } from '../feed';
 import { learn } from '../memory';
 import { openLightbox, push } from '../nav';
 import { canMessage, chatError, convoWith } from '../chat';
+import { downloadAccount } from '../download';
 import { toast } from '../../engine/store';
 import { BI } from './icons';
 import { Avatar, RichText, Spinner, compact } from './common';
@@ -91,6 +92,9 @@ function Header({ p }: { p: AppBskyActorDefs.ProfileViewDetailed }) {
           <Avatar src={p.avatar} name={p.displayName || p.handle} size={86} />
         </span>
         <div className="fd-prof-btns">
+          <button className="fd-btn ghost icon" aria-label="미디어 전체 저장" title="미디어 전체 저장" onClick={() => downloadAccount(p.did, p.handle)}>
+            <BI.Download size={18} />
+          </button>
           {p.did !== myDid() && canMessage(p) && <MessageButton did={p.did} />}
           <FollowButton p={p} />
         </div>
@@ -101,12 +105,12 @@ function Header({ p }: { p: AppBskyActorDefs.ProfileViewDetailed }) {
           {p.viewer?.followedBy && <span className="fd-chip">나를 팔로우함</span>}@{p.handle}
         </div>
         <div className="fd-prof-counts">
-          <span>
+          <button onClick={() => push({ k: 'follows', actor: p.did, which: 'followers', name: p.displayName || p.handle })}>
             <b>{compact(followers)}</b> 팔로워
-          </span>
-          <span>
-            <b>{compact(p.followsCount ?? 0)}</b> 팔로우
-          </span>
+          </button>
+          <button onClick={() => push({ k: 'follows', actor: p.did, which: 'follows', name: p.displayName || p.handle })}>
+            <b>{compact(p.followsCount ?? 0)}</b> 팔로잉
+          </button>
           <span>
             <b>{compact(p.postsCount ?? 0)}</b> 게시물
           </span>

@@ -14,6 +14,7 @@ import { Browser } from '@capacitor/browser';
 import { createStore } from '../lib/store';
 import { CB_EVENT, CB_KEY } from './boot';
 import { openAllLabels, loadModeration } from './prefs';
+import { logAct } from '../records/activity';
 
 const SITE = 'https://muffin.tarte.eat';
 const native = Capacitor.isNativePlatform();
@@ -122,6 +123,8 @@ async function ready(a: Agent, did: string) {
   }
   await loadModeration(a, did).catch((e) => console.warn('[bsky] moderation', e));
   auth.set({ phase: 'in', me, busy: false, error: '', needCode: false });
+  localStorage.setItem('mx-bsky:me', JSON.stringify({ did, handle: me.handle }));
+  logAct('bsky-login', { did, handle: me.handle });
 }
 
 async function finishCallback() {
@@ -250,5 +253,6 @@ export async function signOut() {
   agent = null;
   localStorage.removeItem(SUB_KEY);
   localStorage.removeItem(PW_KEY);
+  localStorage.removeItem('mx-bsky:me');
   out();
 }

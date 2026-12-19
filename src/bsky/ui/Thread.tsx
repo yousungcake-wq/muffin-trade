@@ -9,6 +9,7 @@ import { Avatar, Spinner, compact, fullDate } from './common';
 import { Scroller } from './FeedList';
 import { PostActions, PostBody, PostCard } from './Post';
 import { BI } from './icons';
+import { FollowChip } from './People';
 
 type TV = AppBskyFeedDefs.ThreadViewPost;
 
@@ -70,6 +71,7 @@ function MainPost({ p, active }: { p: PostView; active: boolean }) {
           <b>{p.author.displayName || p.author.handle}</b>
           <span>@{p.author.handle}</span>
         </button>
+        <FollowChip author={p.author} />
       </div>
       <PostBody p={p} active={active} big />
       <div className="fd-mp-time">{fullDate(rec.createdAt ?? p.indexedAt)}</div>

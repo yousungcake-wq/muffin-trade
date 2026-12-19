@@ -12,11 +12,13 @@ import { attachHistory, backInside, nav, openCompose, openDrawer, push, switchRo
 import { algo, sharesOf } from './settings';
 import { loadRaw, refreshMix } from './feed';
 import { loadConvos, unread } from './chat';
-import { askFilesOnEnter, filesAsk, requestAllFiles } from './download';
+import { askFilesOnEnter, bulk, closeBulk, filesAsk, requestAllFiles, stopBulk } from './download';
 import { Avatar, Spinner } from './ui/common';
 import { Home, TabBar, useTabs, type Tab } from './ui/Home';
 import { Login } from './ui/Login';
-import { Composer, Lightbox } from './ui/Overlays';
+import { Composer, Lightbox, VideoPlayer } from './ui/Overlays';
+import { PostSheet } from './ui/Sheet';
+import { FollowsScreen } from './ui/People';
 import { Profile } from './ui/Profile';
 import { SettingsScreen } from './ui/Settings';
 import { TagScreen } from './ui/Tag';
@@ -88,6 +90,8 @@ function ScreenFor({ s, active }: { s: Screen; active: boolean }) {
       return <ConvoScreen id={s.convo} active={active} />;
     case 'newchat':
       return <NewChat active={active} />;
+    case 'follows':
+      return <FollowsScreen actor={s.actor} which={s.which} name={s.name} active={active} />;
   }
 }
 
@@ -178,6 +182,9 @@ function App() {
       {!wide && <Drawer />}
       <Composer />
       <Lightbox />
+      <VideoPlayer />
+      <PostSheet />
+      <BulkModal />
     </div>
   );
 }
@@ -238,6 +245,9 @@ function BottomBar() {
   const items = useRoots();
   return (
     <nav className="fd-bottom">
+      <button className="fd-bottom-muffin" onClick={() => go('lobby')} aria-label="MuffinX 홈">
+        <BI.Muffin size={24} />
+      </button>
       {items.map((it) => (
         <button key={it.id} className={it.on ? 'on' : ''} onClick={it.run} aria-label={it.label}>
           <span className="fd-bi">
@@ -391,6 +401,48 @@ function FilesAsk() {
         <button className="fd-btn ghost big" onClick={() => close(a.why === 'download')}>
           {a.why === 'download' ? '권한 없이 받기' : '나중에'}
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** 계정 미디어 전체 저장 진행 */
+function BulkModal() {
+  const b = useStore(bulk, (x) => x);
+  if (!b) return null;
+  const pct = b.total ? Math.round(((b.saved + b.failed) / b.total) * 100) : 0;
+  const running = b.phase === 'scan' || b.phase === 'save';
+  return (
+    <div className="fd-modal center">
+      <div className="fd-dialog">
+        <BI.Download size={30} />
+        <h3>@{b.handle} 미디어 저장</h3>
+        {b.phase === 'scan' && (
+          <p>
+            글 {b.posts.toLocaleString()}개 확인 중 · 미디어 {b.total.toLocaleString()}개
+          </p>
+        )}
+        {b.phase !== 'scan' && (
+          <>
+            <div className="fd-progress">
+              <i style={{ width: pct + '%' }} />
+            </div>
+            <p>
+              {b.saved.toLocaleString()} / {b.total.toLocaleString()} 저장{b.failed ? ` · 실패 ${b.failed}` : ''}
+              {b.phase === 'done' && ' · 끝났어요'}
+              {b.phase === 'error' && ' · 중간에 멈췄어요'}
+            </p>
+          </>
+        )}
+        {running ? (
+          <button className="fd-btn ghost big" onClick={stopBulk}>
+            멈추기
+          </button>
+        ) : (
+          <button className="fd-btn blue big" onClick={closeBulk}>
+            닫기
+          </button>
+        )}
       </div>
     </div>
   );

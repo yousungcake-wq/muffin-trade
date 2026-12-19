@@ -4,6 +4,7 @@ import type { FeedView } from '../feed';
 import { setChrome } from '../nav';
 import { Spinner } from './common';
 import { PostCard } from './Post';
+import { prefetchPosts } from './media';
 
 /** 스크롤 영역: 아래로 내리면 위·아래 막대 숨김, 맨 위에서 당기면 새로고침 */
 export function Scroller({
@@ -93,6 +94,13 @@ export function FeedList({
   const sentinel = useRef<HTMLDivElement>(null);
   const moreRef = useRef(more);
   moreRef.current = more;
+  // 새로 받은 글의 사진 · 프로필 사진 · 영상 첫 화면을 미리 받아 둔다
+  const prefetched = useRef(0);
+  useEffect(() => {
+    if (v.items.length < prefetched.current) prefetched.current = 0;
+    prefetchPosts(v.items.slice(prefetched.current).map((c) => c.item.post));
+    prefetched.current = v.items.length;
+  }, [v.items]);
 
   useEffect(() => {
     const el = sentinel.current;

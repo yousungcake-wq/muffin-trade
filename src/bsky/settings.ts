@@ -31,8 +31,30 @@ export interface AlgoSettings {
   hideSeen: boolean;
   replies: ReplyMode;
   reposts: boolean;
-  /** 좋아요·리포스트한 작성자/태그를 더 보여주기 */
+  /** 좋아요·리포스트·저장한 작성자/태그/단어를 더 보여주기 */
   learn: boolean;
+  /** 학습이 점수에 주는 영향 (0–200%, 100 = 기본) */
+  learnPower: number;
+  /** 언어: ko = 한국어만 · koFirst = 한국어 우선 · any = 상관없음 */
+  lang: LangMode;
+  /** 한국어 우선일 때 한국어 글 배수 · 외국어 글 배수 (%) */
+  koBoost: number;
+  foreignMult: number;
+  /** 팔로잉 탭 · 고정 피드 탭에도 언어 · 스팸 · 덜 보기 적용 */
+  filterRaw: boolean;
+  /** 관심 키워드: 본문·태그에 있으면 가산 (세기 1–5) */
+  likeWords: Word[];
+  /** 덜 보기 키워드: 세기 1–4, 5 = 아예 빼기 */
+  lessWords: Word[];
+  /** 링크 + 키워드 도배 글 자동 거르기 */
+  spam: boolean;
+  /** 같은 작성자를 다시 보여주기 전 최소 간격 (글 수) */
+  authorGap: number;
+}
+export type LangMode = 'ko' | 'koFirst' | 'any';
+export interface Word {
+  w: string;
+  n: number;
 }
 
 export const DISCOVER = 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot';
@@ -42,8 +64,8 @@ export const ADULT_LABEL = ['빼기', '보통', '많이', '아주 많이'] as co
 export const DEFAULT_SETTINGS: AlgoSettings = {
   sources: [
     { id: 'follow', kind: 'follow', label: '팔로우', weight: 4 },
-    { id: 'discover', kind: 'discover', label: 'Discover', weight: 4 },
-    { id: 'liked', kind: 'liked', label: '좋아한 작성자', weight: 2 },
+    { id: 'discover', kind: 'discover', label: 'Discover', weight: 3 },
+    { id: 'liked', kind: 'liked', label: '좋아한 작성자', weight: 3 },
   ],
   freshness: 50,
   adult: 1,
@@ -53,6 +75,15 @@ export const DEFAULT_SETTINGS: AlgoSettings = {
   replies: 'follow',
   reposts: true,
   learn: true,
+  learnPower: 100,
+  lang: 'koFirst',
+  koBoost: 250,
+  foreignMult: 30,
+  filterRaw: true,
+  likeWords: [],
+  lessWords: [],
+  spam: true,
+  authorGap: 3,
 };
 
 const KEY = 'mx-bsky:algo';
@@ -83,6 +114,15 @@ export function addSource(src: Omit<Source, 'id'>) {
 export function removeSource(id: string) {
   algo.set((s) => ({ ...s, sources: s.sources.filter((x) => x.id !== id) }));
 }
+export function setWords(kind: 'likeWords' | 'lessWords', list: Word[]) {
+  algo.set((s) => ({ ...s, [kind]: list }));
+}
+export function addWord(kind: 'likeWords' | 'lessWords', w: string, n: number) {
+  const word = w.trim().replace(/^#/, '').toLowerCase();
+  if (!word) return;
+  algo.set((s) => ({ ...s, [kind]: [...s[kind].filter((x) => x.w !== word), { w: word, n }] }));
+}
+
 export function resetAlgo() {
   algo.set(DEFAULT_SETTINGS);
 }

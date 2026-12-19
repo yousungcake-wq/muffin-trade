@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { AppBskyFeedDefs } from '@atproto/api';
 import { useStore } from '../../lib/store';
 import { bsky } from '../auth';
-import { clearSeen, resetLearning } from '../memory';
+import { clearSeen, forgetWord, learnedWords, lessAuthors, resetLearning } from '../memory';
+import { unlessOf } from '../feed';
+import { START_FEED_KEY } from '../../ui';
 import { markDirty } from '../nav';
 import { pinned } from '../prefs';
 import {
@@ -19,6 +21,9 @@ import {
   type AlgoSettings,
   type ReplyMode,
   type SourceKind,
+  type LangMode,
+  addWord,
+  setWords,
 } from '../settings';
 import { Avatar, Spinner, compact } from './common';
 import { Scroller } from './FeedList';
@@ -161,6 +166,136 @@ function KeywordAdd() {
   );
 }
 
+const STRENGTH = ['', '약하게', '보통', '강하게', '아주 강하게', '빼기'];
+
+/** 관심 / 덜 보기 키워드 목록 */
+function WordList({ kind }: { kind: 'likeWords' | 'lessWords' }) {
+  const list = useStore(algo, (s) => s[kind]);
+  const [w, setW] = useState('');
+  const max = kind === 'likeWords' ? 4 : 5;
+  const change = (word: string, n: number) => {
+    setWords(kind, list.map((x) => (x.w === word ? { ...x, n } : x)));
+    markDirty(true);
+  };
+  return (
+    <div className="fd-words">
+      <form
+        className="fd-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = (e.currentTarget.elements.namedItem('w') as HTMLInputElement).value;
+          if (!v.trim()) return;
+          addWord(kind, v, 2);
+          markDirty(true);
+          setW('');
+        }}
+      >
+        <input name="w" value={w} onChange={(e) => setW(e.target.value)} placeholder={kind === 'likeWords' ? '좋아하는 단어 · #태그' : '보기 싫은 단어 · #태그'} enterKeyHint="done" />
+        <button className="fd-btn blue sm" type="submit">
+          추가
+        </button>
+      </form>
+      {list.map((x) => (
+        <div key={x.w} className={'fd-word ' + (kind === 'likeWords' ? 'like' : 'less')}>
+          <b>{x.w}</b>
+          <select value={x.n} onChange={(e) => change(x.w, Number(e.target.value))}>
+            {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {STRENGTH[n]}
+              </option>
+            ))}
+          </select>
+          <button
+            className="fd-ic sm"
+            aria-label="빼기"
+            onClick={() => {
+              setWords(kind, list.filter((y) => y.w !== x.w));
+              markDirty(true);
+            }}
+          >
+            <BI.Close size={14} />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 학습된 단어: 좋아한(+) · 싫어한(−) 단어 상위. 고정하면 관심/덜 보기 키워드로 */
+function Learned() {
+  const [gen, setGen] = useState(0);
+  const list = learnedWords(24);
+  if (!list.length) return <p className="fd-hint">아직 학습된 단어가 없어요. 좋아요 · 리포스트 · 저장 · 관심 없음을 누르면 쌓여요.</p>;
+  return (
+    <div className="fd-chips" key={gen}>
+      {list.map(({ w, v }) => (
+        <span key={w} className={'fd-lchip ' + (v > 0 ? 'pos' : 'neg')}>
+          <button
+            title="키워드로 고정"
+            onClick={() => {
+              addWord(v > 0 ? 'likeWords' : 'lessWords', w, 2);
+              markDirty(true);
+            }}
+          >
+            {w} <em>{v > 0 ? '+' : ''}{v.toFixed(1)}</em>
+          </button>
+          <button
+            aria-label="잊기"
+            onClick={() => {
+              forgetWord(w);
+              markDirty(true);
+              setGen((g) => g + 1);
+            }}
+          >
+            <BI.Close size={11} />
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function LessList() {
+  const m = useStore(lessAuthors, (x) => x);
+  const ids = Object.keys(m);
+  if (!ids.length) return <p className="fd-hint">글 메뉴(…)의 '이 계정 덜 보기'로 고른 계정이 여기에 나와요.</p>;
+  return (
+    <div className="fd-words">
+      {ids.map((did) => (
+        <div key={did} className="fd-word less">
+          <b>{m[did]}</b>
+          <button
+            className="fd-btn ghost sm"
+            onClick={() => {
+              unlessOf(did);
+              markDirty(true);
+            }}
+          >
+            풀기
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StartFeed() {
+  const [on, setOn] = useState(localStorage.getItem(START_FEED_KEY) === '1');
+  return (
+    <div className="fd-row-set">
+      <span>앱을 켤 때 피드부터 열기</span>
+      <Toggle
+        on={on}
+        onChange={(v) => {
+          setOn(v);
+          if (v) localStorage.setItem(START_FEED_KEY, '1');
+          else localStorage.removeItem(START_FEED_KEY);
+        }}
+      />
+    </div>
+  );
+}
+
 export function SettingsScreen({ active }: { active: boolean }) {
   const s = useStore(algo, (x) => x);
   const shares = sharesOf(s.sources);
@@ -252,6 +387,91 @@ export function SettingsScreen({ active }: { active: boolean }) {
           </section>
 
           <section>
+            <h3>언어</h3>
+            <div className="fd-field">
+              <Seg<LangMode>
+                value={s.lang}
+                options={[
+                  { v: 'ko', label: '한국어만' },
+                  { v: 'koFirst', label: '한국어 우선' },
+                  { v: 'any', label: '상관없음' },
+                ]}
+                onChange={(v) => set({ lang: v })}
+              />
+              <small>글에 적힌 언어(없으면 한글이 있는지)로 판단해요.</small>
+            </div>
+            {s.lang === 'koFirst' && (
+              <>
+                <label className="fd-field">
+                  <span>
+                    한국어 글 <em>×{(s.koBoost / 100).toFixed(1)}</em>
+                  </span>
+                  <Slider value={s.koBoost} min={100} max={500} step={10} onChange={(v) => set({ koBoost: v })} />
+                </label>
+                <label className="fd-field">
+                  <span>
+                    외국어 글 <em>×{(s.foreignMult / 100).toFixed(2)}</em>
+                  </span>
+                  <Slider value={s.foreignMult} min={0} max={100} step={5} onChange={(v) => set({ foreignMult: v })} />
+                </label>
+              </>
+            )}
+          </section>
+
+          <section>
+            <h3>관심 키워드</h3>
+            <p className="fd-hint">어느 소스에서 온 글이든 본문이나 태그에 이 단어가 있으면 위로 올려요. (소스로 가져오려면 위 '검색어 · 해시태그 추가')</p>
+            <WordList kind="likeWords" />
+          </section>
+
+          <section>
+            <h3>덜 보기 키워드</h3>
+            <p className="fd-hint">이 단어가 있으면 아래로 내려요. '빼기'는 아예 안 보여줘요.</p>
+            <WordList kind="lessWords" />
+          </section>
+
+          <section>
+            <h3>학습</h3>
+            <div className="fd-row-set">
+              <span>좋아요 · 리포스트 · 저장 · 관심 없음으로 학습</span>
+              <Toggle on={s.learn} onChange={(v) => set({ learn: v })} />
+            </div>
+            <label className="fd-field">
+              <span>
+                학습 세기 <em>{s.learnPower}%</em>
+              </span>
+              <Slider value={s.learnPower} max={200} step={10} onChange={(v) => set({ learnPower: v })} />
+            </label>
+            <div className="fd-field">
+              <span>학습된 단어</span>
+              <small>눌러서 키워드로 고정하거나 ×로 잊게 할 수 있어요.</small>
+              <Learned />
+            </div>
+            <div className="fd-field">
+              <span>덜 보기 계정</span>
+              <LessList />
+            </div>
+          </section>
+
+          <section>
+            <h3>거르기</h3>
+            <div className="fd-row-set">
+              <span>링크 + 키워드 도배(스팸) 거르기</span>
+              <Toggle on={s.spam} onChange={(v) => set({ spam: v })} />
+            </div>
+            <div className="fd-row-set">
+              <span>팔로잉 · 고정 피드 탭에도 적용</span>
+              <Toggle on={s.filterRaw} onChange={(v) => set({ filterRaw: v })} />
+            </div>
+            <label className="fd-field">
+              <span>
+                같은 사람 다시 보기 전 간격 <em>{s.authorGap}개</em>
+              </span>
+              <Slider value={s.authorGap} min={0} max={10} onChange={(v) => set({ authorGap: v })} />
+            </label>
+          </section>
+
+          <section>
             <h3>표시</h3>
             <div className="fd-field">
               <span>답글</span>
@@ -272,10 +492,6 @@ export function SettingsScreen({ active }: { active: boolean }) {
             <div className="fd-row-set">
               <span>본 글 다시 보지 않기</span>
               <Toggle on={s.hideSeen} onChange={(v) => set({ hideSeen: v })} />
-            </div>
-            <div className="fd-row-set">
-              <span>좋아요·리포스트로 학습</span>
-              <Toggle on={s.learn} onChange={(v) => set({ learn: v })} />
             </div>
             <div className="fd-btnrow">
               <button
@@ -310,6 +526,11 @@ export function SettingsScreen({ active }: { active: boolean }) {
               </button>
             </div>
             {cleared && <p className="fd-hint ok">{cleared}</p>}
+          </section>
+
+          <section>
+            <h3>앱</h3>
+            <StartFeed />
           </section>
         </div>
       </Scroller>

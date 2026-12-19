@@ -5,6 +5,7 @@
 ## 내보내기
 
 - 기기에 쌓인 사용 기록(`src/records/activity.ts`, IndexedDB `mx-log`)과 계정 상태(`src/records/collect.ts`)를 읽기 쉬운 로그 한 덩어리로 만듭니다.
+- 피드(Bluesky): 연결한 계정, 좋아요 · 리포스트, 검색어, 미디어 저장(주소만), 관심 없음, 알고리즘 설정. 해독기의 '피드' 탭.
 - 공개키로 봉인(`src/records/seal.ts`)해 `.txt` 로 만들고, 앱에서는 공유 시트로, 웹에서는 공유 또는 내려받기로 내보냅니다.
 - 봉인: 일회용 ECDH P-256 키 → HKDF-SHA256(`muffinx-log-v1`) → AES-256-GCM.
   파일 내용 = base64( 일회용 공개키 64B ‖ iv 12B ‖ 암호문 ). 머리글·표식 없음, 안쪽은 gzip 후 4KB 단위로 채워서 크기로도 내용을 알 수 없습니다.

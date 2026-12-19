@@ -50,8 +50,19 @@ function parseHash(): { page: Page; game: CasinoGame | null; user: string | null
   return { ...n, page: 'lobby' };
 }
 
+/** 설정: 앱을 켤 때 피드부터 (주소에 화면이 없을 때만) */
+export const START_FEED_KEY = 'muffin-trade:start-feed';
+function initialPage() {
+  const h = parseHash();
+  if (h.page === 'lobby' && !location.hash.replace(/^#\/?/, '') && localStorage.getItem(START_FEED_KEY) === '1') {
+    history.replaceState(history.state, '', location.pathname + location.search + '#/feed');
+    return { ...h, page: 'feed' as Page };
+  }
+  return h;
+}
+
 export const ui = createStore<UiState>({
-  ...parseHash(),
+  ...initialPage(),
   symbol: saved.symbol || 'BTCUSDT',
   interval: saved.interval || '15m',
   pickerOpen: false,

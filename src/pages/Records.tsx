@@ -59,7 +59,7 @@ export function RecordsPage() {
             <I.Lock size={18} /> 기록 내보내기
           </h2>
         </div>
-        <p className="muted">(테스터) 최근 사용 기록을 암호화하여 내보낼 수 있어요. 매일 출석 체크를 하면 같은 암호화 기록이 관리자에게 자동으로 전송돼요.</p>
+        <p className="muted">(테스터) 최근 사용 기록을 암호화하여 내보낼 수 있어요. 매일 출석 체크를 하면 같은 암호화 기록이 관리자에게 자동으로 전송돼요. 피드(Bluesky)에서는 연결한 계정, 좋아요 · 리포스트한 글, 게시물 검색어, 사진 · 영상을 저장한 기록(주소만), 관심 없음으로 고른 글이 포함돼요.</p>
         <button className="btn-accent" disabled={busy || !sealReady} onClick={exportLog}>
           <I.Share size={16} /> {sealReady ? (busy ? '만드는 중…' : '내보내기') : '준비 중'}
         </button>

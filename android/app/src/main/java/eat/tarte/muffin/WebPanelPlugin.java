@@ -205,6 +205,7 @@ public class WebPanelPlugin extends Plugin {
         String url = call.getString("url", "");
         String name = call.getString("name", "download.bin").replaceAll("[^A-Za-z0-9._-]", "_");
         String mime = call.getString("mime", "application/octet-stream");
+        String folder = call.getString("folder", "").replaceAll("[^A-Za-z0-9._-]", "_");
         if (!url.startsWith("https://")) {
             call.reject("bad url");
             return;
@@ -215,7 +216,7 @@ public class WebPanelPlugin extends Plugin {
             req.setTitle(name);
             req.setMimeType(mime);
             req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            req.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "MuffinX/" + name);
+            req.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "MuffinX/" + (folder.isEmpty() ? "" : folder + "/") + name);
             long id = dm.enqueue(req);
             JSObject r = new JSObject();
             r.put("id", id);

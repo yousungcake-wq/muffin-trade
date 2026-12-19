@@ -8,6 +8,7 @@ import { FeedCard } from './Embed';
 import { FeedList, Scroller } from './FeedList';
 import { PersonRow } from './People';
 import { BI } from './icons';
+import { logAct } from '../../records/activity';
 
 type STab = 'top' | 'latest' | 'people' | 'feeds';
 const TABS: { id: STab; label: string }[] = [
@@ -153,12 +154,28 @@ export function SearchScreen({ active }: { active: boolean }) {
     return () => clearTimeout(id);
   }, [text, q]);
 
-  const submit = (v: string) => {
+  /** 검색 실행 (주제 칩 등 입력창 밖에서 온 값) */
+  const run = (v: string) => {
     const s = v.trim();
+    if (!s) return;
     setText(s);
     setQ(s);
     setTypeahead([]);
+    logAct('bsky-search', { q: s });
+  };
+  /**
+   * 입력창에서 검색: 한글 입력기가 글자를 조합하는 중에 값을 바꾸면 안드로이드에서 글자가 두 번 들어간다.
+   * 그래서 먼저 입력창을 떠나 조합을 끝내고, 다음 틱에 실제 입력창 값을 읽어 검색한다 (입력창 값은 건드리지 않음).
+   */
+  const submit = () => {
     input.current?.blur();
+    setTimeout(() => {
+      const s = (input.current?.value ?? '').trim();
+      if (!s) return;
+      setQ(s);
+      setTypeahead([]);
+      logAct('bsky-search', { q: s });
+    }, 0);
   };
 
   return (
@@ -168,7 +185,7 @@ export function SearchScreen({ active }: { active: boolean }) {
           className="fd-sb-field"
           onSubmit={(e) => {
             e.preventDefault();
-            submit(text);
+            submit();
           }}
         >
           <BI.Search size={18} />
@@ -176,6 +193,7 @@ export function SearchScreen({ active }: { active: boolean }) {
             ref={input}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onCompositionEnd={(e) => setText(e.currentTarget.value)}
             onFocus={() => setFocus(true)}
             onBlur={() => setTimeout(() => setFocus(false), 150)}
             placeholder="게시물 · 사용자 · 피드 검색"
@@ -194,14 +212,14 @@ export function SearchScreen({ active }: { active: boolean }) {
             {typeahead.map((p) => (
               <PersonRow key={p.did} p={p} follow={false} onPick={(x) => push({ k: 'profile', actor: x.did })} />
             ))}
-            <button className="fd-ta-all" onMouseDown={(e) => e.preventDefault()} onClick={() => submit(text)}>
+            <button className="fd-ta-all" onMouseDown={(e) => e.preventDefault()} onClick={submit}>
               <BI.Search size={16} /> “{text.trim()}” 검색
             </button>
           </div>
         )}
       </div>
       {!q ? (
-        <Discover active={active} onTopic={submit} />
+        <Discover active={active} onTopic={run} />
       ) : (
         <>
           <div className="fd-tabs sub">

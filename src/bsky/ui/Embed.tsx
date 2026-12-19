@@ -2,24 +2,26 @@ import { useEffect, useRef, useState } from 'react';
 import { AppBskyEmbedExternal, AppBskyEmbedImages, AppBskyEmbedRecord, AppBskyEmbedRecordWithMedia, AppBskyEmbedVideo, AppBskyFeedDefs } from '@atproto/api';
 import { Avatar, RichText, hostOf, openLink, timeAgo } from './common';
 import { BI } from './icons';
-import { openLightbox, push } from '../nav';
+import { nav, openLightbox, openPlayer, push, markDirty } from '../nav';
 import { addSource } from '../settings';
-import { markDirty } from '../nav';
-import { downloadVideo, videoSource } from '../download';
+import { downloadPost, downloadVideo, videoSource } from '../download';
+import { useStore } from '../../lib/store';
+import type { PostView } from '../algo';
+import { prefetch, useHls } from './media';
 
 type EmbedView = AppBskyFeedDefs.PostView['embed'];
 
-/** 미디어(사진 · 영상 · 링크)와 인용을 그린다. 인용 안에서는 compact */
-export function Embed({ embed, compact = false, active = true }: { embed: EmbedView; compact?: boolean; active?: boolean }) {
+/** 미디어(사진 · 영상 · 링크)와 인용을 그린다. 인용 안에서는 compact. post 가 있으면 저장 · 학습에 쓴다 */
+export function Embed({ embed, compact = false, active = true, post }: { embed: EmbedView; compact?: boolean; active?: boolean; post?: PostView }) {
   if (!embed) return null;
-  if (AppBskyEmbedImages.isView(embed)) return <Images images={embed.images} compact={compact} />;
-  if (AppBskyEmbedVideo.isView(embed)) return <Video view={embed} active={active} compact={compact} />;
+  if (AppBskyEmbedImages.isView(embed)) return <Images images={embed.images} compact={compact} post={post} />;
+  if (AppBskyEmbedVideo.isView(embed)) return <Video view={embed} active={active} compact={compact} post={post} />;
   if (AppBskyEmbedExternal.isView(embed)) return <External ext={embed.external} compact={compact} />;
   if (AppBskyEmbedRecord.isView(embed)) return compact ? null : <Record rec={embed.record} />;
   if (AppBskyEmbedRecordWithMedia.isView(embed))
     return (
       <>
-        <Embed embed={embed.media as EmbedView} compact={compact} active={active} />
+        <Embed embed={embed.media as EmbedView} compact={compact} active={active} post={post} />
         {!compact && <Record rec={embed.record.record} />}
       </>
     );
@@ -33,23 +35,25 @@ function ratioOf(a?: { width: number; height: number }) {
   return Math.min(2.5, Math.max(0.75, a.width / a.height));
 }
 
-function Images({ images, compact }: { images: AppBskyEmbedImages.ViewImage[]; compact: boolean }) {
+function Images({ images, compact, post }: { images: AppBskyEmbedImages.ViewImage[]; compact: boolean; post?: PostView }) {
   const open = (i: number) => (e: React.MouseEvent) => {
     e.stopPropagation();
-    openLightbox({ images, index: i });
+    openLightbox({ images, index: i, post });
   };
+  // 누르는 순간 큰 사진을 받기 시작
+  const warm = (i: number) => () => prefetch(images[i]?.fullsize);
   if (compact)
     return (
       <div className="fd-imgs compact">
         {images.slice(0, 4).map((im, i) => (
-          <img key={i} src={im.thumb} alt={im.alt} loading="lazy" onClick={open(i)} />
+          <img key={i} src={im.thumb} alt={im.alt} loading="lazy" onPointerDown={warm(i)} onClick={open(i)} />
         ))}
       </div>
     );
   if (images.length === 1) {
     const im = images[0];
     return (
-      <div className="fd-img1" style={{ aspectRatio: String(ratioOf(im.aspectRatio)) }} onClick={open(0)}>
+      <div className="fd-img1" style={{ aspectRatio: String(ratioOf(im.aspectRatio)) }} onPointerDown={warm(0)} onClick={open(0)}>
         <img src={im.thumb} alt={im.alt} loading="lazy" decoding="async" />
         {im.alt && <span className="fd-alt">ALT</span>}
       </div>
@@ -58,7 +62,7 @@ function Images({ images, compact }: { images: AppBskyEmbedImages.ViewImage[]; c
   return (
     <div className={'fd-imgs n' + Math.min(4, images.length)}>
       {images.slice(0, 4).map((im, i) => (
-        <div key={i} className="fd-imgc" onClick={open(i)}>
+        <div key={i} className="fd-imgc" onPointerDown={warm(i)} onClick={open(i)}>
           <img src={im.thumb} alt={im.alt} loading="lazy" decoding="async" />
           {im.alt && <span className="fd-alt">ALT</span>}
         </div>
@@ -67,18 +71,16 @@ function Images({ images, compact }: { images: AppBskyEmbedImages.ViewImage[]; c
   );
 }
 
-// ---------------------------------------------------------------- 영상 (HLS)
+// ---------------------------------------------------------------- 영상 (목록 안: 소리 없이 자동 재생, 누르면 전용 재생기)
 
-let hlsMod: Promise<typeof import('hls.js')> | null = null;
-
-function Video({ view, active, compact }: { view: AppBskyEmbedVideo.View; active: boolean; compact: boolean }) {
+function Video({ view, active, compact, post }: { view: AppBskyEmbedVideo.View; active: boolean; compact: boolean; post?: PostView }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [near, setNear] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [muted, setMuted] = useState(true);
   const [failed, setFailed] = useState(false);
+  const playerOpen = useStore(nav, (n) => !!n.player);
 
-  // 화면 가까이 오면 그때 영상을 붙인다
+  // 화면 가까이(약 두 화면 앞) 오면 미리 붙여서 첫 부분을 받아 둔다
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -87,84 +89,45 @@ function Video({ view, active, compact }: { view: AppBskyEmbedVideo.View; active
         if (e.isIntersecting) setNear(true);
         setVisible(e.intersectionRatio >= 0.6);
       },
-      { threshold: [0, 0.6], rootMargin: '300px 0px' },
+      { threshold: [0, 0.6], rootMargin: '1400px 0px' },
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
+  useHls(ref, view.playlist, near, () => setFailed(true), { buffer: 6 });
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!near || !el) return;
-    // 크롬·안드로이드 웹뷰는 HLS 를 '될 수도(maybe)'라고 답하고 실제로는 못 튼다 → MSE 가 있으면 항상 hls.js
-    const nativeHls = () => {
-      el.src = view.playlist;
-    };
-    if (!('MediaSource' in window) && el.canPlayType('application/vnd.apple.mpegurl')) {
-      nativeHls();
-      return;
-    }
-    let hls: { destroy(): void } | null = null;
-    let dead = false;
-    (hlsMod ??= import('hls.js'))
-      .then(({ default: Hls }) => {
-        if (dead) return;
-        if (!Hls.isSupported()) {
-          if (el.canPlayType('application/vnd.apple.mpegurl')) return nativeHls();
-          return setFailed(true);
-        }
-        const h = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 12 });
-        h.loadSource(view.playlist);
-        h.attachMedia(el);
-        h.on(Hls.Events.ERROR, (_e, d) => d.fatal && setFailed(true));
-        hls = h;
-      })
-      .catch(() => setFailed(true));
-    return () => {
-      dead = true;
-      hls?.destroy();
-    };
-  }, [near, view.playlist]);
-
-  // 보이는 동안만 (소리 없이) 자동 재생
+  // 보이는 동안만 (소리 없이) 자동 재생, 전용 재생기가 열리면 멈춤
   useEffect(() => {
     const el = ref.current;
     if (!el || !near) return;
-    if (visible && active) el.play().catch(() => {});
+    if (visible && active && !playerOpen) el.play().catch(() => {});
     else el.pause();
-  }, [visible, active, near]);
+  }, [visible, active, near, playerOpen]);
 
   const ratio = ratioOf(view.aspectRatio);
+  const openFull = () => openPlayer({ playlist: view.playlist, thumb: view.thumbnail, ratio: view.aspectRatio ? view.aspectRatio.width / view.aspectRatio.height : 16 / 9, post, start: ref.current?.currentTime ?? 0 });
   return (
-    <div className={'fd-video' + (compact ? ' compact' : '')} style={{ aspectRatio: String(ratio) }} onClick={(e) => e.stopPropagation()}>
-      <video
-        ref={ref}
-        poster={view.thumbnail}
-        muted={muted}
-        loop
-        playsInline
-        preload="none"
-        controls={!muted}
-        aria-label={view.alt || '영상'}
-        onClick={() => {
-          const el = ref.current;
-          if (!el) return;
-          if (muted) {
-            setMuted(false);
-            el.play().catch(() => {});
-          }
-        }}
-      />
-      {muted && (
-        <button className="fd-vbtn" onClick={() => (setMuted(false), ref.current?.play().catch(() => {}))} aria-label="소리 켜기">
-          <BI.Mute size={16} />
-        </button>
-      )}
-      {!compact && videoSource(view.playlist) && (
+    <div
+      className={'fd-video' + (compact ? ' compact' : '')}
+      style={{ aspectRatio: String(ratio) }}
+      onClick={(e) => {
+        e.stopPropagation();
+        openFull();
+      }}
+    >
+      <video ref={ref} poster={view.thumbnail} muted loop playsInline preload="none" aria-label={view.alt || '영상'} />
+      <span className="fd-vplay">
+        <BI.Expand size={15} />
+      </span>
+      {!compact && (post || videoSource(view.playlist)) && (
         <button
           className="fd-vdl"
           aria-label="영상 저장"
-          onClick={() => downloadVideo(view.playlist, `bsky-${videoSource(view.playlist)!.cid.slice(-12)}.mp4`)}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (post) downloadPost(post);
+            else downloadVideo(view.playlist, `bsky-${videoSource(view.playlist)!.cid.slice(-12)}.mp4`);
+          }}
         >
           <BI.Download size={16} />
         </button>

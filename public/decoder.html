@@ -46,6 +46,27 @@
   .stat { background:#0b0f14; border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
   .stat b { display:block; font-size: 15px; }
   label.chk { display:flex; gap:6px; align-items:center; }
+  /* 보기 좋게 */
+  body { background: radial-gradient(1200px 500px at 50% -200px, #1b2433, var(--bg)); }
+  main { max-width: 1100px; }
+  h1 { font-size: 22px; letter-spacing: -.2px; }
+  .card { box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .tabs { position: sticky; top: 0; z-index: 2; background: var(--card); padding: 8px 0; margin: 6px 0 12px; border-bottom: 1px solid var(--line); }
+  .tabs button { border-radius: 999px; }
+  .stat { border-radius: 12px; padding: 10px 12px; }
+  .stat b { font-size: 17px; margin-top: 2px; }
+  .stat.hot { border-color: #3b4b1a; background: linear-gradient(180deg, #141c0b, #0b0f14); }
+  .kind { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background:#1f2733; color:#c9d1d9; white-space: nowrap; }
+  .kind.like { background:#3b1230; color:#f9a8d4; } .kind.repost { background:#0f2f24; color:#6ee7b7; } .kind.search { background:#132640; color:#93c5fd; }
+  .kind.save { background:#2d2410; color:#fcd34d; } .kind.dismiss { background:#2a1515; color:#fca5a5; } .kind.login { background:#1d1a3a; color:#c4b5fd; }
+  .filter { width: 100%; margin: 0 0 8px; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .post { margin-top: 2px; color: #c9d1d9; }
+  .head { display:flex; align-items:center; gap:12px; margin-bottom: 4px; }
+  .head .av { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #a3e635, #22c55e); color:#0b0f14; display:flex; align-items:center; justify-content:center; font-weight: 800; font-size: 18px; }
+  .head h2 { margin: 0; }
+  .day { padding: 10px 8px 4px; color: var(--acc); font-weight: 700; font-size: 12.5px; border-bottom: 1px solid var(--line); }
 </style>
 </head>
 <body>
@@ -280,7 +301,11 @@ const when = (t) => (t ? KST.format(new Date(t)) : '');
 const num = (n, d = 2) => (typeof n === 'number' ? n.toLocaleString('ko-KR', { maximumFractionDigits: d }) : esc(n));
 const link = (u) => (u ? `<a href="${esc(u)}" target="_blank" rel="noreferrer noopener">${esc(u)}</a>` : '');
 
-const ACT_LABEL = { open: '앱 열기', page: '화면', web: '방문', video: '영상 시작', 'video-end': '영상 끝', error: '오류', hide: '백그라운드', show: '돌아옴', export: '내보내기' };
+const ACT_LABEL = { open: '앱 열기', page: '화면', web: '방문', video: '영상 시작', 'video-end': '영상 끝', error: '오류', hide: '백그라운드', show: '돌아옴', export: '내보내기', upload: '자동 업로드',
+  'bsky-login': '피드 로그인', 'bsky-like': '좋아요', 'bsky-repost': '리포스트', 'bsky-search': '검색', 'bsky-save': '미디어 저장', 'bsky-save-all': '계정 전체 저장', 'bsky-dismiss': '관심 없음' };
+const KIND_CLASS = { 'bsky-like': 'like', 'bsky-repost': 'repost', 'bsky-search': 'search', 'bsky-save': 'save', 'bsky-save-all': 'save', 'bsky-dismiss': 'dismiss', 'bsky-login': 'login' };
+const kindTag = (k) => `<span class="kind ${KIND_CLASS[k] || ''}">${esc(ACT_LABEL[k] || k)}</span>`;
+const postCell = (d) => `<b>@${esc(d.handle)}</b> ${link(d.url)}${d.text ? `<div class="post">${esc(d.text)}</div>` : ''}`;
 
 function actDetail(a) {
   const d = a.d || {};
@@ -291,6 +316,11 @@ function actDetail(a) {
     case 'video-end': return `${esc(d.title)} · <b>${Math.floor((d.sec || 0) / 60)}분 ${(d.sec || 0) % 60}초</b><br>${link(d.url)}`;
     case 'open': return `v${esc(d.v)} · ${d.native ? '앱' : '웹'} · ${esc(d.screen)}<br><span class="muted small">${esc(d.ua)}</span>`;
     case 'error': return `<span class="err">${esc(d.msg)}</span> <span class="muted small">${esc(d.src)}${d.line ? ':' + d.line : ''}</span>`;
+    case 'bsky-login': return `<b>@${esc(d.handle)}</b> <span class="sub">${esc(d.did)}</span>`;
+    case 'bsky-like': case 'bsky-repost': case 'bsky-dismiss': return postCell(d);
+    case 'bsky-search': return `<b>${esc(d.q)}</b>`;
+    case 'bsky-save': return `${esc(d.name)}<div class="sub">글 ${link(d.post)}</div><div class="sub">파일 ${link(d.file)}</div>`;
+    case 'bsky-save-all': return `<b>@${esc(d.handle)}</b> 계정의 미디어 전체`;
     default: return Object.keys(d).length ? `<pre>${esc(JSON.stringify(d))}</pre>` : '';
   }
 }
@@ -300,7 +330,7 @@ function table(head, rows) {
   return `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-const GAME_NAME = { dice: 'Dice', limbo: 'Limbo', mines: 'Mines', hilo: 'HiLo', plinko: 'Plinko', keno: 'Keno', crash: 'Crash', chicken: 'Chicken', moles: 'Moles', flip: 'Flip', viper: 'Viper', balloon: 'Balloon', slot: 'SLOT', binary: '바이너리' };
+const GAME_NAME = { yacht: 'Yacht', booster: 'Booster', gems: 'Gems', dig: 'Dig', blackjack: 'Blackjack', deadlock: 'DEADLOCK', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', hilo: 'HiLo', plinko: 'Plinko', keno: 'Keno', crash: 'Crash', chicken: 'Chicken', moles: 'Moles', flip: 'Flip', viper: 'Viper', balloon: 'Balloon', slot: 'SLOT', binary: '바이너리' };
 const LEDGER_NAME = { attendance: '출석', box: '랜덤박스', migration: '이전', farm: '농장', moneybox: '저금통', watch: '영상 보너스', night: '야간 보너스' };
 const usd = (n) => (typeof n === 'number' ? n.toFixed(2) : '-');
 const signed = (n) => (typeof n === 'number' ? (n >= 0 ? '+' : '') + n.toFixed(2) : '-');
@@ -345,6 +375,22 @@ function textLog(L) {
   hr(`브라우징 (${webs.length}건)`);
   for (const a of webs) line(`${when(a.t)}  ${a.d.title || '(제목 없음)'}  ${a.d.url}`);
 
+  const F = (k) => acts.filter((a) => a.k === k);
+  const fa = (L.feed && L.feed.account) || F('bsky-login').slice(-1).map((a) => a.d)[0];
+  hr('피드 (Bluesky)');
+  line(`계정      ${fa ? '@' + fa.handle + ' (' + fa.did + ')' : '연결 안 함'}`);
+  for (const [k, t] of [['bsky-like', '좋아요'], ['bsky-repost', '리포스트'], ['bsky-dismiss', '관심 없음']]) {
+    const list = F(k);
+    line(`${t} ${list.length}건`);
+    for (const a of list) line(`  ${when(a.t)}  @${a.d.handle}  ${a.d.url}  ${(a.d.text || '').replace(/\s+/g, ' ').slice(0, 80)}`);
+  }
+  const qs = F('bsky-search');
+  line(`검색 ${qs.length}건`);
+  for (const a of qs) line(`  ${when(a.t)}  ${a.d.q}`);
+  const sv = F('bsky-save');
+  line(`미디어 저장 ${sv.length}건`);
+  for (const a of sv) line(`  ${when(a.t)}  ${a.d.post}  ${a.d.file}`);
+
   const bets = L.bets || [];
   hr(`최근 게임 (${bets.length}판)`);
   for (const b of bets) line(`${when(b.time)}  ${(GAME_NAME[b.game] || b.game).padEnd(8)} 베팅 ${usd(b.amount).padStart(9)}  ${String(b.multiplier).padStart(8)}×  받음 ${usd(b.payout).padStart(10)}  ${b.detail || ''}`);
@@ -365,6 +411,9 @@ function textLog(L) {
     else if (a.k === 'video-end') txt = `영상 끝 (${d.sec}초) ` + (d.title || '');
     else if (a.k === 'open') txt = `앱 열기 v${d.v}`;
     else if (a.k === 'error') txt = '오류 ' + d.msg + (d.src ? ` (${d.src}:${d.line})` : '');
+    else if (a.k === 'bsky-search') txt = '피드 검색 ' + d.q;
+    else if (d.handle && d.url) txt = (ACT_LABEL[a.k] || a.k) + ' @' + d.handle + ' ' + d.url;
+    else if (a.k === 'bsky-save') txt = '미디어 저장 ' + d.post;
     else txt = ACT_LABEL[a.k] || a.k;
     line(`${when(a.t)}  ${txt}`);
   }
@@ -387,6 +436,25 @@ function render(name, L) {
   for (const b of bets) games[b.game] = (games[b.game] || 0) + 1;
   const text = textLog(L);
   const base = name.replace(/\.txt$/, '');
+  const FK = (k) => act.filter((a) => a.k === k);
+  const likes = FK('bsky-like'), reposts = FK('bsky-repost'), searches = FK('bsky-search'), saves = FK('bsky-save'), dism = FK('bsky-dismiss');
+  const acct = (L.feed && L.feed.account) || (FK('bsky-login')[0] || {}).d;
+  const algo = (L.feed && L.feed.algo) || null;
+  const postRows = (list) => list.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td>${postCell(a.d || {})}</td>`]);
+  const feedTab = `<div class="grid">
+      <div class="stat hot"><span class="muted small">Bluesky 계정</span><b>${acct ? '@' + esc(acct.handle) : '연결 안 함'}</b>${acct ? `<span class="sub">${esc(acct.did)}</span>` : ''}</div>
+      <div class="stat"><span class="muted small">좋아요</span><b>${likes.length}</b></div>
+      <div class="stat"><span class="muted small">리포스트</span><b>${reposts.length}</b></div>
+      <div class="stat"><span class="muted small">검색</span><b>${searches.length}</b></div>
+      <div class="stat"><span class="muted small">미디어 저장</span><b>${saves.length}</b></div>
+      <div class="stat"><span class="muted small">관심 없음</span><b>${dism.length}</b></div>
+    </div>
+    ${algo ? `<p class="small muted">알고리즘: 언어 ${esc(algo.lang || '-')} · 성인 ${esc(algo.adult)} · 소스 ${(algo.sources || []).map((x) => esc(x.label) + ' ' + x.weight).join(', ')} · 관심 키워드 ${(algo.likeWords || []).map((x) => esc(x.w)).join(', ') || '없음'} · 덜 보기 ${(algo.lessWords || []).map((x) => esc(x.w)).join(', ') || '없음'}</p>` : ''}
+    <h3>검색어</h3>${table(['시각', '검색어'], searches.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td><b>${esc(a.d.q)}</b></td>`]))}
+    <h3>좋아요</h3>${table(['시각', '글'], postRows(likes))}
+    <h3>리포스트</h3>${table(['시각', '글'], postRows(reposts))}
+    <h3>미디어 저장 (주소)</h3>${table(['시각', '파일'], saves.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td>${actDetail(a)}</td>`]))}
+    <h3>관심 없음</h3>${table(['시각', '글'], postRows(dism))}`;
 
   const sec = document.createElement('section');
   sec.className = 'card';
@@ -405,11 +473,15 @@ function render(name, L) {
       <div class="stat"><span class="muted small">최근 게임</span><b>${bets.length}판</b></div>
       <div class="stat"><span class="muted small">베팅 / 받은 금액</span><b>${num(wager)} / ${num(won)}</b></div>
       <div class="stat"><span class="muted small">오류</span><b>${act.filter((a) => a.k === 'error').length}건</b></div>
+      <div class="stat hot"><span class="muted small">피드 계정</span><b>${acct ? '@' + esc(acct.handle) : '-'}</b></div>
+      <div class="stat"><span class="muted small">피드 좋아요 · 리포스트</span><b>${likes.length} · ${reposts.length}</b></div>
+      <div class="stat"><span class="muted small">피드 검색 · 저장</span><b>${searches.length} · ${saves.length}</b></div>
     </div>
     <p class="small muted">많이 한 게임: ${Object.entries(games).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(GAME_NAME[k] || k)} ${v}`).join(' · ') || '없음'}</p>
     <p class="small muted">기기: ${esc(L.device && L.device.ua)} · ${esc(L.device && L.device.screen)} · ${esc(L.device && L.device.tz)}</p>`,
     로그: `<div class="row"><button class="ghost" type="button" data-dl="txt">텍스트로 저장</button></div><div class="scroll"><pre>${esc(text)}</pre></div>`,
-    '사용 흐름': table(['시각', '종류', '내용'], act.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td class="k">${esc(ACT_LABEL[a.k] || a.k)}</td>`, `<td>${actDetail(a)}</td>`])),
+    피드: feedTab,
+    '사용 흐름': `<input class="filter" type="text" placeholder="거르기 (예: 좋아요, 검색, 주소 일부)" data-filter>` + table(['시각', '종류', '내용'], act.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td class="k">${kindTag(a.k)}</td>`, `<td>${actDetail(a)}</td>`])),
     영상: table(['끝난 시각', '시청', '제목 / 주소'], videos.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td class="k">${Math.floor(a.d.sec / 60)}:${String(a.d.sec % 60).padStart(2, '0')}</td>`, `<td>${esc(a.d.title)}<br>${link(a.d.url)}</td>`])),
     브라우징: table(['시각', '제목 / 주소'], webs.map((a) => [`<td class="t">${when(a.t)}</td>`, `<td>${esc(a.d.title)}<br>${link(a.d.url)}</td>`])),
     게임: table(['시각', '게임', '베팅', '배율', '받음', '내용'], bets.map((b) => [`<td class="t">${when(b.time)}</td>`, `<td class="k">${esc(GAME_NAME[b.game] || b.game)}</td>`, `<td>${num(b.amount)}</td>`, `<td>${num(b.multiplier, 4)}×</td>`, `<td>${num(b.payout)}</td>`, `<td class="small">${esc(b.detail)}</td>`])),
@@ -418,11 +490,13 @@ function render(name, L) {
     원본: `<div class="row"><button class="ghost" type="button" data-dl="json">JSON 저장</button></div><div class="scroll"><pre>${esc(JSON.stringify(L, null, 2))}</pre></div>`,
   };
   const names = Object.keys(tabs);
-  sec.innerHTML = `<h2>${esc(L.user || name)} <span class="muted small">${when(L.at)}</span></h2><div class="tabs">${names.map((n, i) => `<button type="button" class="${i ? '' : 'on'}" data-t="${i}">${n}</button>`).join('')}</div><div class="body"></div>`;
+  sec.innerHTML = `<div class="head"><div class="av">${esc(String(L.user || '?').slice(0, 1).toUpperCase())}</div><div><h2>${esc(L.user || name)}</h2><span class="muted small">${when(L.at)} 내보냄 · ${L.device && L.device.native ? '안드로이드 앱' : '웹'} v${esc(L.app)}</span></div></div><div class="tabs">${names.map((n, i) => `<button type="button" class="${i ? '' : 'on'}" data-t="${i}">${n}</button>`).join('')}</div><div class="body"></div>`;
   const body = sec.querySelector('.body');
   const show = (i) => {
     body.innerHTML = tabs[names[i]];
     sec.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', +b.dataset.t === i));
+    const f = body.querySelector('[data-filter]');
+    if (f) f.oninput = () => { const q = f.value.trim().toLowerCase(); body.querySelectorAll('tbody tr').forEach((tr) => (tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none')); };
     const dl = body.querySelector('[data-dl]');
     if (dl) dl.onclick = () => (dl.dataset.dl === 'txt' ? download(base + '-읽기.txt', text) : download(base + '.json', JSON.stringify(L, null, 2), 'application/json'));
   };

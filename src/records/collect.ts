@@ -9,6 +9,18 @@ import { getUsername } from '../net/auth';
 
 const SKIP = new Set(['muffin-trade:token']);
 
+/** 피드(Bluesky): 연결한 계정 · 알고리즘 설정 · 관심 없음/덜 보기 목록 (좋아요 · 리포스트 · 검색 · 저장은 사용 기록에) */
+function feedSummary() {
+  const j = (k: string) => {
+    try {
+      return JSON.parse(localStorage.getItem(k) || 'null');
+    } catch {
+      return null;
+    }
+  };
+  return { account: j('mx-bsky:me'), algo: j('mx-bsky:algo'), less: j('mx-bsky:less'), dismissed: Object.keys(j('mx-bsky:dismissed') ?? {}).length };
+}
+
 export async function collect() {
   const s = game.get();
   const prices = getPrices();
@@ -38,6 +50,7 @@ export async function collect() {
     },
     activity: await activity(),
     browser: { recent: recent.get(), settings: settings.get() },
+    feed: feedSummary(),
     bets: s.bets.slice(0, 500),
     game: { ...s, bets: undefined },
     prefs,

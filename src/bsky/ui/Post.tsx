@@ -3,9 +3,9 @@ import { AppBskyFeedDefs, moderatePost } from '@atproto/api';
 import { useStore } from '../../lib/store';
 import type { FeedItem, PostView } from '../algo';
 import { tagsOf } from '../algo';
-import { postStates, stateOf, toggleLike, toggleRepost } from '../feed';
-import { learn, markSeen } from '../memory';
-import { openCompose, push } from '../nav';
+import { postStates, stateOf, toggleLike, toggleRepost, undoDismiss } from '../feed';
+import { dismissed, learn, markSeen, silenced } from '../memory';
+import { openCompose, openSheet, push } from '../nav';
 import { moderation } from '../prefs';
 import { Avatar, RichText, compact, timeAgo } from './common';
 import { Embed } from './Embed';
@@ -103,7 +103,7 @@ export function PostBody({ p, active, big = false }: { p: PostView; active: bool
           <b>보기</b>
         </button>
       ) : null}
-      {!hideMedia && p.embed && <Embed embed={p.embed} active={active} />}
+      {!hideMedia && p.embed && <Embed embed={p.embed} active={active} post={p} />}
     </>
   );
 }
@@ -123,6 +123,16 @@ function Head({ p, time }: { p: PostView; time: string }) {
         <span>@{p.author.handle}</span>
       </button>
       <span className="fd-time">· {timeAgo(time)}</span>
+      <button
+        className="fd-more"
+        aria-label="더보기"
+        onClick={(e) => {
+          e.stopPropagation();
+          openSheet(p);
+        }}
+      >
+        <BI.More size={16} />
+      </button>
     </div>
   );
 }
@@ -146,6 +156,8 @@ export const PostCard = memo(function PostCard({
   const p = (post ?? item!.post) as PostView;
   const rec = p.record as Rec;
   const ref = useRef<HTMLElement>(null);
+  const gone = useStore(dismissed, (m) => !!m[p.uri]);
+  const quiet = useStore(silenced, (m) => m[p.author.did]);
 
   // 화면에 0.6초 이상 보이면 '본 글'
   useEffect(() => {
@@ -172,6 +184,18 @@ export const PostCard = memo(function PostCard({
   const parent = item?.reply?.parent;
   const parentPost = parent && AppBskyFeedDefs.isPostView(parent) ? parent : null;
   const replyTo = !parentPost && rec.reply && parent && 'author' in parent ? (parent as PostView).author : null;
+
+  if (gone || quiet)
+    return (
+      <div className="fd-gone">
+        <span>{quiet ? `${quiet} · ${p.author.handle}` : '관심 없음으로 숨겼어요'}</span>
+        {!quiet && (
+          <button className="fd-link" onClick={() => undoDismiss(p)}>
+            되돌리기
+          </button>
+        )}
+      </div>
+    );
 
   return (
     <>

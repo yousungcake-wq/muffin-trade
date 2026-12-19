@@ -8,9 +8,10 @@ import { moderatePost, type AppBskyFeedDefs } from '@atproto/api';
 import { createStore, type Store } from '../lib/store';
 import { bsky } from './auth';
 import { moderation } from './prefs';
-import { mixTake, newMix, rankBucket, replyAllowed, toCand, tagsOf, type Cand, type FeedItem, type MixState, type PostView } from './algo';
+import { excluded, isSpam, mixTake, newMix, rankBucket, replyAllowed, toCand, tagsOf, wordsOf, type Cand, type FeedItem, type MixState, type PostView } from './algo';
 import { algo, DISCOVER, type AlgoSettings, type Source } from './settings';
-import { affinity, isSeen, learn, topAuthors } from './memory';
+import { affinity, dismissed, isSeen, learn, lessAuthors, topAuthors } from './memory';
+import { logAct } from '../records/activity';
 
 const PAGE = 25;
 
@@ -63,7 +64,9 @@ async function fetchSource(src: Source, st: SrcState): Promise<FeedItem[]> {
     }
     case 'discover':
     case 'feed': {
-      const r = await a.app.bsky.feed.getFeed({ feed: src.kind === 'discover' ? DISCOVER : src.uri!, limit: 50, cursor: st.cursor });
+      const feed = src.kind === 'discover' ? DISCOVER : src.uri!;
+      const r = await a.app.bsky.feed.getFeed({ feed, limit: 50, cursor: st.cursor });
+      remember(r.data.feed, feed);
       st.cursor = r.data.cursor;
       st.done = !r.data.cursor || !r.data.feed.length;
       return r.data.feed;
@@ -83,9 +86,19 @@ async function fetchSource(src: Source, st: SrcState): Promise<FeedItem[]> {
   }
 }
 
+/** 어느 피드에서 온 글인지 (관심 없음 신호를 그 피드에 보낸다) */
+const origin = new Map<string, { feed: string; ctx?: string }>();
+function remember(items: FeedItem[], feed: string) {
+  for (const it of items) origin.set(it.post.uri, { feed, ctx: it.feedContext });
+  if (origin.size > 4000) for (const k of [...origin.keys()].slice(0, 1000)) origin.delete(k);
+}
+
 function keep(item: FeedItem, s: AlgoSettings, raw: boolean) {
   if (hidden(item.post)) return false;
-  if (raw) return true;
+  if (raw && !s.filterRaw) return true;
+  if (dismissed.get()[item.post.uri]) return false;
+  if (s.spam && isSpam(item.post)) return false;
+  if (raw) return !excluded(toCand(item, '', 0), s);
   if (item.reason && !s.reposts) return false;
   if (!replyAllowed(item, s.replies)) return false;
   if (s.hideSeen && isSeen(item.post.uri)) return false;
@@ -135,7 +148,7 @@ async function takeMore(reset: boolean) {
       buckets[src.id] = srcStates[src.id]?.buf ?? [];
       weights[src.id] = src.weight;
     }
-    const got = mixTake(mixState, buckets, weights, PAGE);
+    const got = mixTake(mixState, buckets, weights, PAGE, s.authorGap ?? 3);
     const end = !got.length && sources.every((x) => srcStates[x.id]?.done);
     mix.set((v) => ({ items: reset ? got : [...v.items, ...got], loading: false, end, error: '', gen: v.gen + (reset ? 1 : 0) }));
     if (!got.length && !end) {
@@ -231,6 +244,13 @@ export function makePager(fetchPage: (cursor?: string) => Promise<{ items: FeedI
 
 // ---------------------------------------------------------------- 좋아요 · 리포스트 · 팔로우
 
+export const wordsOfPost = (p: PostView) => [...new Set(wordsOf((p.record as { text?: string }).text ?? ''))];
+/** 사용 기록용 글 정보 (작성자 · 주소 · 본문 앞부분) */
+export function postInfo(p: PostView) {
+  const rkey = p.uri.split('/').pop();
+  return { handle: p.author.handle, url: `https://bsky.app/profile/${p.author.handle}/post/${rkey}`, text: ((p.record as { text?: string }).text ?? '').slice(0, 140) };
+}
+
 export interface PostState {
   like?: string;
   repost?: string;
@@ -253,7 +273,7 @@ export async function toggleLike(p: PostView) {
   if (cur.like === 'pending') return;
   if (cur.like) {
     patch(p.uri, { ...cur, like: undefined, likes: Math.max(0, cur.likes - 1) });
-    learn(p.author.did, tagsOf(p), -1);
+    learn(p.author.did, tagsOf(p), -1, wordsOfPost(p));
     try {
       await a.deleteLike(cur.like);
     } catch {
@@ -261,7 +281,8 @@ export async function toggleLike(p: PostView) {
     }
   } else {
     patch(p.uri, { ...cur, like: 'pending', likes: cur.likes + 1 });
-    learn(p.author.did, tagsOf(p), 1);
+    learn(p.author.did, tagsOf(p), 1, wordsOfPost(p));
+    logAct('bsky-like', postInfo(p));
     try {
       const r = await a.like(p.uri, p.cid);
       patch(p.uri, { ...postStates.get()[p.uri], like: r.uri });
@@ -277,7 +298,7 @@ export async function toggleRepost(p: PostView) {
   if (cur.repost === 'pending') return;
   if (cur.repost) {
     patch(p.uri, { ...cur, repost: undefined, reposts: Math.max(0, cur.reposts - 1) });
-    learn(p.author.did, tagsOf(p), -1.5);
+    learn(p.author.did, tagsOf(p), -1.5, wordsOfPost(p));
     try {
       await a.deleteRepost(cur.repost);
     } catch {
@@ -285,7 +306,8 @@ export async function toggleRepost(p: PostView) {
     }
   } else {
     patch(p.uri, { ...cur, repost: 'pending', reposts: cur.reposts + 1 });
-    learn(p.author.did, tagsOf(p), 1.5);
+    learn(p.author.did, tagsOf(p), 1.5, wordsOfPost(p));
+    logAct('bsky-repost', postInfo(p));
     try {
       const r = await a.repost(p.uri, p.cid);
       patch(p.uri, { ...postStates.get()[p.uri], repost: r.uri });
@@ -316,6 +338,83 @@ export async function toggleFollow(did: string, current: string | undefined) {
       follows.set((m) => ({ ...m, [did]: '' }));
     }
   }
+}
+
+// ---------------------------------------------------------------- 관심 없음 · 덜 보기 · 숨기기 · 뮤트 · 차단
+
+const genCache = new Map<string, { did: string; accepts: boolean } | null>();
+async function genOf(feed: string) {
+  if (genCache.has(feed)) return genCache.get(feed)!;
+  let v: { did: string; accepts: boolean } | null = null;
+  try {
+    const r = await bsky().app.bsky.feed.getFeedGenerator({ feed });
+    v = { did: r.data.view.did, accepts: !!r.data.view.acceptsInteractions };
+  } catch {
+    /* 모름 */
+  }
+  genCache.set(feed, v);
+  return v;
+}
+
+/** 피드 생성기에 '이런 글 덜/더' 신호 (받는 피드만) */
+async function feedSignal(uri: string, event: 'requestLess' | 'requestMore') {
+  const o = origin.get(uri);
+  if (!o) return;
+  const g = await genOf(o.feed);
+  if (!g?.accepts) return;
+  try {
+    await bsky()
+      .withProxy('bsky_fg', g.did)
+      .app.bsky.feed.sendInteractions({ interactions: [{ item: uri, event: 'app.bsky.feed.defs#' + event, feedContext: o.ctx }] });
+  } catch {
+    /* 신호는 실패해도 그만 */
+  }
+}
+
+/** 관심 없음: 접고, 작성자·태그·단어 점수를 깎고, 피드에 덜 보기 신호 */
+export function dismiss(p: PostView) {
+  dismissed.set((m) => ({ ...m, [p.uri]: Date.now() }));
+  learn(p.author.did, tagsOf(p), -3, wordsOfPost(p));
+  logAct('bsky-dismiss', postInfo(p));
+  void feedSignal(p.uri, 'requestLess');
+}
+export function undoDismiss(p: PostView) {
+  dismissed.set((m) => {
+    const n = { ...m };
+    delete n[p.uri];
+    return n;
+  });
+  learn(p.author.did, tagsOf(p), 3, wordsOfPost(p));
+}
+
+/** 이 계정 덜 보기 (맞춤에서 크게 깎음, 목록은 설정에서 풀기) */
+export function lessOf(did: string, name: string) {
+  lessAuthors.set((m) => ({ ...m, [did]: name }));
+  learn(did, [], -8);
+}
+export function unlessOf(did: string) {
+  lessAuthors.set((m) => {
+    const n = { ...m };
+    delete n[did];
+    return n;
+  });
+  learn(did, [], 8);
+}
+
+/** Bluesky 계정 설정의 '숨긴 글' (공식 앱에서도 숨겨짐) */
+export async function hideForever(p: PostView) {
+  dismissed.set((m) => ({ ...m, [p.uri]: Date.now() }));
+  await bsky().hidePost(p.uri);
+}
+export const muteActor = (did: string) => bsky().mute(did);
+export const unmuteActor = (did: string) => bsky().unmute(did);
+export async function blockActor(did: string) {
+  const a = bsky();
+  return a.app.bsky.graph.block.create({ repo: a.assertDid }, { subject: did, createdAt: new Date().toISOString() });
+}
+export async function muteThread(p: PostView) {
+  const root = (p.record as { reply?: { root?: { uri: string } } }).reply?.root?.uri ?? p.uri;
+  await bsky().app.bsky.graph.muteThread({ root });
 }
 
 export type { AppBskyFeedDefs };

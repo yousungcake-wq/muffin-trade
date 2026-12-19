@@ -19,11 +19,21 @@ export type Screen =
   | { k: 'tag'; tag: string }
   | { k: 'settings' }
   | { k: 'convo'; convo: string }
-  | { k: 'newchat' };
+  | { k: 'newchat' }
+  | { k: 'follows'; actor: string; which: 'followers' | 'follows'; name: string };
 
 export interface Lightbox {
   images: AppBskyEmbedImages.ViewImage[];
   index: number;
+  post?: PostView;
+}
+export interface Player {
+  playlist: string;
+  thumb?: string;
+  ratio: number;
+  post?: PostView;
+  /** 목록에서 보던 위치(초)부터 */
+  start?: number;
 }
 export interface Compose {
   reply?: PostView;
@@ -38,6 +48,10 @@ interface NavState {
   drawer: boolean;
   lightbox: Lightbox | null;
   compose: Compose | null;
+  /** 글의 '…' 메뉴 */
+  sheet: PostView | null;
+  /** 영상 전용 재생기 */
+  player: Player | null;
   /** 아래로 스크롤하면 위·아래 막대를 숨긴다 (모바일) */
   chromeHidden: boolean;
   /** 홈 상단 탭: mix | following | discover | 피드 주소 */
@@ -54,6 +68,8 @@ export const nav = createStore<NavState>({
   drawer: false,
   lightbox: null,
   compose: null,
+  sheet: null,
+  player: null,
   chromeHidden: false,
   tab: localStorage.getItem('mx-bsky:tab') || 'mix',
   dirty: false,
@@ -61,7 +77,7 @@ export const nav = createStore<NavState>({
 
 /** 지금 열려 있는 단계 수 = 쌓아 둔 기록 수 */
 export function depth(n = nav.get()) {
-  return (n.root !== 'home' ? 1 : 0) + n.stack.length + (n.drawer ? 1 : 0) + (n.compose ? 1 : 0) + (n.lightbox ? 1 : 0);
+  return (n.root !== 'home' ? 1 : 0) + n.stack.length + (n.drawer ? 1 : 0) + (n.compose ? 1 : 0) + (n.lightbox ? 1 : 0) + (n.sheet ? 1 : 0) + (n.player ? 1 : 0);
 }
 
 const record = (mode: 'push' | 'replace') => {
@@ -107,6 +123,8 @@ export function switchRoot(r: Root) {
       drawer: false,
       compose: null,
       lightbox: null,
+      sheet: null,
+      player: null,
       chromeHidden: false,
     }));
   if (cur === target) {
@@ -145,13 +163,23 @@ export function openCompose(c: Compose | null) {
   if (c) open({ compose: c });
   else if (nav.get().compose) requestBack();
 }
+export function openSheet(p: PostView | null) {
+  if (p) open({ sheet: p });
+  else if (nav.get().sheet) requestBack();
+}
+export function openPlayer(pl: Player | null) {
+  if (pl) open({ player: pl });
+  else if (nav.get().player) requestBack();
+}
 export const setChrome = (hidden: boolean) => nav.set((n) => (n.chromeHidden === hidden ? n : { ...n, chromeHidden: hidden }));
 export const markDirty = (v: boolean) => nav.set((n) => ({ ...n, dirty: v }));
 
 /** 실제로 한 단계 닫기: 사진 → 글쓰기 → 드로어 → 스택 → 루트(홈으로). 닫을 게 없으면 false */
 function closeOne(): boolean {
   const n = nav.get();
-  if (n.lightbox) nav.set((x) => ({ ...x, lightbox: null }));
+  if (n.sheet) nav.set((x) => ({ ...x, sheet: null }));
+  else if (n.lightbox) nav.set((x) => ({ ...x, lightbox: null }));
+  else if (n.player) nav.set((x) => ({ ...x, player: null }));
   else if (n.compose) nav.set((x) => ({ ...x, compose: null }));
   else if (n.drawer) nav.set((x) => ({ ...x, drawer: false }));
   else if (n.stack.length) nav.set((x) => ({ ...x, stack: x.stack.slice(0, -1), chromeHidden: false }));
@@ -165,7 +193,7 @@ function onPop(e: PopStateEvent) {
   if (pendingRoot) {
     const r = pendingRoot;
     pendingRoot = null;
-    nav.set((x) => ({ ...x, root: r, visited: x.visited.includes(r) ? x.visited : [...x.visited, r], stack: [], drawer: false, compose: null, lightbox: null, chromeHidden: false }));
+    nav.set((x) => ({ ...x, root: r, visited: x.visited.includes(r) ? x.visited : [...x.visited, r], stack: [], drawer: false, compose: null, lightbox: null, sheet: null, player: null, chromeHidden: false }));
     return;
   }
   while (depth() > target && closeOne()) {
@@ -175,7 +203,7 @@ function onPop(e: PopStateEvent) {
 
 /** 피드가 화면에 붙을 때: 깨끗한 홈에서 시작하고 뒤로가기를 듣는다 */
 export function attachHistory() {
-  nav.set((x) => ({ ...x, root: 'home', stack: [], drawer: false, compose: null, lightbox: null, chromeHidden: false }));
+  nav.set((x) => ({ ...x, root: 'home', stack: [], drawer: false, compose: null, lightbox: null, sheet: null, player: null, chromeHidden: false }));
   pendingRoot = null;
   record('replace');
   window.addEventListener('popstate', onPop);
