@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppBskyFeedDefs } from '@atproto/api';
 import { useStore } from '../../lib/store';
 import { bsky } from '../auth';
@@ -38,18 +38,49 @@ const set = (p: Partial<AlgoSettings>) => {
   markDirty(true);
 };
 
+/**
+ * 슬라이더: 손잡이를 잡고 끌 때만 움직인다 (막대를 그냥 누르거나 스크롤하다 스쳐도 값이 안 바뀜).
+ * 키보드(좌우 화살표)로도 조절할 수 있다.
+ */
 function Slider({ value, onChange, min = 0, max = 100, step = 1 }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState(false);
+  const pct = ((Math.min(max, Math.max(min, value)) - min) / (max - min)) * 100;
+  const fromX = (x: number) => {
+    const r = track.current!.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (x - r.left) / r.width));
+    const v = Math.round((min + f * (max - min)) / step) * step;
+    return Math.min(max, Math.max(min, Number(v.toFixed(4))));
+  };
   return (
-    <input
-      type="range"
-      className="fd-range"
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      style={{ ['--p' as string]: ((value - min) / (max - min)) * 100 + '%' }}
-      onChange={(e) => onChange(Number(e.target.value))}
-    />
+    <div className={'fd-slider' + (drag ? ' drag' : '')} ref={track} style={{ ['--p' as string]: pct + '%' }}>
+      <i className="fd-sl-fill" />
+      <span
+        className="fd-sl-thumb"
+        role="slider"
+        tabIndex={0}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          setDrag(true);
+        }}
+        onPointerMove={(e) => {
+          if (!drag) return;
+          const v = fromX(e.clientX);
+          if (v !== value) onChange(v);
+        }}
+        onPointerUp={() => setDrag(false)}
+        onPointerCancel={() => setDrag(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') onChange(Math.min(max, value + step));
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') onChange(Math.max(min, value - step));
+        }}
+      />
+    </div>
   );
 }
 
@@ -290,7 +321,7 @@ function AdultInfo({ level }: { level: number }) {
       <small>
         {level === 0 && '성인 라벨이 붙은 글을 맞춤에서 빼요.'}
         {level === 1 && '처음엔 일반 글 사이에 가끔(약 8%)만 섞고, 좋아요 · 저장 · 크게 보기를 하면 늘리고, 그냥 지나치거나 관심 없음을 누르면 줄여요.'}
-        {level >= 2 && '성인 글을 더 자주, 같은 조건이면 더 위로 보여줘요.'}
+        {level >= 2 && '성인 글을 자주(최대 90%) 보여주고, 같은 조건이면 더 위로 올려요.'}
       </small>
       {level === 1 && (
         <div className="fd-adult">
@@ -417,7 +448,7 @@ export function SettingsScreen({ active }: { active: boolean }) {
             </label>
             <div className="fd-field">
               <span>성인 콘텐츠</span>
-              <Seg<AdultLevel> value={s.adult} options={([0, 1, 2, 3] as AdultLevel[]).map((v) => ({ v, label: ADULT_LABEL[v] }))} onChange={(v) => set({ adult: v })} />
+              <Seg<AdultLevel> value={s.adult === 2 ? 3 : s.adult} options={([0, 1, 3] as AdultLevel[]).map((v) => ({ v, label: ADULT_LABEL[v] }))} onChange={(v) => set({ adult: v })} />
               <AdultInfo level={s.adult} />
             </div>
           </section>

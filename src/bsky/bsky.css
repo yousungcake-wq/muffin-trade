@@ -477,3 +477,12 @@
 .fd-adult { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; padding: 8px 12px; border-radius: 10px; background: var(--b-bg2); font-size: 13.5px; color: var(--b-sub); }
 .fd-adult b { color: var(--b-text); }
 .fd-adult .fd-link { margin-left: auto; font-size: 13px; }
+
+/* 슬라이더: 손잡이를 잡아야만 움직인다 */
+.fd-slider { position: relative; height: 6px; margin: 16px 12px 14px; border-radius: 3px; background: var(--b-bg3); touch-action: pan-y; }
+.fd-sl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); border-radius: 3px; background: var(--b-blue); }
+.fd-sl-thumb { position: absolute; top: 50%; left: var(--p); width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.55); cursor: grab; touch-action: none; transition: transform 0.12s; }
+/* 손가락으로 잡기 쉽게 보이지 않는 여유 영역 */
+.fd-sl-thumb::before { content: ''; position: absolute; inset: -12px; border-radius: 50%; }
+.fd-slider.drag .fd-sl-thumb { transform: scale(1.18); cursor: grabbing; box-shadow: 0 0 0 6px rgba(16, 131, 254, 0.25), 0 1px 5px rgba(0, 0, 0, 0.55); }
+.fd-sl-thumb:focus-visible { outline: 2px solid var(--b-blue2); outline-offset: 3px; }

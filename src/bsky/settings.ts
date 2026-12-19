@@ -66,8 +66,11 @@ export const KO_NEW = 'at://did:plc:lyvh35oonxn4rkcdx7wsph4q/app.bsky.feed.gener
 export const ADULT_MULT = [0, 1, 1.8, 3] as const;
 /** 성인 관심 자동 소스: 한국어 글 중 성인 글이 많은 피드 ('하루치 밀린 블스 따라잡기', 약 85%) */
 export const KO_ADULT = 'at://did:plc:lyvh35oonxn4rkcdx7wsph4q/app.bsky.feed.generator/aaagqpi4lcxsq';
-/** 1 = 자동: 처음엔 가끔(약 8%), 반응을 보이면 늘리고 지나치면 줄인다 */
-export const ADULT_LABEL = ['빼기', '자동', '많이', '아주 많이'] as const;
+/**
+ * 성인 콘텐츠: 0 없음 · 1 적게(기본, 자동: 처음엔 가끔 약 8%, 반응을 보이면 늘리고 지나치면 줄인다) · 3 보통(최대 90%)
+ * (2 는 예전 '많이' — 화면에서는 '보통'으로 보인다)
+ */
+export const ADULT_LABEL = ['없음', '적게', '보통', '보통'] as const;
 const KO_SOURCES: Source[] = [
   { id: 'feed:' + KO_HOT, kind: 'feed', label: '한국어 인기', weight: 3, uri: KO_HOT },
   { id: 'feed:' + KO_NEW, kind: 'feed', label: '한국어 최신', weight: 2, uri: KO_NEW },
@@ -97,7 +100,7 @@ export const DEFAULT_SETTINGS: AlgoSettings = {
   lessWords: [],
   spam: true,
   authorGap: 3,
-  ver: 2,
+  ver: 3,
 };
 
 const KEY = 'mx-bsky:algo';
@@ -112,6 +115,11 @@ function load(): AlgoSettings {
       out.sources = [...out.sources.map((x) => (x.kind === 'discover' ? { ...x, weight: Math.min(x.weight, 1) } : x)), ...KO_SOURCES.filter((k) => !out.sources.some((x) => x.id === k.id))];
       if (out.adult > 1) out.adult = 1;
       out.ver = 2;
+    }
+    // v3: 성인 단계를 없음 · 적게(기본) · 보통 셋으로 — 기본은 '적게'
+    if ((out.ver ?? 1) < 3) {
+      out.adult = out.adult === 0 ? 0 : 1;
+      out.ver = 3;
     }
     return out;
   } catch {
