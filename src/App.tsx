@@ -8,7 +8,7 @@ import { CasinoPage } from './pages/Casino';
 import { BinaryPage } from './pages/Binary';
 import { FairnessPage } from './pages/Fairness';
 import { FarmPage } from './pages/Farm';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { useGame, useMarket, useUi } from './ui';
 import { watchFast } from './market/feed';
 import { GamesPage } from './pages/Games';
@@ -20,6 +20,9 @@ import { RelicPage } from './pages/Relic';
 import { ProfilePage } from './pages/Profile';
 import { loadMine } from './relic/api';
 import { BINARY_SYMBOLS } from './engine/config';
+
+/** 피드(Bluesky)는 열 때만 받는다 (AT Protocol 라이브러리가 크다) */
+const FeedApp = lazy(() => import('./bsky/FeedApp'));
 
 /**
  * 빠른 시세(최우선 호가)는 어느 화면에 있든 계속 받는다.
@@ -63,6 +66,11 @@ export function App() {
       {page === 'games' && <GamesPage />}
       {page === 'markets' && (ready ? <MarketsPage /> : <Skeleton />)}
       {page === 'browser' && <BrowserPage />}
+      {page === 'feed' && (
+        <Suspense fallback={<div className="feed-loading" />}>
+          <FeedApp />
+        </Suspense>
+      )}
       {page === 'casino' && <CasinoPage />}
       {page === 'futures' && (ready ? <TradePage /> : <Skeleton />)}
       {page === 'binary' && (ready ? <BinaryPage /> : <Skeleton />)}

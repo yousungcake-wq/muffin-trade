@@ -3,7 +3,7 @@ import { PageHead } from './Games';
 import { I } from '../components/Icons';
 import { useStore } from '../lib/store';
 import { openExternal } from '../native';
-import { useGame } from '../ui';
+import { go, useGame } from '../ui';
 import { WATCH_BOX_SEC, WATCH_GAP, WATCH_REWARD, WATCH_STEPS, WATCH_STEP_SEC, watchToday } from '../engine/game';
 import { BOX_TABLE } from '../engine/config';
 import { send } from '../engine/store';
@@ -43,11 +43,26 @@ export function BrowserPage() {
   return <NativeBrowser />;
 }
 
+/** 브라우저 = 피드(Bluesky) · 검색(웹) */
+export function BrowserTabs() {
+  return (
+    <div className="bro-tabs" role="tablist">
+      <button role="tab" aria-selected={false} onClick={() => go('feed')}>
+        피드
+      </button>
+      <button role="tab" aria-selected className="on">
+        검색
+      </button>
+    </div>
+  );
+}
+
 /** 웹에서는 안내만 */
 function WebOnly() {
   return (
     <div className="page-wide lobby">
       <PageHead title="브라우저" back={false} />
+      <BrowserTabs />
       <section className="card browser-soon">
         <div className="bs-icon">
           <I.Globe size={36} />
@@ -107,6 +122,7 @@ function NativeBrowser() {
 
   return (
     <div className="bro">
+      <BrowserTabs />
       <Toolbar />
       <Progress />
       <div className="bro-body" ref={body}>

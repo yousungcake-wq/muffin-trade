@@ -11,7 +11,7 @@ import { DEFAULT_LEVERAGE } from './engine/config';
 import type { GameState } from './engine/types';
 
 /** lobby = 홈, games = 카지노 전체보기, markets = 크립토 전체보기 */
-export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'records' | 'invite' | 'relic' | 'account';
+export type Page = 'lobby' | 'games' | 'markets' | 'casino' | 'futures' | 'binary' | 'farm' | 'wallet' | 'fairness' | 'browser' | 'feed' | 'records' | 'invite' | 'relic' | 'account';
 export type CasinoGame = 'dice' | 'limbo' | 'mines' | 'hilo' | 'plinko' | 'keno' | 'crash' | 'chicken' | 'moles' | 'flip' | 'viper' | 'balloon' | 'slot' | 'deadlock' | 'yacht' | 'blackjack' | 'booster' | 'gems' | 'dig';
 export const CASINO_GAMES: CasinoGame[] = ['yacht', 'booster', 'gems', 'dig', 'slot', 'viper', 'balloon', 'dice', 'mines', 'chicken', 'limbo', 'crash', 'flip', 'hilo', 'plinko', 'moles', 'keno', 'blackjack', 'deadlock'];
 
@@ -43,6 +43,7 @@ function parseHash(): { page: Page; game: CasinoGame | null; user: string | null
   if (a === 'casino') return (CASINO_GAMES as string[]).includes(b) ? { ...n, page: 'casino', game: b as CasinoGame } : { ...n, page: 'games' };
   if (a === 'crypto') return { ...n, page: 'markets' };
   if (a === 'futures' || a === 'trade') return { ...n, page: 'futures' };
+  if (a === 'feed') return { ...n, page: 'feed' };
   if (a === 'u' && b) return { ...n, page: 'account', user: decodeURIComponent(b).toLowerCase() };
   if (a === 'binary' || a === 'farm' || a === 'wallet' || a === 'fairness' || a === 'browser' || a === 'records' || a === 'invite' || a === 'relic' || a === 'account')
     return { ...n, page: a };
@@ -65,6 +66,7 @@ ui.subscribe(() => {
 
 window.addEventListener('hashchange', () => {
   const h = parseHash();
+  noteFeedFrom(h.page);
   rememberGame(h.page, h.game);
   ui.set((u) => ({ ...u, ...h, drawer: false }));
 });
@@ -108,8 +110,27 @@ export function goGameTab() {
   go(last.page, last.game);
 }
 
+// ---------------------------------------------------------------- 브라우저 = 피드(Bluesky) · 검색(웹)
+const TAB_KEY = 'muffin-trade:browser-tab';
+/** 피드로 들어오기 직전 화면 (피드에서 'MuffinX로 돌아가기' 하면 여기로) */
+let feedFrom: Page = 'lobby';
+function noteFeedFrom(next: Page) {
+  const cur = ui.get().page;
+  if (next === 'feed' && cur !== 'feed' && cur !== 'browser') feedFrom = cur;
+  if (next === 'feed' || next === 'browser') localStorage.setItem(TAB_KEY, next);
+}
+/** 메뉴의 '브라우저': 마지막으로 쓴 쪽(처음엔 피드) */
+export function goBrowserTab() {
+  go(localStorage.getItem(TAB_KEY) === 'browser' ? 'browser' : 'feed');
+}
+/** 피드에서 MuffinX 로 돌아가기 */
+export function leaveFeed() {
+  go(feedFrom === 'feed' ? 'lobby' : feedFrom);
+}
+
 /** 페이지 이동. 'casino' 단독은 카지노 전체보기 */
 export function go(page: Page, game?: CasinoGame) {
+  noteFeedFrom(page);
   if (page !== 'games') gamesRecs = false;
   const href = hrefOf(page, game);
   rememberGame(page, game);

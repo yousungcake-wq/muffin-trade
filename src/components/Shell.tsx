@@ -3,7 +3,7 @@ import { coverWhile } from '../browser/panel';
 import { LevelBadge, LevelPassModal } from './LevelPass';
 import { canAttend, canOpenBox } from '../engine/game';
 import { fmtUsd } from '../lib/format';
-import { GAME_PAGES, goGameTab, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
+import { GAME_PAGES, goBrowserTab, goGameTab, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
 import { avatarOf, mine } from '../relic/api';
 import { Avatar } from '../relic/ui';
@@ -28,14 +28,15 @@ function useCollapsed() {
 }
 
 function NavLink({ page, game, icon: Icon, label, badge }: { page: Page; game?: CasinoGame; icon: (p: { size?: number }) => JSX.Element; label: string; badge?: boolean }) {
-  const cur = useUi((u) => u.page === page && (game ? u.game === game : true));
+  const cur = useUi((u) => (u.page === page || (page === 'browser' && u.page === 'feed')) && (game ? u.game === game : true));
   return (
     <a
       className={'sb-link' + (cur ? ' on' : '')}
       href={hrefOf(page, game)}
       onClick={(e) => {
         e.preventDefault();
-        go(page, game);
+        if (page === 'browser') goBrowserTab();
+        else go(page, game);
       }}
       title={label}
     >
@@ -210,6 +211,8 @@ export function Shell({ children }: { children: ReactNode }) {
     document.documentElement.style.setProperty('--mb-lift', (mobile ? Math.min(lift, LIFT_MAX) : 0) + 'px');
   }, [lift, mobile]);
   const setDrawer = (v: boolean) => ui.set((u) => ({ ...u, drawer: v }));
+  // 피드(Bluesky)는 MuffinX 헤더·메뉴·잔액 없이 전체 화면
+  if (page === 'feed') return <div className="shell-feed">{children}</div>;
   return (
     <div className={'shell' + (collapsed && !mobile ? ' collapsed' : '')}>
       {!mobile && (
@@ -276,7 +279,7 @@ function BottomNav() {
   const page = useUi((u) => u.page);
   const av = useStore(mine, (m) => avatarOf(m));
   const item = (p: Page, label: string, Icon: (p: { size?: number }) => JSX.Element, on: boolean, dot = false) => (
-    <button className={on ? 'on' : ''} onClick={() => go(p)}>
+    <button className={on ? 'on' : ''} onClick={() => (p === 'browser' ? goBrowserTab() : go(p))}>
       <Icon size={20} />
       <span>{label}</span>
       {dot && <i className="dot" />}
@@ -289,7 +292,7 @@ function BottomNav() {
         <I.Dice size={20} />
         <span>게임</span>
       </button>
-      {item('browser', '브라우저', I.Globe, page === 'browser')}
+      {item('browser', '브라우저', I.Globe, page === 'browser' || page === 'feed')}
       {item('farm', '농장', I.Sprout, page === 'farm')}
       <button className={page === 'account' ? 'on' : ''} onClick={() => go('account')}>
         {av ? <Avatar r={av} name="" size={22} /> : <I.User size={20} />}

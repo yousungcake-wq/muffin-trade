@@ -1,0 +1,12 @@
+{
+  "client_id": "https://muffin.tarte.eat/oauth/android.json",
+  "client_name": "MuffinX",
+  "client_uri": "https://muffin.tarte.eat",
+  "application_type": "native",
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "redirect_uris": ["eat.tarte.muffin:/oauth"],
+  "scope": "atproto transition:generic",
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true
+}
