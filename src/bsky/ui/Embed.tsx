@@ -5,6 +5,7 @@ import { BI } from './icons';
 import { openLightbox, push } from '../nav';
 import { addSource } from '../settings';
 import { markDirty } from '../nav';
+import { downloadVideo, videoSource } from '../download';
 
 type EmbedView = AppBskyFeedDefs.PostView['embed'];
 
@@ -95,8 +96,12 @@ function Video({ view, active, compact }: { view: AppBskyEmbedVideo.View; active
   useEffect(() => {
     const el = ref.current;
     if (!near || !el) return;
-    if (el.canPlayType('application/vnd.apple.mpegurl')) {
+    // 크롬·안드로이드 웹뷰는 HLS 를 '될 수도(maybe)'라고 답하고 실제로는 못 튼다 → MSE 가 있으면 항상 hls.js
+    const nativeHls = () => {
       el.src = view.playlist;
+    };
+    if (!('MediaSource' in window) && el.canPlayType('application/vnd.apple.mpegurl')) {
+      nativeHls();
       return;
     }
     let hls: { destroy(): void } | null = null;
@@ -104,7 +109,10 @@ function Video({ view, active, compact }: { view: AppBskyEmbedVideo.View; active
     (hlsMod ??= import('hls.js'))
       .then(({ default: Hls }) => {
         if (dead) return;
-        if (!Hls.isSupported()) return setFailed(true);
+        if (!Hls.isSupported()) {
+          if (el.canPlayType('application/vnd.apple.mpegurl')) return nativeHls();
+          return setFailed(true);
+        }
         const h = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 12 });
         h.loadSource(view.playlist);
         h.attachMedia(el);
@@ -150,6 +158,15 @@ function Video({ view, active, compact }: { view: AppBskyEmbedVideo.View; active
       {muted && (
         <button className="fd-vbtn" onClick={() => (setMuted(false), ref.current?.play().catch(() => {}))} aria-label="소리 켜기">
           <BI.Mute size={16} />
+        </button>
+      )}
+      {!compact && videoSource(view.playlist) && (
+        <button
+          className="fd-vdl"
+          aria-label="영상 저장"
+          onClick={() => downloadVideo(view.playlist, `bsky-${videoSource(view.playlist)!.cid.slice(-12)}.mp4`)}
+        >
+          <BI.Download size={16} />
         </button>
       )}
       {failed && <div className="fd-vfail">영상을 재생할 수 없어요</div>}

@@ -17,7 +17,7 @@ import { openAllLabels, loadModeration } from './prefs';
 
 const SITE = 'https://muffin.tarte.eat';
 const native = Capacitor.isNativePlatform();
-const SCOPE = 'atproto transition:generic';
+const SCOPE = 'atproto transition:generic transition:chat.bsky';
 const SUB_KEY = 'mx-bsky:sub';
 const PW_KEY = 'mx-bsky:pw';
 const ENTRYWAY = 'https://bsky.social';

@@ -1,15 +1,18 @@
 /**
  * 피드 (Bluesky) — MuffinX 안의 전체 화면 앱. #/feed 에서만 지연 로딩된다.
- * 로그인 강제 · 맞춤 알고리즘 · 글/프로필/해시태그/설정 화면 · 'MuffinX 로 돌아가기'
+ * 하단 탭: 홈 · 검색 · 메시지 · 프로필. 드로어/왼쪽 메뉴에 알고리즘 · 웹 검색 · MuffinX 로 돌아가기.
+ * 뒤로가기는 피드 안에서 먼저 한 단계씩 (nav.ts), 다 닫혀 있으면 MuffinX 로.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { backHooks } from '../native';
 import { go, leaveFeed } from '../ui';
 import { auth, initAuth, signOut } from './auth';
-import { back, home, nav, openCompose, openDrawer, push, type Screen } from './nav';
+import { attachHistory, backInside, nav, openCompose, openDrawer, push, switchRoot, type Root, type Screen } from './nav';
 import { algo, sharesOf } from './settings';
 import { loadRaw, refreshMix } from './feed';
+import { loadConvos, unread } from './chat';
+import { askFilesOnEnter, filesAsk, requestAllFiles } from './download';
 import { Avatar, Spinner } from './ui/common';
 import { Home, TabBar, useTabs, type Tab } from './ui/Home';
 import { Login } from './ui/Login';
@@ -18,6 +21,8 @@ import { Profile } from './ui/Profile';
 import { SettingsScreen } from './ui/Settings';
 import { TagScreen } from './ui/Tag';
 import { Thread } from './ui/Thread';
+import { SearchScreen } from './ui/Search';
+import { ChatList, ConvoScreen, NewChat } from './ui/Chat';
 import { BI } from './ui/icons';
 import './bsky.css';
 
@@ -38,10 +43,12 @@ export default function FeedApp() {
   useEffect(() => {
     initAuth();
   }, []);
-  // 안드로이드 뒤로가기: 겹친 것 → 이전 화면 → MuffinX
+  // 휴대폰 뒤로가기 → 피드 안 기록 (popstate)
+  useEffect(() => attachHistory(), []);
+  // 안드로이드 뒤로가기 버튼: 피드 안에서 닫을 게 있으면 그것부터, 없으면 MuffinX 로
   useEffect(() => {
     const hook = () => {
-      if (auth.get().phase === 'in' && back()) return true;
+      if (backInside()) return true;
       leaveFeed();
       return true;
     };
@@ -59,7 +66,12 @@ export default function FeedApp() {
         <Spinner />
       </div>
     );
-  return <div className="fd-root">{phase === 'out' ? <Login /> : <App />}</div>;
+  return (
+    <div className="fd-root">
+      {phase === 'out' ? <Login /> : <App />}
+      <FilesAsk />
+    </div>
+  );
 }
 
 function ScreenFor({ s, active }: { s: Screen; active: boolean }) {
@@ -72,33 +84,72 @@ function ScreenFor({ s, active }: { s: Screen; active: boolean }) {
       return <TagScreen tag={s.tag} active={active} />;
     case 'settings':
       return <SettingsScreen active={active} />;
-    default:
-      return null;
+    case 'convo':
+      return <ConvoScreen id={s.convo} active={active} />;
+    case 'newchat':
+      return <NewChat active={active} />;
   }
 }
 
-function goHome() {
+/** 하단 탭 누르기: 다른 탭이면 이동, 같은 탭이면 맨 위로(홈은 새로고침) */
+function tapRoot(r: Root) {
   const n = nav.get();
-  if (n.stack.length > 1) return home();
-  // 홈에서 한 번 더: 맞춤이면 새로고침
-  if (n.tab === 'mix') refreshMix();
-  else loadRaw(n.tab, true);
+  if (n.root !== r || n.stack.length) return switchRoot(r);
+  if (r === 'home') {
+    if (n.tab === 'mix') refreshMix();
+    else loadRaw(n.tab, true);
+  }
+  if (r === 'chat') loadConvos();
 }
 
 function App() {
   const wide = useWide();
   const tabs = useTabs();
+  const me = useStore(auth, (a) => a.me);
+  const root = useStore(nav, (n) => n.root);
+  const visited = useStore(nav, (n) => n.visited);
   const stack = useStore(nav, (n) => n.stack);
   const hiddenChrome = useStore(nav, (n) => n.chromeHidden) && !wide;
-  const atHome = stack.length === 1;
+  const atRoot = stack.length === 0;
   const touch = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    askFilesOnEnter();
+    // 안 읽은 메시지 배지
+    loadConvos();
+    const t = setInterval(() => loadConvos(), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const rootPane = (r: Root) => {
+    if (!visited.includes(r) && r !== root) return null;
+    const on = atRoot && root === r;
+    return (
+      <section key={r} className={'fd-screen fd-r-' + r + (on ? ' on' : '')} aria-hidden={!on}>
+        {r === 'home' && (
+          <>
+            <HomeHeader tabs={tabs} wide={wide} />
+            <Home active={on} tabs={tabs} />
+            {!wide && (
+              <button className="fd-fab" onClick={() => openCompose({})} aria-label="새 글">
+                <BI.Pen size={22} />
+              </button>
+            )}
+          </>
+        )}
+        {r === 'search' && <SearchScreen active={on} />}
+        {r === 'chat' && <ChatList active={on} />}
+        {r === 'me' && me && <Profile actor={me.did} active={on} root />}
+      </section>
+    );
+  };
 
   return (
     <div
-      className={'fd-app' + (wide ? ' wide' : '') + (hiddenChrome ? ' chrome-off' : '')}
+      className={'fd-app' + (wide ? ' wide' : '') + (hiddenChrome ? ' chrome-off' : '') + (stack[stack.length - 1]?.k === 'convo' ? ' in-convo' : '')}
       onTouchStart={(e) => {
         const t = e.touches[0];
-        touch.current = t.clientX < 22 && atHome && !wide ? { x: t.clientX, y: t.clientY } : null;
+        touch.current = t.clientX < 22 && atRoot && !wide ? { x: t.clientX, y: t.clientY } : null;
       }}
       onTouchMove={(e) => {
         const s = touch.current;
@@ -112,17 +163,9 @@ function App() {
     >
       {wide && <LeftNav />}
       <main className="fd-center">
-        <section className={'fd-screen home' + (atHome ? ' on' : '')} aria-hidden={!atHome}>
-          <HomeHeader tabs={tabs} wide={wide} />
-          <Home active={atHome} tabs={tabs} />
-          {!wide && (
-            <button className="fd-fab" onClick={() => openCompose({})} aria-label="새 글">
-              <BI.Pen size={22} />
-            </button>
-          )}
-        </section>
-        {stack.slice(1).map((s, i) => {
-          const top = i === stack.length - 2;
+        {(['home', 'search', 'chat', 'me'] as Root[]).map(rootPane)}
+        {stack.map((s, i) => {
+          const top = i === stack.length - 1;
           return (
             <section key={s.id} className={'fd-screen' + (top ? ' on slide' : '')} aria-hidden={!top}>
               <ScreenFor s={s} active={top} />
@@ -148,7 +191,7 @@ function HomeHeader({ tabs, wide }: { tabs: Tab[]; wide: boolean }) {
           <button className="fd-ic" onClick={() => openDrawer(true)} aria-label="메뉴">
             <Avatar src={me?.avatar} name={me?.displayName || me?.handle || '?'} size={30} />
           </button>
-          <button className="fd-head-logo" onClick={goHome} aria-label="맨 위로">
+          <button className="fd-head-logo" onClick={() => tapRoot('home')} aria-label="맨 위로">
             <BI.Sky size={28} />
           </button>
           <button className="fd-ic" onClick={() => push({ k: 'settings' })} aria-label="알고리즘 설정">
@@ -161,32 +204,48 @@ function HomeHeader({ tabs, wide }: { tabs: Tab[]; wide: boolean }) {
   );
 }
 
-/** 메뉴 항목 (드로어 · 왼쪽 메뉴 공통) */
-function useMenu() {
-  const me = useStore(auth, (a) => a.me);
-  const stack = useStore(nav, (n) => n.stack);
-  const top = stack[stack.length - 1];
+type Item = { id: string; label: string; icon: (p: { size?: number }) => JSX.Element; on: boolean; run: () => void; badge?: number };
+
+/** 하단 탭 4개 */
+function useRoots(): Item[] {
+  const root = useStore(nav, (n) => n.root);
+  const atRoot = useStore(nav, (n) => n.stack.length === 0);
+  const n = useStore(unread, (x) => x);
+  const on = (r: Root) => root === r && atRoot;
   return [
-    { id: 'home', label: '홈', icon: top.k === 'home' ? BI.HomeFill : BI.Home, on: top.k === 'home', run: goHome },
-    { id: 'algo', label: '알고리즘', icon: BI.Sliders, on: top.k === 'settings', run: () => push({ k: 'settings' }) },
-    { id: 'me', label: '프로필', icon: BI.User, on: top.k === 'profile' && (top.actor === me?.did || top.actor === me?.handle), run: () => me && push({ k: 'profile', actor: me.did }) },
+    { id: 'home', label: '홈', icon: on('home') ? BI.HomeFill : BI.Home, on: on('home'), run: () => tapRoot('home') },
+    { id: 'search', label: '검색', icon: BI.Search, on: on('search'), run: () => tapRoot('search') },
+    { id: 'chat', label: '메시지', icon: on('chat') ? BI.ChatFill : BI.Chat, on: on('chat'), run: () => tapRoot('chat'), badge: n },
+    { id: 'me', label: '프로필', icon: BI.User, on: on('me'), run: () => tapRoot('me') },
+  ];
+}
+
+/** 드로어 · 왼쪽 메뉴에만 있는 것 */
+function useExtras(): Item[] {
+  const top = useStore(nav, (n) => n.stack[n.stack.length - 1]);
+  return [
+    { id: 'algo', label: '알고리즘', icon: BI.Sliders, on: top?.k === 'settings', run: () => push({ k: 'settings' }) },
     { id: 'web', label: '웹 검색', icon: BI.Globe, on: false, run: () => go('browser') },
   ];
 }
 
+function Badge({ n }: { n?: number }) {
+  if (!n) return null;
+  return <em className="fd-badge">{n > 99 ? '99+' : n}</em>;
+}
+
 function BottomBar() {
-  const items = useMenu();
+  const items = useRoots();
   return (
     <nav className="fd-bottom">
       {items.map((it) => (
         <button key={it.id} className={it.on ? 'on' : ''} onClick={it.run} aria-label={it.label}>
-          <it.icon size={24} />
+          <span className="fd-bi">
+            <it.icon size={24} />
+            <Badge n={it.badge} />
+          </span>
         </button>
       ))}
-      <button className="fd-bottom-exit" onClick={leaveFeed} aria-label="MuffinX로 돌아가기">
-        <BI.Exit size={22} />
-        <span>MuffinX</span>
-      </button>
     </nav>
   );
 }
@@ -194,7 +253,7 @@ function BottomBar() {
 function Drawer() {
   const open = useStore(nav, (n) => n.drawer);
   const me = useStore(auth, (a) => a.me);
-  const items = useMenu();
+  const items = [...useRoots(), ...useExtras()];
   return (
     <div className={'fd-drawer-wrap' + (open ? ' open' : '')} onClick={() => openDrawer(false)} aria-hidden={!open}>
       <aside className="fd-drawer" onClick={(e) => e.stopPropagation()}>
@@ -210,12 +269,12 @@ function Drawer() {
             <button
               key={it.id}
               className={it.on ? 'on' : ''}
-              onClick={() => {
-                openDrawer(false);
-                it.run();
-              }}
+              onClick={it.run}
             >
-              <it.icon size={24} />
+              <span className="fd-bi">
+                <it.icon size={24} />
+                <Badge n={it.badge} />
+              </span>
               <span>{it.label}</span>
             </button>
           ))}
@@ -234,15 +293,18 @@ function Drawer() {
 
 function LeftNav() {
   const me = useStore(auth, (a) => a.me);
-  const items = useMenu();
+  const items = [...useRoots(), ...useExtras()];
   return (
     <aside className="fd-left-nav">
-      <button className="fd-ln-logo" onClick={goHome} aria-label="홈">
+      <button className="fd-ln-logo" onClick={() => tapRoot('home')} aria-label="홈">
         <BI.Sky size={36} />
       </button>
       {items.map((it) => (
         <button key={it.id} className={'fd-ln-item' + (it.on ? ' on' : '')} onClick={it.run}>
-          <it.icon size={26} />
+          <span className="fd-bi">
+            <it.icon size={26} />
+            <Badge n={it.badge} />
+          </span>
           <span>{it.label}</span>
         </button>
       ))}
@@ -300,5 +362,36 @@ function RightCol() {
       </div>
       <p className="fd-foot">Bluesky(AT Protocol) 계정으로 보는 MuffinX 피드</p>
     </aside>
+  );
+}
+
+/** 모든 파일 접근 권한 안내 (앱) */
+function FilesAsk() {
+  const a = useStore(filesAsk, (x) => x);
+  if (!a) return null;
+  const close = (run: boolean) => {
+    filesAsk.set(null);
+    if (run) a.then?.();
+  };
+  return (
+    <div className="fd-modal center" onClick={() => close(false)}>
+      <div className="fd-dialog" onClick={(e) => e.stopPropagation()}>
+        <BI.Download size={30} />
+        <h3>모든 파일 접근 권한</h3>
+        <p>피드의 영상을 휴대폰의 다운로드/MuffinX 폴더에 저장하려면 '모든 파일에 대한 접근 권한'을 허용해 주세요. 설정 화면에서 MuffinX 를 켜면 돼요.</p>
+        <button
+          className="fd-btn blue big"
+          onClick={() => {
+            requestAllFiles();
+            close(false);
+          }}
+        >
+          설정 열기
+        </button>
+        <button className="fd-btn ghost big" onClick={() => close(a.why === 'download')}>
+          {a.why === 'download' ? '권한 없이 받기' : '나중에'}
+        </button>
+      </div>
+    </div>
   );
 }

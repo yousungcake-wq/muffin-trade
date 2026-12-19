@@ -103,6 +103,9 @@ export function ProfilePage() {
             <button className="btn-ghost sm" onClick={() => go('wallet')}>
               <I.Wallet size={14} /> 지갑
             </button>
+            <button className="btn-ghost sm" onClick={() => go('farm')}>
+              <I.Sprout size={14} /> 농장
+            </button>
           </div>
         )}
       </section>

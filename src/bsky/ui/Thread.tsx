@@ -12,12 +12,14 @@ import { BI } from './icons';
 
 type TV = AppBskyFeedDefs.ThreadViewPost;
 
-export function ScreenHead({ title, children }: { title: string; children?: React.ReactNode }) {
+export function ScreenHead({ title, children, back = true }: { title: string; children?: React.ReactNode; back?: boolean }) {
   return (
-    <div className="fd-shead">
-      <button className="fd-ic" onClick={pop} aria-label="뒤로">
-        <BI.Back size={20} />
-      </button>
+    <div className={'fd-shead' + (back ? '' : ' root')}>
+      {back && (
+        <button className="fd-ic" onClick={pop} aria-label="뒤로">
+          <BI.Back size={20} />
+        </button>
+      )}
       <b>{title}</b>
       <div className="fd-shead-r">{children}</div>
     </div>

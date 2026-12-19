@@ -158,6 +158,73 @@ public class WebPanelPlugin extends Plugin {
         getBridge().executeOnMainThread(() -> call.resolve(panel().state()));
     }
 
+    // ---------------------------------------------------------------- 파일 (피드 영상 저장)
+
+    private boolean allFilesGranted() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) return android.os.Environment.isExternalStorageManager();
+        return androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** 모든 파일 접근 권한이 있는지 */
+    @PluginMethod
+    public void hasAllFiles(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", allFilesGranted());
+        call.resolve(r);
+    }
+
+    /** 모든 파일 접근 권한 요청: 안드로이드 11+ 는 설정 화면, 그 아래는 저장소 권한 팝업 */
+    @PluginMethod
+    public void requestAllFiles(PluginCall call) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                i.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+                try {
+                    getActivity().startActivity(i);
+                } catch (Exception e) {
+                    getActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                }
+            } else {
+                androidx.core.app.ActivityCompat.requestPermissions(
+                    getActivity(),
+                    new String[] { android.Manifest.permission.WRITE_EXTERNAL_STORAGE, android.Manifest.permission.READ_EXTERNAL_STORAGE },
+                    7301
+                );
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    /** 주소의 파일을 다운로드/MuffinX 폴더로 받는다 (시스템 다운로드 관리자 · 알림 표시) */
+    @PluginMethod
+    public void download(PluginCall call) {
+        String url = call.getString("url", "");
+        String name = call.getString("name", "download.bin").replaceAll("[^A-Za-z0-9._-]", "_");
+        String mime = call.getString("mime", "application/octet-stream");
+        if (!url.startsWith("https://")) {
+            call.reject("bad url");
+            return;
+        }
+        try {
+            android.app.DownloadManager dm = (android.app.DownloadManager) getContext().getSystemService(android.content.Context.DOWNLOAD_SERVICE);
+            android.app.DownloadManager.Request req = new android.app.DownloadManager.Request(android.net.Uri.parse(url));
+            req.setTitle(name);
+            req.setMimeType(mime);
+            req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "MuffinX/" + name);
+            long id = dm.enqueue(req);
+            JSObject r = new JSObject();
+            r.put("id", id);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
     @Override
     protected void handleOnDestroy() {
         if (panel != null) panel.destroy();

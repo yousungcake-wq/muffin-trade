@@ -3,7 +3,7 @@ import { coverWhile } from '../browser/panel';
 import { LevelBadge, LevelPassModal } from './LevelPass';
 import { canAttend, canOpenBox } from '../engine/game';
 import { fmtUsd } from '../lib/format';
-import { GAME_PAGES, goBrowserTab, goGameTab, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
+import { GAME_PAGES, goGameTab, useCasinoGames, go, hrefOf, ui, useGame, useIsMobile, useNow, useUi, type CasinoGame, type Page } from '../ui';
 import { GAME_META } from '../casino/meta';
 import { avatarOf, mine } from '../relic/api';
 import { Avatar } from '../relic/ui';
@@ -28,15 +28,14 @@ function useCollapsed() {
 }
 
 function NavLink({ page, game, icon: Icon, label, badge }: { page: Page; game?: CasinoGame; icon: (p: { size?: number }) => JSX.Element; label: string; badge?: boolean }) {
-  const cur = useUi((u) => (u.page === page || (page === 'browser' && u.page === 'feed')) && (game ? u.game === game : true));
+  const cur = useUi((u) => u.page === page && (game ? u.game === game : true));
   return (
     <a
       className={'sb-link' + (cur ? ' on' : '')}
       href={hrefOf(page, game)}
       onClick={(e) => {
         e.preventDefault();
-        if (page === 'browser') goBrowserTab();
-        else go(page, game);
+        go(page, game);
       }}
       title={label}
     >
@@ -81,6 +80,7 @@ function SideNav() {
     <nav className="sb-nav">
       <div className="sb-group">
         <NavLink page="lobby" icon={I.Home} label="홈" />
+        <NavLink page="feed" icon={I.Feed} label="피드" />
         <NavLink page="browser" icon={I.Globe} label="브라우저" />
         <NavLink page="farm" icon={I.Sprout} label="농장" />
         <NavLink page="account" icon={I.User} label="내 계정" />
@@ -279,7 +279,7 @@ function BottomNav() {
   const page = useUi((u) => u.page);
   const av = useStore(mine, (m) => avatarOf(m));
   const item = (p: Page, label: string, Icon: (p: { size?: number }) => JSX.Element, on: boolean, dot = false) => (
-    <button className={on ? 'on' : ''} onClick={() => (p === 'browser' ? goBrowserTab() : go(p))}>
+    <button className={on ? 'on' : ''} onClick={() => go(p)}>
       <Icon size={20} />
       <span>{label}</span>
       {dot && <i className="dot" />}
@@ -292,8 +292,9 @@ function BottomNav() {
         <I.Dice size={20} />
         <span>게임</span>
       </button>
-      {item('browser', '브라우저', I.Globe, page === 'browser' || page === 'feed')}
-      {item('farm', '농장', I.Sprout, page === 'farm')}
+      {item('browser', '브라우저', I.Globe, page === 'browser')}
+      {/* 농장은 오른쪽 메뉴 · 계정 화면에서 */}
+      {item('feed', '피드', I.Feed, page === 'feed')}
       <button className={page === 'account' ? 'on' : ''} onClick={() => go('account')}>
         {av ? <Avatar r={av} name="" size={22} /> : <I.User size={20} />}
         <span>계정</span>

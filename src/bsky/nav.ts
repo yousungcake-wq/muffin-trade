@@ -1,18 +1,25 @@
 /**
  * 피드 안의 화면 이동 (MuffinX 해시 라우터와 별개 — 피드는 #/feed 한 화면)
- *  - 스택: 홈 위에 글 · 프로필 · 해시태그 · 설정이 쌓인다. 뒤로가기 = 하나 빼기, 홈에서 뒤로가기 = MuffinX 로
+ *
+ *  - 루트 탭: 홈 · 검색 · 메시지 · 프로필 (하단 메뉴). 홈이 아닌 탭 = 한 단계
+ *  - 스택: 루트 위에 글 · 프로필 · 해시태그 · 설정 · 대화방이 쌓인다
  *  - 겹쳐 뜨는 것: 드로어 · 글쓰기 · 사진 보기
+ *
+ * 열 때마다 브라우저 기록(history.pushState)을 하나씩 쌓고, 닫는 건 모두 history.back() → popstate 에서 처리한다.
+ * 그래서 휴대폰 뒤로가기(웹 · 앱 모두)가 피드 안에서 먼저 한 단계씩 닫고, 다 닫혀 있을 때만 MuffinX 로 나간다.
  */
 import { createStore } from '../lib/store';
 import type { PostView } from './algo';
 import type { AppBskyEmbedImages } from '@atproto/api';
 
+export type Root = 'home' | 'search' | 'chat' | 'me';
 export type Screen =
-  | { k: 'home' }
   | { k: 'thread'; uri: string }
   | { k: 'profile'; actor: string }
   | { k: 'tag'; tag: string }
-  | { k: 'settings' };
+  | { k: 'settings' }
+  | { k: 'convo'; convo: string }
+  | { k: 'newchat' };
 
 export interface Lightbox {
   images: AppBskyEmbedImages.ViewImage[];
@@ -24,6 +31,9 @@ export interface Compose {
 }
 
 interface NavState {
+  root: Root;
+  /** 한 번 연 루트 (살려 두고 스크롤 유지) */
+  visited: Root[];
   stack: (Screen & { id: number })[];
   drawer: boolean;
   lightbox: Lightbox | null;
@@ -38,7 +48,9 @@ interface NavState {
 
 let seq = 1;
 export const nav = createStore<NavState>({
-  stack: [{ k: 'home', id: 0 }],
+  root: 'home',
+  visited: ['home'],
+  stack: [],
   drawer: false,
   lightbox: null,
   compose: null,
@@ -47,40 +59,134 @@ export const nav = createStore<NavState>({
   dirty: false,
 });
 
-const MAX = 12;
+/** 지금 열려 있는 단계 수 = 쌓아 둔 기록 수 */
+export function depth(n = nav.get()) {
+  return (n.root !== 'home' ? 1 : 0) + n.stack.length + (n.drawer ? 1 : 0) + (n.compose ? 1 : 0) + (n.lightbox ? 1 : 0);
+}
+
+const record = (mode: 'push' | 'replace') => {
+  const state = { ...(history.state ?? {}), fd: depth() };
+  if (mode === 'push') history.pushState(state, '');
+  else history.replaceState(state, '');
+};
+/** 한 단계 닫기 요청: 기록이 있으면 history.back() (실제로 닫는 건 popstate) */
+function requestBack() {
+  if (depth() > 0) history.back();
+}
+
+const MAX = 14;
 export function push(s: Screen) {
-  nav.set((n) => {
-    const top = n.stack[n.stack.length - 1];
-    if (JSON.stringify({ ...top, id: 0 }) === JSON.stringify({ ...s, id: 0 })) return { ...n, drawer: false };
-    const stack = [...n.stack, { ...s, id: seq++ }];
-    if (stack.length > MAX) stack.splice(1, 1);
-    return { ...n, stack, drawer: false, chromeHidden: false };
+  const n = nav.get();
+  const top = n.stack[n.stack.length - 1];
+  if (top && JSON.stringify({ ...top, id: 0 }) === JSON.stringify({ ...s, id: 0 })) return n.drawer ? requestBack() : undefined;
+  const fromDrawer = n.drawer;
+  nav.set((x) => {
+    const stack = [...x.stack, { ...s, id: seq++ }];
+    if (stack.length > MAX) stack.shift();
+    return { ...x, stack, drawer: false, chromeHidden: false };
   });
+  // 드로어에서 열면 드로어 자리를 그대로 쓴다
+  record(fromDrawer ? 'replace' : 'push');
 }
-export function pop() {
-  nav.set((n) => (n.stack.length > 1 ? { ...n, stack: n.stack.slice(0, -1), chromeHidden: false } : n));
+
+/** 화면의 ← 버튼 */
+export const pop = () => requestBack();
+
+let pendingRoot: Root | null = null;
+/** 하단 탭 이동: 겹친 것·스택을 닫고 그 루트로 (홈이 아닌 탭은 기록 한 칸) */
+export function switchRoot(r: Root) {
+  const n = nav.get();
+  const target = r === 'home' ? 0 : 1;
+  const cur = depth(n);
+  const apply = () =>
+    nav.set((x) => ({
+      ...x,
+      root: r,
+      visited: x.visited.includes(r) ? x.visited : [...x.visited, r],
+      stack: [],
+      drawer: false,
+      compose: null,
+      lightbox: null,
+      chromeHidden: false,
+    }));
+  if (cur === target) {
+    apply();
+    record('replace');
+  } else if (cur < target) {
+    apply();
+    record('push');
+  } else {
+    pendingRoot = r;
+    history.go(target - cur);
+  }
 }
-export function home() {
-  nav.set((n) => ({ ...n, stack: n.stack.slice(0, 1), drawer: false, chromeHidden: false }));
-}
+export const home = () => switchRoot('home');
+
 export function setTab(tab: string) {
   localStorage.setItem('mx-bsky:tab', tab);
   nav.set((n) => ({ ...n, tab, chromeHidden: false }));
 }
-export const openDrawer = (v: boolean) => nav.set((n) => ({ ...n, drawer: v }));
-export const openLightbox = (lb: Lightbox | null) => nav.set((n) => ({ ...n, lightbox: lb }));
-export const openCompose = (c: Compose | null) => nav.set((n) => ({ ...n, compose: c }));
+
+function open(p: Partial<NavState>) {
+  nav.set((n) => ({ ...n, ...p }));
+  record('push');
+}
+export function openDrawer(v: boolean) {
+  if (v === nav.get().drawer) return;
+  if (v) open({ drawer: true });
+  else requestBack();
+}
+export function openLightbox(lb: Lightbox | null) {
+  if (lb && nav.get().lightbox) return nav.set((n) => ({ ...n, lightbox: lb })); // 넘기기
+  if (lb) open({ lightbox: lb });
+  else if (nav.get().lightbox) requestBack();
+}
+export function openCompose(c: Compose | null) {
+  if (c) open({ compose: c });
+  else if (nav.get().compose) requestBack();
+}
 export const setChrome = (hidden: boolean) => nav.set((n) => (n.chromeHidden === hidden ? n : { ...n, chromeHidden: hidden }));
 export const markDirty = (v: boolean) => nav.set((n) => ({ ...n, dirty: v }));
 
-/** 뒤로가기 한 번: 겹친 것부터 닫는다. 아무것도 없으면 false (→ MuffinX 로) */
-export function back(): boolean {
+/** 실제로 한 단계 닫기: 사진 → 글쓰기 → 드로어 → 스택 → 루트(홈으로). 닫을 게 없으면 false */
+function closeOne(): boolean {
   const n = nav.get();
-  if (n.lightbox) return openLightbox(null), true;
-  if (n.compose) return openCompose(null), true;
-  if (n.drawer) return openDrawer(false), true;
-  if (n.stack.length > 1) return pop(), true;
-  return false;
+  if (n.lightbox) nav.set((x) => ({ ...x, lightbox: null }));
+  else if (n.compose) nav.set((x) => ({ ...x, compose: null }));
+  else if (n.drawer) nav.set((x) => ({ ...x, drawer: false }));
+  else if (n.stack.length) nav.set((x) => ({ ...x, stack: x.stack.slice(0, -1), chromeHidden: false }));
+  else if (n.root !== 'home') nav.set((x) => ({ ...x, root: 'home', chromeHidden: false }));
+  else return false;
+  return true;
+}
+
+function onPop(e: PopStateEvent) {
+  const target = typeof e.state?.fd === 'number' ? e.state.fd : 0;
+  if (pendingRoot) {
+    const r = pendingRoot;
+    pendingRoot = null;
+    nav.set((x) => ({ ...x, root: r, visited: x.visited.includes(r) ? x.visited : [...x.visited, r], stack: [], drawer: false, compose: null, lightbox: null, chromeHidden: false }));
+    return;
+  }
+  while (depth() > target && closeOne()) {
+    /* 목표 단계까지 닫기 */
+  }
+}
+
+/** 피드가 화면에 붙을 때: 깨끗한 홈에서 시작하고 뒤로가기를 듣는다 */
+export function attachHistory() {
+  nav.set((x) => ({ ...x, root: 'home', stack: [], drawer: false, compose: null, lightbox: null, chromeHidden: false }));
+  pendingRoot = null;
+  record('replace');
+  window.addEventListener('popstate', onPop);
+  return () => window.removeEventListener('popstate', onPop);
+}
+
+/** 안드로이드 뒤로가기 버튼: 피드 안에서 닫을 게 있으면 한 단계 (true) */
+export function backInside(): boolean {
+  if (depth() === 0) return false;
+  history.back();
+  return true;
 }
 
 /** bsky.app 링크를 앱 안 화면으로 (https://bsky.app/profile/{actor}/post/{rkey}) */

@@ -4,7 +4,10 @@ import { useStore } from '../../lib/store';
 import { bsky, myDid } from '../auth';
 import { follows, makePager, toggleFollow } from '../feed';
 import { learn } from '../memory';
-import { openLightbox } from '../nav';
+import { openLightbox, push } from '../nav';
+import { canMessage, chatError, convoWith } from '../chat';
+import { toast } from '../../engine/store';
+import { BI } from './icons';
 import { Avatar, RichText, Spinner, compact } from './common';
 import { FeedList } from './FeedList';
 import { ScreenHead } from './Thread';
@@ -38,6 +41,29 @@ function useProfile(actor: string) {
   return { p, err };
 }
 
+function MessageButton({ did }: { did: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className="fd-btn ghost icon"
+      aria-label="메시지"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const c = await convoWith(did);
+          push({ k: 'convo', convo: c.id });
+        } catch (e) {
+          toast({ kind: 'warn', text: chatError(e) === 'scope' ? '메시지를 쓰려면 피드에서 다시 로그인해 주세요.' : '이 사람에게는 메시지를 보낼 수 없어요.' });
+        }
+        setBusy(false);
+      }}
+    >
+      <BI.Chat size={18} />
+    </button>
+  );
+}
+
 function FollowButton({ p }: { p: AppBskyActorDefs.ProfileViewDetailed }) {
   const over = useStore(follows, (m) => m[p.did]);
   const cur = over !== undefined ? over : p.viewer?.following;
@@ -64,7 +90,10 @@ function Header({ p }: { p: AppBskyActorDefs.ProfileViewDetailed }) {
         >
           <Avatar src={p.avatar} name={p.displayName || p.handle} size={86} />
         </span>
-        <FollowButton p={p} />
+        <div className="fd-prof-btns">
+          {p.did !== myDid() && canMessage(p) && <MessageButton did={p.did} />}
+          <FollowButton p={p} />
+        </div>
       </div>
       <div className="fd-prof-body">
         <h2>{p.displayName || p.handle}</h2>
@@ -88,7 +117,7 @@ function Header({ p }: { p: AppBskyActorDefs.ProfileViewDetailed }) {
   );
 }
 
-export function Profile({ actor, active }: { actor: string; active: boolean }) {
+export function Profile({ actor, active, root = false }: { actor: string; active: boolean; root?: boolean }) {
   const { p, err } = useProfile(actor);
   const [tab, setTab] = useState<PTab>('posts');
   const isMe = !!p && p.did === myDid();
@@ -117,7 +146,7 @@ export function Profile({ actor, active }: { actor: string; active: boolean }) {
   const title = p ? p.displayName || p.handle : '프로필';
   return (
     <div className="fd-screen-in">
-      <ScreenHead title={title}>{p && <span className="fd-shead-sub">게시물 {compact(p.postsCount ?? 0)}</span>}</ScreenHead>
+      <ScreenHead title={title} back={!root}>{p && <span className="fd-shead-sub">게시물 {compact(p.postsCount ?? 0)}</span>}</ScreenHead>
       {err ? (
         <div className="fd-empty">{err}</div>
       ) : !p ? (

@@ -111,17 +111,11 @@ export function goGameTab() {
 }
 
 // ---------------------------------------------------------------- 브라우저 = 피드(Bluesky) · 검색(웹)
-const TAB_KEY = 'muffin-trade:browser-tab';
 /** 피드로 들어오기 직전 화면 (피드에서 'MuffinX로 돌아가기' 하면 여기로) */
 let feedFrom: Page = 'lobby';
 function noteFeedFrom(next: Page) {
   const cur = ui.get().page;
-  if (next === 'feed' && cur !== 'feed' && cur !== 'browser') feedFrom = cur;
-  if (next === 'feed' || next === 'browser') localStorage.setItem(TAB_KEY, next);
-}
-/** 메뉴의 '브라우저': 마지막으로 쓴 쪽(처음엔 피드) */
-export function goBrowserTab() {
-  go(localStorage.getItem(TAB_KEY) === 'browser' ? 'browser' : 'feed');
+  if (next === 'feed' && cur !== 'feed') feedFrom = cur;
 }
 /** 피드에서 MuffinX 로 돌아가기 */
 export function leaveFeed() {
